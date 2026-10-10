@@ -6,8 +6,11 @@ const { secureWebPreferences, harden } = require('./common');
 
 function dimensions(settings, providerCount = 2) {
   const s = settings.appearance.widgetScale;
+  const textExtra = Math.max(0, settings.appearance.fontScale - 1);
   const vertical = settings.appearance.orientation === 'vertical';
-  return { width: Math.round((vertical ? 108 : providerCount <= 1 ? 108 : 220) * s), height: Math.round((vertical ? Math.max(116, providerCount * 106) : 116) * s) };
+  const baseWidth = (vertical || providerCount <= 1 ? 108 : 220) + textExtra * (vertical || providerCount <= 1 ? 70 : 100);
+  const baseHeight = (vertical ? Math.max(116, providerCount * 106) : 116) + textExtra * 24;
+  return { width: Math.round(baseWidth * s), height: Math.round(baseHeight * s) };
 }
 function visiblePosition(pos, size) {
   if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return null;
@@ -44,7 +47,8 @@ function createWidget({ port, settingsStore, userData }) {
     expanded = value;
     if (value) {
       baseBounds = win.getBounds(); const a = screen.getDisplayMatching(baseBounds).workArea;
-      const w = Math.min(Math.max(360, baseBounds.width), a.width), h = Math.min(providerCount > 1 ? 178 : 154, a.height);
+      const s = settingsStore.get().appearance.widgetScale;
+      const w = Math.min(Math.round(Math.max(360, baseBounds.width / s) * s), a.width), h = Math.min(Math.round((providerCount > 1 ? 178 : 154) * s), a.height);
       const x = baseBounds.x + w <= a.x + a.width ? baseBounds.x : Math.max(a.x, baseBounds.x + baseBounds.width - w);
       const y = baseBounds.y + h <= a.y + a.height ? baseBounds.y : Math.max(a.y, baseBounds.y + baseBounds.height - h);
       win.setBounds({ x, y, width: w, height: h });

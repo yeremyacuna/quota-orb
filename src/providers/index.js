@@ -2,11 +2,11 @@
 const codex = require('./codex');
 const claude = require('./claude');
 const openrouter = require('./openrouter');
+const gemini = require('./gemini');
 
-const catalog = [codex, claude, openrouter,
+const catalog = [codex, claude, gemini, openrouter,
   { id: 'grok', name: 'Grok', availability: 'manual', hint: 'xAI documents team billing usage, not a personal weekly quota.' },
   { id: 'opencode', name: 'OpenCode', availability: 'manual', hint: 'OpenCode Go limits are visible in its console; no usage API is documented.' },
-  { id: 'gemini', name: 'Gemini', availability: 'manual', hint: 'Quota depends on the selected Google API or Cloud project.' },
   { id: 'deepseek', name: 'DeepSeek', availability: 'manual', hint: 'A balance API exists, but no maximum or reset window is returned.' },
   { id: 'mistral', name: 'Mistral', availability: 'manual', hint: 'The Admin API exposes organization consumption, not a personal quota window.' },
 ];

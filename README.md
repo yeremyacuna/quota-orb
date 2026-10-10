@@ -89,7 +89,7 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 | OpenRouter | Experimental | Remaining account credits through the documented credits API; requires a management key encrypted with Electron `safeStorage`. Credits are not labeled as a weekly quota. |
 | Grok / xAI | Manual | Official APIs expose team billing usage, not a personal weekly allowance. |
 | OpenCode | Manual | Plan limits are documented, but current usage is exposed in its console rather than a documented usage API. |
-| Gemini | Manual | Active quotas and usage are viewed in AI Studio and depend on project/model. |
+| Gemini | Connected/manual | Quota Orb detects the official Gemini CLI connection. Google exposes quota details through `/stats model`; Quota Orb does not reuse Gemini OAuth credentials. |
 | DeepSeek | Manual | The API returns account balance but no maximum or reset window for a percentage ring. |
 | Mistral | Manual | The Admin API returns organization consumption, not a personal remaining quota. |
 
@@ -101,7 +101,7 @@ See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Quot
 - Main metric: real 5 h, derived today, derived daily budget, or weekly.
 - Ring colors, thresholds, opacity, radius, border, text scale, widget scale, orientation, and presets.
 - Refresh interval, stale threshold, always-on-top, position lock, click-through, corner anchoring, position memory, startup, English/Spanish interface, and threshold notifications.
-- Account status, manual refresh, Claude connection, and Claude renewal preference.
+- Account status, Claude and Gemini CLI connection, and Claude renewal preference.
 - Version, encryption availability, and sanitized diagnostic copy.
 
 Settings live in Electron's `userData/settings.json`, use a versioned schema, and are validated and migrated on load. History contains only timestamps and quota percentages, is retained for 30 days, and never contains conversation data. Provider secrets are stored separately with operating-system encryption.

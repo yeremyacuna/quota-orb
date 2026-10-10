@@ -12,7 +12,7 @@ A normal launch opens Dashboard and ensures the widget is visible. Login startup
 
 ## Main-process modules
 
-- `main.js`: lifecycle, launch modes, single instance, IPC, refresh timer, startup registration, diagnostics, notifications, Claude login, and screenshot verification.
+- `main.js`: lifecycle, launch modes, single instance, IPC, refresh timer, Codex file watching, startup registration, notifications, official CLI login launchers, and screenshot verification.
 - `windows/`: ownership and placement for each window.
 - `tray.js`: unchanged tray icon, left-click flyout, and context menu.
 - `settings.js`: schema version, migration, validation, atomic persistence, and defaults.
@@ -47,7 +47,7 @@ Adapters publish metadata and `getUsage(settings, context)`. Normalized results 
 }
 ```
 
-Codex reads at most 512 KiB from each of 24 recent session files and selects events by their internal timestamp. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
+Codex reads at most 512 KiB from each of 24 recent session files, selects events by their internal timestamp, and watches the session directory for immediate updates. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. Gemini connection detection reads only non-secret CLI settings and leaves quota inspection to `/stats model`. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
 
 ## Settings and secrets
 

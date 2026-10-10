@@ -14,6 +14,7 @@ const { createFlyout } = require('./windows/flyout');
 const { createTray } = require('./tray');
 const { launchMode } = require('./launch');
 const { authState } = require('./claude');
+const { watchCodexSessions } = require('./codex');
 const { crossedLevels } = require('./notifications');
 
 if (process.env.QUOTA_ORB_CAPTURE_DIR) app.setPath('userData', path.join(os.tmpdir(), `quota-orb-capture-${process.pid}`));
@@ -28,7 +29,7 @@ app.enableSandbox();
 app.setAppUserModelId('com.yeremyacuna.quotaorb');
 
 let widget, dashboard, flyout, trayController, server, usageService, settingsStore, historyStore, secretStore;
-let quitting = false, refreshTimer = null;
+let quitting = false, refreshTimer = null, stopCodexWatch = () => {};
 const lastRemaining = new Map();
 const primary = process.env.QUOTA_ORB_CAPTURE_DIR ? true : app.requestSingleInstanceLock();
 if (!primary) app.quit();
@@ -123,6 +124,16 @@ function registerIpc() {
       return { launched: true };
     } catch { return { launched: false, reason: 'Claude Code could not be opened.' }; }
   });
+  ipcMain.handle('provider:gemini-login', (e) => {
+    if (senderRole(e) !== 'dashboard') return { launched: false };
+    const check = spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['gemini'], { windowsHide: true });
+    if (check.status !== 0) return { launched: false, reason: 'Gemini CLI is not installed.' };
+    try {
+      if (process.platform === 'win32') spawn('powershell.exe', ['-NoExit', '-Command', 'gemini'], { detached: true, windowsHide: false, stdio: 'ignore' }).unref();
+      else spawn('gemini', [], { detached: true, stdio: 'ignore' }).unref();
+      return { launched: true };
+    } catch { return { launched: false, reason: 'Gemini CLI could not be opened.' }; }
+  });
   ipcMain.handle('provider:secret-set', (e, request) => {
     if (senderRole(e) !== 'dashboard' || !request || request.id !== 'openrouter' || typeof request.value !== 'string' || request.value.length < 8 || request.value.length > 4096) return false;
     secretStore.set(request.id, request.value); refresh(true).catch(() => {}); return true;
@@ -139,6 +150,12 @@ function registerIpc() {
 if (primary) app.whenReady().then(async () => {
   if (process.platform === 'darwin') app.dock?.hide();
   settingsStore = createSettingsStore(stateDir); historyStore = createHistoryStore(stateDir); secretStore = createSecretStore(stateDir, safeStorage);
+  if (process.env.QUOTA_ORB_CAPTURE_DIR) {
+    const captureSettings = settingsStore.get();
+    captureSettings.behavior.language = 'es';
+    captureSettings.providers = [{ id: 'codex', enabled: true }, { id: 'claude', enabled: true }, { id: 'gemini', enabled: true }];
+    settingsStore.set(captureSettings);
+  }
   const started = await startServer({ port: Number(process.env.QUOTA_ORB_PORT) || 0, settingsStore, historyStore, providerContext: { secrets: secretStore } });
   server = started.server; usageService = started.usage;
   widget = createWidget({ port: started.port, settingsStore, userData: stateDir });
@@ -146,6 +163,7 @@ if (primary) app.whenReady().then(async () => {
   trayController = createTray({ widget, dashboard: openDashboard, flyout, onQuit: () => { quitting = true; app.quit(); } });
   registerIpc(); setAutostart(settingsStore.get()); resetRefreshTimer(settingsStore.get());
   settingsStore.onChanged((settings) => { setAutostart(settings); resetRefreshTimer(settings); broadcast('settings:changed', settings); refresh(true).catch(() => {}); });
+  stopCodexWatch = watchCodexSessions(() => refresh(true).catch(() => {}));
   if (launchMode(process.argv) === 'dashboard') openDashboard();
   refresh(true).catch(() => {});
   if (process.env.QUOTA_ORB_CAPTURE_DIR) setTimeout(async () => {
@@ -154,17 +172,26 @@ if (primary) app.whenReady().then(async () => {
       if (!dashboard || dashboard.isDestroyed()) openDashboard();
       await new Promise((resolve) => setTimeout(resolve, 1400));
       await captureWindow(dashboard, path.join(dir, 'dashboard.png'));
+      await dashboard.webContents.executeJavaScript("document.querySelector('#appearance').scrollIntoView()"); await new Promise((resolve) => setTimeout(resolve, 250));
+      await captureWindow(dashboard, path.join(dir, 'dashboard-appearance.png'));
+      await dashboard.webContents.executeJavaScript("document.querySelector('#accounts').scrollIntoView()"); await new Promise((resolve) => setTimeout(resolve, 250));
+      await captureWindow(dashboard, path.join(dir, 'dashboard-accounts.png'));
+      await dashboard.webContents.executeJavaScript('scrollTo(0,0)');
       dashboard.setSize(640, 700); await new Promise((resolve) => setTimeout(resolve, 300));
       await captureWindow(dashboard, path.join(dir, 'dashboard-narrow.png'));
       await captureWindow(widget.win, path.join(dir, 'widget.png'));
       widget.hover(true); await new Promise((resolve) => setTimeout(resolve, 700));
       await captureWindow(widget.win, path.join(dir, 'widget-hover.png'));
-      widget.hover(false); flyout.showNear(trayController.tray.getBounds()); await new Promise((resolve) => setTimeout(resolve, 900));
+      widget.hover(false);
+      const maxSettings = settingsStore.get(); maxSettings.appearance.widgetScale = 2; maxSettings.appearance.fontScale = 1.5; maxSettings.appearance.radius = 32; settingsStore.set(maxSettings);
+      await new Promise((resolve) => setTimeout(resolve, 500)); await captureWindow(widget.win, path.join(dir, 'widget-max-scale.png'));
+      maxSettings.appearance.widgetScale = 1; maxSettings.appearance.fontScale = 1; maxSettings.appearance.radius = 14; settingsStore.set(maxSettings);
+      await new Promise((resolve) => setTimeout(resolve, 400)); flyout.showNear(trayController.tray.getBounds()); await new Promise((resolve) => setTimeout(resolve, 900));
       await captureWindow(flyout.win, path.join(dir, 'flyout.png'));
     } catch (error) { console.error('Capture failed:', error.message); }
     finally { app.quit(); }
   }, 1800);
 }).catch((error) => { console.error('Quota Orb could not start:', error.message); app.quit(); });
 
-app.on('before-quit', () => { quitting = true; clearInterval(refreshTimer); if (dashboard) dashboard.__quitting = true; widget?.save(); server?.close(); trayController?.tray.destroy(); });
+app.on('before-quit', () => { quitting = true; clearInterval(refreshTimer); stopCodexWatch(); if (dashboard) dashboard.__quitting = true; widget?.save(); server?.close(); trayController?.tray.destroy(); });
 app.on('window-all-closed', () => {});

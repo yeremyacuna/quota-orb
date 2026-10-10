@@ -14,6 +14,17 @@ const MAX_FILES = 24;
 function codexHome() {
   return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 }
+function watchCodexSessions(onChange) {
+  const dir = path.join(codexHome(), 'sessions');
+  let timer = null;
+  try {
+    const watcher = fs.watch(dir, { recursive: process.platform === 'win32' }, (_event, file) => {
+      if (file && !String(file).endsWith('.jsonl')) return;
+      clearTimeout(timer); timer = setTimeout(onChange, 250);
+    });
+    return () => { clearTimeout(timer); watcher.close(); };
+  } catch { return () => {}; }
+}
 function listDesc(dir) {
   try { return fs.readdirSync(dir).sort().reverse(); } catch { return []; }
 }
@@ -116,4 +127,4 @@ function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
   return { status: 'nodata', hint: 'No rate-limit data was found in recent sessions.' };
 }
 
-module.exports = { getCodexUsage, lastRateLimits, lastRateLimitEvent, weeklyFrom, windowFrom, WEEK_MINUTES, SHORT_MINUTES };
+module.exports = { getCodexUsage, lastRateLimits, lastRateLimitEvent, weeklyFrom, windowFrom, watchCodexSessions, WEEK_MINUTES, SHORT_MINUTES };

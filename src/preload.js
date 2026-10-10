@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('quotaOrb', {
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   action: (name, value) => ipcRenderer.invoke('app:action', { name, value }),
   connectClaude: () => ipcRenderer.invoke('provider:claude-login'),
+  connectGemini: () => ipcRenderer.invoke('provider:gemini-login'),
   saveProviderSecret: (id, value) => ipcRenderer.invoke('provider:secret-set', { id, value }),
   forgetProviderSecret: (id) => ipcRenderer.invoke('provider:secret-forget', id),
   onSettings: (fn) => on('settings:changed', fn),

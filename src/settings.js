@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const DEFAULTS = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
   providers: [
@@ -14,6 +14,7 @@ const DEFAULTS = Object.freeze({
   appearance: {
     theme: 'glass-dark', colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
     providerColors: { codex: '#34d399', claude: '#D97757', openrouter: '#6366f1', grok: '#f5f5f5', opencode: '#60a5fa', gemini: '#4285f4', deepseek: '#4d6bfe', mistral: '#ff7000' },
+    providerLogoColors: { codex: '#ffffff', claude: '#D97757', openrouter: '#ffffff', grok: '#ffffff', opencode: '#ffffff', gemini: '#8ab4f8', deepseek: '#4d6bfe', mistral: '#ff7000' },
     thresholds: { warning: 40, critical: 15 }, backgroundOpacity: 0.3, radius: 14,
     borderVisible: true, borderColor: '#ffffff59', textShadow: 0.9, fontScale: 1,
     widgetScale: 1, orientation: 'horizontal',
@@ -49,6 +50,7 @@ function validateSettings(input = {}) {
   for (const id of knownIds) {
     const fallback = id === 'codex' ? d.appearance.colors.good : d.appearance.providerColors[id];
     d.appearance.providerColors[id] = color(a.providerColors?.[id], fallback);
+    d.appearance.providerLogoColors[id] = color(a.providerLogoColors?.[id], d.appearance.providerLogoColors[id]);
   }
   d.appearance.thresholds.warning = num(a.thresholds?.warning, 40, 1, 99);
   d.appearance.thresholds.critical = num(a.thresholds?.critical, 15, 0, d.appearance.thresholds.warning);
@@ -60,7 +62,7 @@ function validateSettings(input = {}) {
   d.appearance.fontScale = num(a.fontScale, 1, .75, 1.5);
   d.appearance.widgetScale = num(a.widgetScale, 1, .75, 2);
   d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation) ? a.orientation : 'horizontal';
-  d.behavior.refreshSeconds = num(b.refreshSeconds, 60, 30, 3600);
+  d.behavior.refreshSeconds = num(b.refreshSeconds, 60, 15, 3600);
   d.behavior.staleMinutes = num(b.staleMinutes, 30, 1, 1440);
   d.behavior.alwaysOnTop = bool(b.alwaysOnTop, true);
   d.behavior.lockPosition = bool(b.lockPosition, false);
