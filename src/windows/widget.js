@@ -44,15 +44,19 @@ function createWidget({ port, settingsStore, userData }) {
     expanded = value;
     if (value) {
       baseBounds = win.getBounds(); const a = screen.getDisplayMatching(baseBounds).workArea;
-      const w = Math.min(340, a.width), h = Math.min(250, a.height);
+      const w = Math.min(Math.max(360, baseBounds.width), a.width), h = Math.min(providerCount > 1 ? 178 : 154, a.height);
       const x = baseBounds.x + w <= a.x + a.width ? baseBounds.x : Math.max(a.x, baseBounds.x + baseBounds.width - w);
       const y = baseBounds.y + h <= a.y + a.height ? baseBounds.y : Math.max(a.y, baseBounds.y + baseBounds.height - h);
       win.setBounds({ x, y, width: w, height: h });
     } else if (baseBounds) win.setBounds(baseBounds);
     win.webContents.send('widget:expanded', value);
   }
-  function dragStart(x, y) { if (settingsStore.get().behavior.lockPosition) return; drag = { x, y, bounds: win.getBounds() }; }
-  function dragMove(x, y) { if (drag && !expanded) win.setPosition(Math.round(drag.bounds.x + x - drag.x), Math.round(drag.bounds.y + y - drag.y)); }
+  function dragStart(x, y) {
+    if (settingsStore.get().behavior.lockPosition) return;
+    if (expanded) hover(false);
+    drag = { x, y, bounds: win.getBounds() };
+  }
+  function dragMove(x, y) { if (drag) win.setPosition(Math.round(drag.bounds.x + x - drag.x), Math.round(drag.bounds.y + y - drag.y)); }
   function dragEnd() { drag = null; save(); }
   function setProviderCount(count) { providerCount = Math.max(1, Math.min(8, Math.round(count) || 1)); apply(settingsStore.get()); }
   settingsStore.onChanged(apply);

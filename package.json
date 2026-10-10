@@ -15,7 +15,8 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^44.7.0",
-    "electron-builder": "26.15.3"
+    "electron-builder": "26.15.3",
+    "simple-icons": "^16.34.0"
   },
   "build": {
     "appId": "com.yeremyacuna.quotaorb",

@@ -2,8 +2,7 @@
 const { BrowserWindow, screen } = require('electron');
 const { secureWebPreferences, harden } = require('./common');
 function createFlyout(port) {
-  const win = harden(new BrowserWindow({ width: 360, height: 570, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#0b1018', webPreferences: secureWebPreferences() }));
-  win.on('blur', () => win.hide());
+  const win = harden(new BrowserWindow({ width: 360, height: 500, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, backgroundColor: '#0b1018', webPreferences: secureWebPreferences() }));
   win.loadURL(`http://127.0.0.1:${port}/flyout/`);
   function showNear(bounds) {
     const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y }); const a = display.workArea;

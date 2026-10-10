@@ -32,9 +32,9 @@ function createIcon(size, appIcon) {
       const angle = Math.atan2(y - center, x - center);
       const gap = angle > -1.3 && angle < -0.2 ? 0.22 : 1;
       const background = appIcon && distance < size * 0.48 ? Math.max(0, Math.min(1, size * 0.48 - distance + 0.5)) : 0;
-      raw[offset] = appIcon ? 20 : 255;
-      raw[offset + 1] = appIcon ? 184 : 255;
-      raw[offset + 2] = appIcon ? 166 : 255;
+      raw[offset] = appIcon ? 20 : 52;
+      raw[offset + 1] = appIcon ? 184 : 211;
+      raw[offset + 2] = appIcon ? 166 : 153;
       raw[offset + 3] = Math.round(255 * Math.max(background * 0.30, edge * gap));
     }
   }

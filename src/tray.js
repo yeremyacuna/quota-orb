@@ -11,6 +11,6 @@ function createTray({ widget, dashboard, flyout, onQuit }) {
   tray.on('click', () => flyout.showNear(tray.getBounds()));
   if (process.platform === 'linux') tray.setContextMenu(menu()); else tray.on('right-click', () => tray.popUpContextMenu(menu()));
   tray.setToolTip('Quota Orb');
-  return { tray, update(data) { const value = data.providers?.filter((p) => p.enabled).map((p) => `${p.name}: ${p.metric?.status === 'ok' ? Math.round(p.metric.remaining) + '%' : p.status}`).join(' · '); tray.setToolTip(value || 'Quota Orb'); } };
+  return { tray, update(data) { const value = data.providers?.filter((p) => p.enabled && p.metric?.status === 'ok').map((p) => `${p.name}: ${Math.floor(p.metric.remaining)}%`).join(' · '); tray.setToolTip(value || 'Quota Orb'); } };
 }
 module.exports = { createTray };

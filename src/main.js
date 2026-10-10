@@ -73,7 +73,7 @@ async function refresh(force = false) {
     const current = provider.metric?.status === 'ok' ? provider.metric.remaining : null;
     const previous = lastRemaining.get(provider.id);
     if (notificationSettings.enabled && Notification.isSupported()) for (const level of crossedLevels(previous, current, notificationSettings.levels)) {
-      new Notification({ title: `${provider.name} quota`, body: `${Math.round(current)}% remaining — crossed the ${level}% alert.` }).show();
+      new Notification({ title: `${provider.name} quota`, body: `${Math.floor(current)}% remaining — crossed the ${level}% alert.` }).show();
     }
     if (Number.isFinite(current)) lastRemaining.set(provider.id, current);
   }
@@ -154,6 +154,8 @@ if (primary) app.whenReady().then(async () => {
       if (!dashboard || dashboard.isDestroyed()) openDashboard();
       await new Promise((resolve) => setTimeout(resolve, 1400));
       await captureWindow(dashboard, path.join(dir, 'dashboard.png'));
+      dashboard.setSize(640, 700); await new Promise((resolve) => setTimeout(resolve, 300));
+      await captureWindow(dashboard, path.join(dir, 'dashboard-narrow.png'));
       await captureWindow(widget.win, path.join(dir, 'widget.png'));
       widget.hover(true); await new Promise((resolve) => setTimeout(resolve, 700));
       await captureWindow(widget.win, path.join(dir, 'widget-hover.png'));

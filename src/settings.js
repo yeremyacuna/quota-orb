@@ -13,6 +13,7 @@ const DEFAULTS = Object.freeze({
   primaryMetric: 'fiveHour',
   appearance: {
     theme: 'glass-dark', colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
+    providerColors: { codex: '#34d399', claude: '#D97757', openrouter: '#6366f1', grok: '#f5f5f5', opencode: '#60a5fa', gemini: '#4285f4', deepseek: '#4d6bfe', mistral: '#ff7000' },
     thresholds: { warning: 40, critical: 15 }, backgroundOpacity: 0.3, radius: 14,
     borderVisible: true, borderColor: '#ffffff59', textShadow: 0.9, fontScale: 1,
     widgetScale: 1, orientation: 'horizontal',
@@ -45,6 +46,10 @@ function validateSettings(input = {}) {
   d.appearance.colors.good = color(a.colors?.good, d.appearance.colors.good);
   d.appearance.colors.warning = color(a.colors?.warning, d.appearance.colors.warning);
   d.appearance.colors.critical = color(a.colors?.critical, d.appearance.colors.critical);
+  for (const id of knownIds) {
+    const fallback = id === 'codex' ? d.appearance.colors.good : d.appearance.providerColors[id];
+    d.appearance.providerColors[id] = color(a.providerColors?.[id], fallback);
+  }
   d.appearance.thresholds.warning = num(a.thresholds?.warning, 40, 1, 99);
   d.appearance.thresholds.critical = num(a.thresholds?.critical, 15, 0, d.appearance.thresholds.warning);
   d.appearance.backgroundOpacity = num(a.backgroundOpacity, .3, 0, 1);
@@ -64,7 +69,8 @@ function validateSettings(input = {}) {
   d.behavior.rememberPosition = bool(b.rememberPosition, true);
   d.behavior.launchAtLogin = bool(b.launchAtLogin, true);
   d.behavior.language = ['en', 'es'].includes(b.language) ? b.language : 'en';
-  d.behavior.paused = bool(b.paused, false);
+  // Refresh is continuous; keep this legacy field false when loading older settings.
+  d.behavior.paused = false;
   d.behavior.notifications.enabled = bool(b.notifications?.enabled, false);
   d.privacy.claudeAutoRefresh = bool(input.privacy?.claudeAutoRefresh, true);
   return d;

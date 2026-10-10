@@ -11,7 +11,14 @@ test('settings validation clamps values and rejects unknown providers', () => {
   assert.equal(value.appearance.backgroundOpacity, 1);
   assert.equal(value.behavior.refreshSeconds, 30);
   assert.equal(value.behavior.language, 'en');
+  assert.equal(value.appearance.providerColors.codex, '#34d399');
   assert.deepEqual(value.providers.map((p) => p.id), ['codex', 'claude']);
+});
+
+test('provider colors are validated independently and preserve the legacy good color', () => {
+  const value = validateSettings({ appearance: { colors: { good: '#123456' }, providerColors: { claude: '#abcdef', codex: 'invalid' } } });
+  assert.equal(value.appearance.providerColors.codex, '#123456');
+  assert.equal(value.appearance.providerColors.claude, '#abcdef');
 });
 
 test('settings migrate and persist atomically', (t) => {
