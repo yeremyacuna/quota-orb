@@ -18,8 +18,8 @@ Include the affected version, operating system, reproduction steps, impact, and 
 
 ## Security boundaries
 
-Quota Orb reads Codex session metadata locally and sends the Claude OAuth access token only to Anthropic's HTTPS usage endpoint. Tokens are never sent to the renderer, stored by Quota Orb, printed in logs, or included in diagnostics.
+Quota Orb reads Codex session metadata locally and sends the Claude OAuth access token only to Anthropic's HTTPS usage endpoint. Claude tokens are never sent to the renderer, written by Quota Orb, printed in logs, or included in diagnostics. Optional provider keys entered in Dashboard are encrypted with Electron `safeStorage`, stored separately from settings, and sent only to that provider's documented HTTPS domain.
 
-The renderer is sandboxed and isolated from Node.js. Browser permissions, navigation, and new windows are denied. The local HTTP server listens only on `127.0.0.1`, validates the Host and Origin headers, applies a restrictive Content Security Policy, and returns only non-sensitive quota summaries.
+All renderers are sandboxed and isolated from Node.js. Browser permissions, navigation, and new windows are denied. IPC validates the sender, action, provider ID, types, and ranges. The local HTTP server listens only on `127.0.0.1`, validates Host, Origin, request method, and route, applies a restrictive Content Security Policy, and returns only non-sensitive quota summaries.
 
 No software can guarantee complete security. Keep Windows, Electron dependencies, Codex, and the Claude CLI updated, and install Quota Orb only from this repository's official Releases page.

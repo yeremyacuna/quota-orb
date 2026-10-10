@@ -1,27 +1,29 @@
-# Owner Configuration
+# Owner configuration
 
-Quota Orb does not load `.env` files automatically. The variables below are optional process environment variables intended for development, diagnostics, or advanced deployments.
+Most settings belong in Dashboard and persist under Electron `userData/settings.json`. The file has a versioned schema, is validated on read, and must never contain provider keys.
+
+## Process variables
 
 | Variable | Purpose | Default |
 |---|---|---|
 | `CODEX_HOME` | Overrides the Codex data directory. | `~/.codex` |
-| `QUOTA_ORB_PORT` | Uses a fixed loopback port instead of an available random port. | Random port |
-| `QUOTA_ORB_NO_AUTOSTART=1` | Prevents Quota Orb from registering itself at login. | Autostart enabled |
-| `QUOTA_ORB_NO_REFRESH=1` | Disables Claude CLI token renewal. | Renewal enabled |
-| `QUOTA_ORB_CLAUDE_PERCENT=remaining` | Treats the legacy Claude `limits[].percent` field as remaining instead of used. | Used percentage |
-| `QUOTA_ORB_DEMO=1` | Displays fictitious values for screenshots and UI development. | Disabled |
-| `QUOTA_ORB_VERIFY=1` | Writes a local verification report to the OS user-data directory. | Disabled |
-| `QUOTA_ORB_SCREENSHOT=<path>` | Captures only the widget window and exits. | Disabled |
+| `CLAUDE_CONFIG_DIR` | Overrides the official Claude Code configuration directory. | `~/.claude` |
+| `QUOTA_ORB_PORT` | Uses a fixed loopback port. | Available random port |
+| `QUOTA_ORB_NO_AUTOSTART=1` | Prevents login registration during development. | Dashboard setting |
+| `QUOTA_ORB_NO_REFRESH=1` | Disables Claude CLI renewal regardless of Dashboard. | Dashboard setting |
+| `QUOTA_ORB_CLAUDE_PERCENT=remaining` | Compatibility override for the legacy Claude percentage field. | Treat legacy field as used |
+| `QUOTA_ORB_DEMO=1` | Uses fictitious values for visual verification. | Disabled |
+| `QUOTA_ORB_CAPTURE_DIR=<path>` | Captures all four windows with an isolated temporary profile, then exits. | Disabled |
 
-Never place access tokens in environment files for this project. Codex usage is read from local session metadata, and Claude authentication is read only from the official Claude CLI credential location.
+Do not place keys or tokens in `.env` files. OpenRouter keys entered in Dashboard are encrypted with Windows Data Protection through Electron `safeStorage` and stored separately from settings.
 
-## Files an owner should know
+## Maintainer files
 
-- `package.json` defines scripts, the Electron entry point, installer identity, packaged files, shortcuts, and the Windows target.
-- `package-lock.json` pins the complete build dependency graph. Update it only through npm.
-- `.github/workflows/validate.yml` runs tests, secret checks, and dependency auditing.
-- `.github/workflows/release.yml` builds and publishes tagged Windows installers.
-- `.github/workflows/codeql.yml` performs static security analysis.
-- `.github/dependabot.yml` schedules dependency update pull requests.
-- `.gitignore` prevents local state, credentials, certificates, logs, and build output from being committed.
-- `SECURITY.md` explains supported versions and private vulnerability reporting.
+- `package.json`: scripts, version, package allowlist, installer identity, and Windows target.
+- `src/settings.js`: public settings schema and validation bounds.
+- `src/providers/index.js`: provider registry and classifications.
+- `src/ui/shared/tokens.css`: shared visual system.
+- `.github/workflows/validate.yml`: Node 22 install doctor, tests, secrets, and dependency audit.
+- `.github/workflows/release.yml`: tagged Windows installer publishing.
+- `.gitignore`: credentials, certificates, state, logs, and build output exclusions.
+- `SECURITY.md`: supported versions and private reporting.

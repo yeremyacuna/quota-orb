@@ -1,28 +1,26 @@
-# Verification Record
+# Verification record
 
 Last updated: October 10, 2026 (America/Lima).
 
-## Verified on Windows 11
+## Verified on this Windows 11 PC
 
-- All automated tests pass: time formatting, color thresholds, JSONL tail parsing, internal timestamp selection, weekly-window selection, expired resets, missing data, Claude response formats, and local HTTP protections.
-- The dependency tree reports no known npm vulnerabilities after resolving the build toolchain to the maintained `@electron/get` release.
-- The secret checker scans tracked filenames and text without printing suspected values.
-- The NSIS x64 installer builds with Electron 44.7.0 and electron-builder 26.15.3.
-- The packaged application contains `src/`, `assets/`, and runtime metadata in `app.asar`; repository documentation, tests, tools, credentials, and local state are excluded.
-- Concurrent real Codex sessions were compared against the app. Selecting events by their internal timestamp fixed a stale 90% reading and produced the same weekly value shown by Codex.
-- The packaged executable opens as a 140 × 106 pixel always-on-top window with two aligned columns and an isolated preload bridge.
-- Tray creation and show/hide behavior were verified programmatically.
-- `getLoginItemSettings().openAtLogin` returned `true`. A complete Windows sign-out or reboot has not yet been used to verify the next launch.
-- The local API returned real Codex data and the expected unauthenticated Claude state.
-- The public screenshot was generated with fictitious values using `capturePage()` and contains only the widget.
-- Position persistence restored and saved the test position. A second application launch reused the existing main process.
+- 25 automated tests pass, including settings migration/validation, provider registry, OpenRouter credit conversion, launch arguments, metrics, projections, notifications, Codex parsing, Claude parsing, and HTTP defenses.
+- Every JavaScript source file passes `node --check`.
+- Repository and Git-history secret scan passes.
+- Electron 44.7.0 was repaired and `npm run doctor` confirms `path.txt` and `dist/electron.exe`.
+- Live Codex evidence produced 74% remaining from 26% used in a 10,080-minute window; the event was current at inspection time.
+- Claude Code 2.1.195 is installed; no OAuth credential exists yet, so live Claude usage remains untested and the widget hides its unavailable ring.
+- Dashboard, widget, expanded widget, and flyout rendered under Electron with fictitious values and were captured from their renderer areas.
+- Dashboard has no horizontal overflow at 920 × 720; flyout controls fit at 360 × 570; two-provider widget columns remain separated.
+- The Electron package allowlist remains `src/**/*`, `assets/**/*`, and `package.json`.
 
-## Still requires real-world verification
+## Not yet verified with real external state
 
-- Claude authentication by the owner with `claude auth login`, the account-specific usage response, and Haiku renewal near token expiry.
-- Separate free and paid account variants.
-- macOS and Linux behavior.
-- Manual drag behavior, monitor topology changes, exclusive full-screen games, and a complete Windows restart.
-- Live Anthropic 401, 429, and 5xx failures and a deliberately skewed system clock. The code handles these cases, but they have not been forced against a real account.
+- Completing `claude auth login`, the real Anthropic usage payload, 401/429/5xx behavior, and near-expiry Haiku renewal.
+- A real OpenRouter management key and credit response.
+- Separate free and paid accounts.
+- Full Windows sign-out/restart, clean install/upgrade/uninstall, mixed-DPI monitors, every taskbar edge, and monitor removal.
+- macOS and Linux packaging.
+- Exclusive fullscreen games; windowed fullscreen is the supported mode.
 
-The public installer is currently unsigned. The repository uses the SSH remote `git@github.com:yeremyacuna/quota-orb.git`. Release `v1.0.1` contains the security, packaging, and English-language revisions documented here.
+The installer remains unsigned. No source push, tag, release, or GitHub publication for version 1.1.0 has been performed.

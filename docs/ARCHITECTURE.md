@@ -1,43 +1,76 @@
 # Architecture
 
-## Runtime processes
+## Runtime
 
-Quota Orb uses one Electron main process and one sandboxed renderer. The main process owns the window, tray, login startup, local HTTP server, quota readers, and IPC validation. The renderer is limited to displaying quota summaries and reporting its measured height through the narrow `usageBridge` preload API.
+Quota Orb uses one Electron main process, one dependency-free Node HTTP server, and three sandboxed renderers:
 
-The local server binds to `127.0.0.1` on an available random port. It serves a fixed allowlist of UI files and `GET /api/usage`. It rejects non-loopback Host headers, foreign Origin headers, cross-site requests, non-GET methods, and unknown paths. No CORS access is enabled.
+- **Widget:** transparent, frameless, always-on-top, excluded from the taskbar, draggable through validated pointer IPC, and expandable on hover.
+- **Dashboard:** normal configuration window opened by a user launch or tray command.
+- **Flyout:** compact tray panel positioned inside the work area nearest the tray; it closes on blur or Escape.
+
+A normal launch opens Dashboard and ensures the widget is visible. Login startup includes `--hidden`, which starts only widget and tray. A second launch focuses the existing Dashboard.
+
+## Main-process modules
+
+- `main.js`: lifecycle, launch modes, single instance, IPC, refresh timer, startup registration, diagnostics, notifications, Claude login, and screenshot verification.
+- `windows/`: ownership and placement for each window.
+- `tray.js`: unchanged tray icon, left-click flyout, and context menu.
+- `settings.js`: schema version, migration, validation, atomic persistence, and defaults.
+- `history.js`: bounded 30-day percentage snapshots.
+- `metrics.js`: five-hour, weekly, derived-today, daily-budget, and projection calculations.
+- `secrets.js`: operating-system encryption through Electron `safeStorage`.
+- `providers/`: metadata and adapters behind a common registry.
+- `server.js`: static allowlist and sanitized usage summaries.
 
 ## Data flow
 
-### Codex
+```text
+Codex JSONL tails ──┐
+Claude CLI OAuth ───┼─ provider registry ─ metrics/history ─ loopback API ─ renderers
+OpenRouter credits ─┘                         │
+                                              ├─ tray tooltip
+settings.json ─ validation/migration ─────────└─ IPC change broadcast
+```
 
-The Codex reader enumerates session metadata, reads only the final 512 KiB of up to 24 recent JSONL files, and compares the timestamps inside rate-limit events. It selects the weekly window by `window_minutes === 10080`, independently of whether Codex places it under `primary` or `secondary`.
+The server binds to `127.0.0.1` on an available port. It serves a fixed file map, `GET /api/usage`, and `GET /api/providers`. It rejects foreign Host and Origin headers, cross-site requests, mutations, and unknown paths. It does not expose settings or secrets over HTTP.
 
-This avoids showing stale data when several sessions are active or an older conversation is resumed. No Codex token is read and no additional OpenAI network request is made.
+## Provider contract
 
-### Claude
+Adapters publish metadata and `getUsage(settings, context)`. Normalized results may contain:
 
-The Claude reader loads the official CLI credential on Windows and Linux, or the official Keychain item on macOS. The access token is sent only to Anthropic's HTTPS OAuth usage endpoint and is never exposed to the renderer or logs.
+```js
+{
+  id, name, status, updatedAt, stale, hint,
+  fiveHour: { status, remaining, resetsAt },
+  weekly: { status, remaining, resetsAt },
+  metric: { status, remaining, resetsAt, label }
+}
+```
 
-Response parsing supports `seven_day.utilization` and the legacy `limits[kind=weekly_all]` shape. A three-minute memory cache coalesces concurrent requests. Network failures use bounded exponential backoff and preserve the last valid value as stale.
+Codex reads at most 512 KiB from each of 24 recent session files and selects events by their internal timestamp. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
 
-When the credential is close to expiry, renewal is delegated to the official Claude CLI. Quota Orb does not implement OAuth renewal and never writes the credential file.
+## Settings and secrets
 
-## Local data
+`userData/settings.json` contains versioned non-secret preferences. Invalid values are replaced or clamped to safe defaults. Writes use a temporary file followed by rename. `history.json` contains timestamps and remaining percentages only.
 
-Window position, Chromium session data, diagnostics, and the empty MCP configuration used during Claude renewal live under Electron's operating-system-managed `userData` directory. On Windows this is normally below `%APPDATA%\Quota Orb`.
-
-The installation directory contains packaged application resources and the Electron runtime only. User state is not stored beside the executable.
+Provider keys are stored separately in `provider-secrets.json` as `safeStorage` ciphertext. They are decrypted only in the main process and sent only to the selected provider domain. Diagnostics report only provider state, generic source names, and generic user-data paths.
 
 ## Renderer security
 
 - `contextIsolation: true`
 - `nodeIntegration: false`
-- `sandbox: true`, plus application-wide sandboxing
+- sandbox enabled application-wide and per renderer
 - webviews disabled
-- browser permissions denied
-- navigation and new windows denied
+- navigation, new windows, and browser permissions denied
 - production DevTools disabled
 - restrictive CSP and browser security headers
-- IPC sender and numeric input validation
+- narrow preload methods
+- sender, type, range, provider-id, and action allowlist validation in IPC
 
-The page loads no remote scripts, fonts, images, analytics, or telemetry.
+The UI loads no remote scripts, fonts, images, analytics, or telemetry.
+
+## Position and DPI behavior
+
+Electron bounds use device-independent pixels. The widget restores a position only when a meaningful part remains inside a current display work area. Hover expansion chooses the direction that fits the matched display. Flyout placement uses the tray bounds and nearest work area, so taskbars on different edges remain supported by the same calculation.
+
+Exclusive fullscreen games can cover the widget. Borderless/windowed fullscreen is required; Quota Orb does not attempt to bypass this platform boundary.

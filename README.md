@@ -4,9 +4,9 @@
 
 # Quota Orb
 
-### Weekly Codex and Claude usage at a glance
+### Codex, Claude, and AI quota awareness from the Windows desktop
 
-A small, private, always-on-top desktop widget for Windows 11.
+A private floating widget, configuration dashboard, and tray flyout for Windows 11.
 
 [![Validation](https://img.shields.io/github/actions/workflow/status/yeremyacuna/quota-orb/validate.yml?branch=main&style=for-the-badge&label=validation&logo=githubactions&logoColor=white)](https://github.com/yeremyacuna/quota-orb/actions/workflows/validate.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/yeremyacuna/quota-orb/codeql.yml?branch=main&style=for-the-badge&label=CodeQL&logo=github)](https://github.com/yeremyacuna/quota-orb/actions/workflows/codeql.yml)
@@ -19,196 +19,147 @@ A small, private, always-on-top desktop widget for Windows 11.
 
 ---
 
-## Contents
+## What it does
 
-- [Overview](#overview)
-- [Preview](#preview)
-- [Install](#install)
-- [First use](#first-use)
-- [How it works](#how-it-works)
-- [Security and privacy](#security-and-privacy)
-- [Repository structure](#repository-structure)
-- [Owner configuration](#owner-configuration)
-- [Development](#development)
-- [Distribution](#distribution)
-- [License](#license)
+Quota Orb displays the usage that each provider actually exposes. For Codex, the main ring defaults to the real **five-hour** window and the smaller line shows the remaining weekly quota and reset time. The Dashboard can instead select weekly, consumption today, or a derived daily budget. Derived metrics are always labeled.
 
----
+- Opening the desktop or Start-menu shortcut opens the **Dashboard** and ensures the widget is running.
+- Windows login starts `--hidden`: widget and tray only, without opening the Dashboard.
+- Left-clicking the tray icon opens a compact **flyout** with refresh, pause, visibility, position, opacity, seven-day history, and pace projection.
+- Right-clicking the tray icon opens Show/Hide widget, Open Dashboard, and Quit.
+- The widget expands on hover while remaining draggable from its full surface.
 
-## Overview
-
-Quota Orb displays the **remaining weekly usage** for Codex and Claude as two progress rings. It stays above other windows, remembers its position, refreshes every minute, and can be shown or hidden from the system tray.
-
-- **Green:** more than 40% remaining.
-- **Yellow:** 15–40% remaining.
-- **Red:** less than 15% remaining.
-- **Full ring:** 100% available.
-- **Empty ring:** no remaining quota or no session data.
-
-The widget does not appear on the taskbar. It starts when the user signs in, a left click on the tray icon toggles visibility, and a right click opens the **Quit** command.
-
----
+The widget does not appear on the taskbar. It remembers its position, stays inside a visible display after monitor changes, and uses one shared refresh timer.
 
 ## Preview
 
+All values below are fictitious and contain no private account data.
+
 <div align="center">
 
-<img src="docs/screenshot.png" alt="Quota Orb preview" width="280" />
+| Widget | Expanded widget |
+|---|---|
+| <img src="docs/widget.png" alt="Quota Orb widget" width="220" /> | <img src="docs/widget-hover.png" alt="Expanded Quota Orb widget" width="340" /> |
 
-<sub>This screenshot contains fictitious values and no private account data.</sub>
+| Dashboard | Tray flyout |
+|---|---|
+| <img src="docs/dashboard.png" alt="Quota Orb configuration Dashboard" width="520" /> | <img src="docs/flyout.png" alt="Quota Orb tray flyout" width="260" /> |
 
 </div>
-
----
 
 ## Install
 
 1. Open the [latest release](https://github.com/yeremyacuna/quota-orb/releases/latest).
-2. Download **`QuotaOrb-Setup-1.0.1-x64.exe`**.
-3. Run the installer.
-4. Launch **Quota Orb** from the Start menu or desktop shortcut.
+2. Download `QuotaOrb-Setup-<version>-x64.exe`.
+3. Run the installer and launch **Quota Orb** from the Start menu or desktop shortcut.
 
-End users do not need Git, Node.js, npm, the repository, or its documentation. GitHub's automatically generated `Source code` archives are for developers and do not install the application.
+End users do not need Git, Node.js, npm, this repository, or its documentation. The installer contains the Electron runtime and packaged application. GitHub's automatic source archives are for developers.
 
 > [!WARNING]
-> The current installer is not digitally signed. Windows SmartScreen may display an unknown-publisher warning. Download installers only from this repository's official Releases page.
+> The installer is not digitally signed yet. Windows SmartScreen may show an unknown-publisher warning. Download it only from this repository's official Releases page.
 
----
-
-## First use
+## Data sources
 
 ### Codex
 
-Use Codex normally. Quota Orb reads recent rate-limit events from `~/.codex/sessions` and selects the 10,080-minute weekly window. It reads only the tails of recent session files and does not need an OpenAI API key or an additional network request.
+Quota Orb reads only the tails of recent JSONL session files under `CODEX_HOME/sessions`, or `~/.codex/sessions`. It identifies the five-hour window with `window_minutes === 300` and the weekly window with `window_minutes === 10080`, independently of the `primary` or `secondary` field name.
+
+The percentage is **remaining**: `100 - used_percent`. This value is local session metadata rather than a ChatGPT profile value. Codex writes a new event when Codex activity occurs, so the Dashboard shows its age and fades it after the configured stale threshold, 30 minutes by default.
+
+The JSONL rate-limit shape is an observed Codex implementation detail, not a documented public API, and may change.
 
 ### Claude
 
-The Claude desktop application alone does not create the CLI session required by the widget. Install the official Claude CLI and run once:
+The Claude desktop application alone does not provide the CLI session required by Quota Orb. In Dashboard, select **Connect Claude** or run:
 
 ```powershell
 claude auth login
 ```
 
-Quota Orb reads credentials only from the official Claude CLI location. It does not search browsers or unrelated files.
+Quota Orb respects `CLAUDE_CONFIG_DIR`; otherwise it reads only `%USERPROFILE%\.claude\.credentials.json`. It never searches browsers or other credential stores. On macOS, it uses the official Claude Code Keychain item.
 
-Claude access tokens typically expire after about eight hours. Shortly before expiry, Quota Orb asks the official CLI to renew the session with a minimal Haiku request. This can consume a small number of tokens, approximately three times per day while the widget remains open. Set `QUOTA_ORB_NO_REFRESH=1` to disable this behavior.
+The Anthropic OAuth usage endpoint is undocumented and may change. Claude is therefore marked **experimental**. Token renewal remains delegated to the official CLI, at most once every ten minutes. Automatic renewal can be disabled in Dashboard and can consume a few Haiku tokens approximately three times per day.
 
----
+### Other providers
 
-## How it works
+| Provider | Classification | Current behavior |
+|---|---|---|
+| Codex | Supported | Local five-hour and weekly windows. |
+| Claude | Experimental | Weekly OAuth usage through the official CLI session. |
+| OpenRouter | Experimental | Remaining account credits through the documented credits API; requires a management key encrypted with Electron `safeStorage`. Credits are not labeled as a weekly quota. |
+| Grok / xAI | Manual | Official APIs expose team billing usage, not a personal weekly allowance. |
+| OpenCode | Manual | Plan limits are documented, but current usage is exposed in its console rather than a documented usage API. |
+| Gemini | Manual | Active quotas and usage are viewed in AI Studio and depend on project/model. |
+| DeepSeek | Manual | The API returns account balance but no maximum or reset window for a percentage ring. |
+| Mistral | Manual | The Admin API returns organization consumption, not a personal remaining quota. |
 
-```text
-Local Codex sessions ──────┐
-                           ├── Loopback server ── Electron widget
-Anthropic usage endpoint ──┘      127.0.0.1          │
-                                                      ├── System tray
-                                                      ├── Position memory
-                                                      └── Login startup
-```
+See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Quota Orb never invents a percentage for providers that do not expose enough data.
 
-| Source | Method | Refresh behavior |
-|---|---|---:|
-| Codex | Reads the tails of recent local session files and identifies the weekly window by duration | Every minute |
-| Claude | Calls Anthropic's OAuth usage endpoint with the official CLI session | Every minute, with a 3-minute cache |
+## Dashboard settings
 
-The local server uses only Node.js's built-in `http` module and listens exclusively on `127.0.0.1`. The renderer never receives account tokens.
+- Provider visibility and order.
+- Main metric: real 5 h, derived today, derived daily budget, or weekly.
+- Ring colors, thresholds, opacity, radius, border, text scale, widget scale, orientation, and presets.
+- Refresh interval, stale threshold, always-on-top, position lock, click-through, corner anchoring, position memory, startup, English/Spanish interface, and threshold notifications.
+- Account status, manual refresh, Claude connection, and Claude renewal preference.
+- Version, encryption availability, and sanitized diagnostic copy.
 
-Anthropic's OAuth usage endpoint is undocumented and may change. Parsing and compatibility handling are isolated in `src/claude.js`.
+Settings live in Electron's `userData/settings.json`, use a versioned schema, and are validated and migrated on load. History contains only timestamps and quota percentages, is retained for 30 days, and never contains conversation data. Provider secrets are stored separately with operating-system encryption.
 
-See [Architecture](docs/ARCHITECTURE.md) for the complete design.
+## Privacy and security
 
----
+- `contextIsolation: true`, Chromium sandboxing, no Node integration, and no webviews.
+- Browser permissions, navigation, popups, and production DevTools are denied.
+- Restrictive CSP with only local scripts, styles, images, and same-origin requests.
+- Dependency-free HTTP server bound only to `127.0.0.1`, with Host, Origin, method, and route validation and no CORS.
+- Credentials remain in the main process and are never included in renderer data, logs, screenshots, diagnostics, or Git.
+- Only active providers may contact their documented domains. Codex uses no network. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
+- CI runs unit tests, secret scanning, dependency auditing, and CodeQL.
 
-## Security and privacy
-
-- The renderer uses context isolation, Chromium sandboxing, no Node.js integration, and no webviews.
-- Browser permissions, navigation, popups, and production DevTools are disabled.
-- A restrictive Content Security Policy allows only packaged scripts, styles, images, and same-origin requests.
-- The loopback server validates Host and Origin headers and adds defensive browser headers.
-- Tokens stay in the main process, are never logged, and are never written by Quota Orb.
-- Runtime state is stored in the operating system's user-data directory, outside the installation folder.
-- CI runs tests, secret detection, dependency auditing, and CodeQL analysis.
-- Dependabot checks npm and GitHub Actions dependencies.
-
-Report vulnerabilities privately according to [SECURITY.md](SECURITY.md). No application can guarantee complete security; users should keep Windows, Quota Orb, Codex, and the Claude CLI updated.
-
----
+Report vulnerabilities through [private vulnerability reporting](https://github.com/yeremyacuna/quota-orb/security/advisories/new). See [SECURITY.md](SECURITY.md).
 
 ## Repository structure
 
-Only the main folders are listed here:
-
 | Folder | Purpose |
 |---|---|
-| `.github/` | GitHub Actions, release automation, CodeQL, and Dependabot configuration. |
-| `assets/` | Application and tray icons packaged with the product. |
-| `docs/` | Architecture, configuration, verification results, roadmap, and the public screenshot. |
-| `src/` | Electron main process, local server, data readers, preload bridge, and widget UI. |
-| `test/` | Unit and security-oriented HTTP tests. It is not included in the installer. |
-| `tools/` | Development-only scripts such as icon generation and secret checking. It is not included in the installer. |
-
----
-
-## Owner configuration
-
-The files most useful to a maintainer are:
-
-| File | Why it matters |
-|---|---|
-| `package.json` | Defines scripts, Electron versions, installer identity, packaged files, and shortcuts. |
-| `package-lock.json` | Pins the complete dependency tree for reproducible builds. |
-| `.gitignore` | Excludes credentials, environment files, certificates, runtime state, logs, and build output. |
-| `.github/workflows/validate.yml` | Controls tests, secret checking, and dependency auditing on pushes and pull requests. |
-| `.github/workflows/release.yml` | Produces and publishes the Windows installer for `v*` tags. |
-| `.github/workflows/codeql.yml` | Runs static security analysis. |
-| `.github/dependabot.yml` | Schedules dependency update pull requests. |
-| `SECURITY.md` | Defines supported versions and private vulnerability reporting. |
-| `docs/CONFIGURATION.md` | Documents every supported environment variable. |
-
-Quota Orb does not automatically read `.env` files. `.env` and all `.env.*` variants are ignored, except for a sanitized `.env.example` if one is added later. Never store access tokens in this repository.
-
----
+| `.github/` | Validation, CodeQL, release automation, and Dependabot. |
+| `assets/` | Existing application and tray icons; both are preserved in packaging. |
+| `docs/` | Audit, architecture, provider research, configuration, verification, roadmap, and sanitized captures. |
+| `src/providers/` | Provider adapters and central registry. |
+| `src/windows/` | Widget, Dashboard, and flyout window ownership. |
+| `src/ui/` | Shared design tokens plus isolated UI for each window. |
+| `test/` | Unit, migration, provider, metric, launch-mode, notification, and HTTP security tests. |
+| `tools/` | Development-only secret checking and Electron diagnostics. |
 
 ## Development
 
-Requirements: Node.js 22 or later, npm, and Windows 11 x64 to build the current installer.
+Use Node.js **22 LTS** for the supported development path.
 
 ```powershell
 git clone git@github.com:yeremyacuna/quota-orb.git
 cd quota-orb
 npm ci
+npm run doctor
 npm test
 npm run security:check
 npm start
 ```
 
-Build a local installer with:
+If Electron installation completes without `node_modules/electron/path.txt` or `dist/electron.exe`, `postinstall` and `npm run doctor` now fail with recovery instructions. On Windows, clear `%LOCALAPPDATA%\electron\Cache`, reinstall with Node 22 LTS, or run `node node_modules/electron/install.js`.
+
+Build the installer with:
 
 ```powershell
 npm run dist
 ```
 
----
-
-## Distribution
-
-`npm run dist` creates a local `dist/` directory. It is ignored by Git and can be deleted and regenerated at any time. GitHub Actions performs a separate clean build and uploads the resulting `.exe` to Releases.
-
-The installer packages only `src/`, `assets/`, and the runtime `package.json` inside `resources/app.asar`, together with the Electron runtime required to execute the application. It excludes the README, documentation, tests, development tools, `.env` files, agent instructions, credentials, and local runtime data.
-
-Electron applications necessarily install supporting executables and libraries in addition to the main `.exe`. The user does not need to manage those files. `app.asar` is packaging, not encryption; application code can be extracted, and this repository already publishes that code.
-
-The current application launches directly as a widget and tray process. A separate settings window is planned so appearance, startup, providers, privacy, and diagnostics can be configured without enlarging the widget. See the [roadmap](docs/ROADMAP.md).
-
----
+`dist/` is ignored and reproducible. Only `src/`, `assets/`, and runtime `package.json` are packaged; documentation, tests, tools, agent instructions, `.env` files, credentials, and local state are excluded.
 
 ## License
 
-Quota Orb is distributed under the [MIT License](LICENSE). MIT permits other people to use, copy, modify, distribute, sublicense, and sell copies while preserving the copyright and license notice. It also disclaims warranties and limits the author's liability to the extent allowed by applicable law.
+Quota Orb uses the [MIT License](LICENSE). MIT permits use, copying, modification, distribution, sublicensing, and sale while disclaiming warranties and limiting liability to the extent allowed by law. It does not prevent others from copying the public source and is not a guarantee against every legal claim.
 
-MIT does **not** prevent copying, does not guarantee immunity from every legal claim, and is not a substitute for legal advice. Preventing reuse would require a different distribution and licensing strategy; rights already granted under a published MIT version cannot generally be withdrawn from existing recipients.
-
-The logos come from [Simple Icons](https://simpleicons.org) under CC0. All trademarks belong to their respective owners. Quota Orb is an independent project and is not affiliated with OpenAI or Anthropic.
+The embedded provider marks originate from [Simple Icons](https://simpleicons.org) under CC0 where available. Trademarks belong to their owners. Quota Orb is independent and is not affiliated with OpenAI, Anthropic, OpenRouter, or the other listed providers.
 
 <div align="center">
 
