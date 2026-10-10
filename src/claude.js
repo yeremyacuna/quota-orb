@@ -14,7 +14,8 @@ async function readOAuth() {
     if (process.platform === 'darwin') {
       raw = await new Promise(resolve => execFile('security', ['find-generic-password', '-s', 'Claude Code-credentials', '-w'], { timeout: 5000 }, (err, out) => resolve(err ? '{}' : out)));
     } else {
-      raw = fs.readFileSync(path.join(os.homedir(), '.claude', '.credentials.json'), 'utf8');
+      const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+      raw = fs.readFileSync(path.join(configDir, '.credentials.json'), 'utf8');
     }
     return JSON.parse(raw)?.claudeAiOauth ?? null;
   } catch { return null; }
@@ -24,8 +25,8 @@ function hint(value) {
   lastHint = value.hint;
   return value;
 }
-async function refreshViaCli() {
-  if (process.env.QUOTA_ORB_NO_REFRESH === '1' || Date.now() - lastRefresh < COOLDOWN) return;
+async function refreshViaCli(options = {}) {
+  if (options.autoRefresh === false || process.env.QUOTA_ORB_NO_REFRESH === '1' || Date.now() - lastRefresh < COOLDOWN) return;
   lastRefresh = Date.now();
   const stateDir = process.env.QUOTA_ORB_STATE_DIR || path.join(__dirname, '..', '.local');
   fs.mkdirSync(stateDir, { recursive: true });
@@ -54,7 +55,7 @@ function parseWeekly(json, now = Date.now()) {
   const resetsAt = toEpochSeconds(w.resets_at);
   return resetsAt && resetsAt * 1000 <= now ? { status: 'ok', remaining: 100, resetsAt: null } : { status: 'ok', remaining, resetsAt };
 }
-async function query() {
+async function query(options = {}) {
   let oauth = await readOAuth();
   if (typeof oauth?.accessToken !== 'string' || !oauth.accessToken) {
     cache = null;
@@ -62,7 +63,7 @@ async function query() {
   }
   const expiry = toEpochSeconds(oauth.expiresAt);
   if (expiry && expiry * 1000 - Date.now() < 900000) {
-    await refreshViaCli();
+    await refreshViaCli(options);
     oauth = await readOAuth();
     if (!oauth?.accessToken) return hint({ status: 'noauth', hint: 'Run claude auth login in the CLI.' });
   }
@@ -93,11 +94,21 @@ async function query() {
   }
 }
 let lastResult;
-function getClaudeUsage() {
+function getClaudeUsage(options = {}) {
   if (pending) return pending;
   if (lastResult && Date.now() < nextAt) return Promise.resolve(lastResult);
-  pending = query().then(value => { lastResult = value; return value; }).finally(() => { pending = null; });
+  pending = query(options).then(value => { lastResult = value; return value; }).finally(() => { pending = null; });
   return pending;
 }
 function _resetForTests() { cache = null; nextAt = 0; lastRefresh = 0; failures = 0; lastResult = null; }
-module.exports = { getClaudeUsage, parseWeekly, _resetForTests };
+function credentialPath() { return path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), '.credentials.json'); }
+function authState() {
+  try {
+    const value = JSON.parse(fs.readFileSync(credentialPath(), 'utf8'))?.claudeAiOauth;
+    const expiry = toEpochSeconds(value?.expiresAt);
+    if (!value?.accessToken) return { status: 'noauth', credentialPath: process.env.CLAUDE_CONFIG_DIR ? 'CLAUDE_CONFIG_DIR/.credentials.json' : '~/.claude/.credentials.json' };
+    if (expiry && expiry * 1000 <= Date.now()) return { status: 'expired', credentialPath: process.env.CLAUDE_CONFIG_DIR ? 'CLAUDE_CONFIG_DIR/.credentials.json' : '~/.claude/.credentials.json' };
+    return { status: 'ok', credentialPath: process.env.CLAUDE_CONFIG_DIR ? 'CLAUDE_CONFIG_DIR/.credentials.json' : '~/.claude/.credentials.json' };
+  } catch { return { status: 'noauth', credentialPath: process.env.CLAUDE_CONFIG_DIR ? 'CLAUDE_CONFIG_DIR/.credentials.json' : '~/.claude/.credentials.json' }; }
+}
+module.exports = { getClaudeUsage, parseWeekly, credentialPath, authState, _resetForTests };

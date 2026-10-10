@@ -55,5 +55,7 @@ test('getCodexUsage reads the newest session file under CODEX_HOME', (t) => {
   const r = getCodexUsage();
   assert.strictEqual(r.status, 'ok');
   assert.strictEqual(r.remaining, 63);
+  assert.strictEqual(r.weekly.remaining, 63);
+  assert.ok(Number.isFinite(r.updatedAt));
   delete process.env.CODEX_HOME;
 });

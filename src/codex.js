@@ -7,6 +7,7 @@ const os = require('os');
 const { clampPct } = require('./lib/format');
 
 const WEEK_MINUTES = 10080; // 300 = 5-hour window
+const SHORT_MINUTES = 300;
 const TAIL_BYTES = 512 * 1024;
 const MAX_FILES = 24;
 
@@ -81,7 +82,11 @@ function lastRateLimitEvent(text) {
 
 /** Picks the weekly window by window_minutes (not by the primary/secondary name). */
 function weeklyFrom(rl, nowMs = Date.now()) {
-  const w = [rl?.primary, rl?.secondary].find((x) => x && Number(x.window_minutes) === WEEK_MINUTES);
+  return windowFrom(rl, WEEK_MINUTES, nowMs);
+}
+
+function windowFrom(rl, minutes, nowMs = Date.now()) {
+  const w = [rl?.primary, rl?.secondary].find((x) => x && Number(x.window_minutes) === minutes);
   if (!w) return { status: 'noweekly' };
   const used = clampPct(w.used_percent);
   if (used == null) return { status: 'noweekly' };
@@ -92,7 +97,7 @@ function weeklyFrom(rl, nowMs = Date.now()) {
   return { status: 'ok', remaining: 100 - used, resetsAt };
 }
 
-function getCodexUsage(nowMs = Date.now()) {
+function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
   const files = recentSessionFiles();
   if (!files.length) return { status: 'nodata', hint: 'No Codex sessions found yet.' };
   let newest = null;
@@ -102,8 +107,13 @@ function getCodexUsage(nowMs = Date.now()) {
     const observedAt = event.timestampMs ?? mtime(file);
     if (!newest || observedAt > newest.observedAt) newest = { ...event, observedAt };
   }
-  if (newest) return weeklyFrom(newest.rateLimits, nowMs);
+  if (newest) {
+    const weekly = weeklyFrom(newest.rateLimits, nowMs);
+    const fiveHour = windowFrom(newest.rateLimits, SHORT_MINUTES, nowMs);
+    const stale = nowMs - newest.observedAt > staleMinutes * 60000;
+    return { ...weekly, weekly, fiveHour, updatedAt: newest.observedAt, stale, source: process.env.CODEX_HOME ? 'CODEX_HOME/sessions' : '~/.codex/sessions' };
+  }
   return { status: 'nodata', hint: 'No rate-limit data was found in recent sessions.' };
 }
 
-module.exports = { getCodexUsage, lastRateLimits, lastRateLimitEvent, weeklyFrom, WEEK_MINUTES };
+module.exports = { getCodexUsage, lastRateLimits, lastRateLimitEvent, weeklyFrom, windowFrom, WEEK_MINUTES, SHORT_MINUTES };
