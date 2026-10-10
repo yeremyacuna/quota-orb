@@ -4,6 +4,8 @@
   "description": "Floating desktop widget showing your remaining weekly usage for Codex and Claude.",
   "main": "src/main.js",
   "scripts": {
+    "postinstall": "node tools/electron-doctor.js --postinstall",
+    "doctor": "node tools/electron-doctor.js",
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
     "dist": "electron-builder",
