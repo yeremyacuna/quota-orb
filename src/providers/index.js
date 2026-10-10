@@ -1,25 +1,25 @@
 'use strict';
 const codex = require('./codex');
 const claude = require('./claude');
+const openrouter = require('./openrouter');
 
-const catalog = [codex, claude,
-  { id: 'grok', name: 'Grok', availability: 'not-available', hint: 'No verified personal quota source is configured.' },
-  { id: 'openrouter', name: 'OpenRouter', availability: 'manual', hint: 'Account credits are not equivalent to model rate-limit windows.' },
-  { id: 'opencode', name: 'OpenCode', availability: 'not-available', hint: 'OpenCode routes other providers and has no universal quota.' },
+const catalog = [codex, claude, openrouter,
+  { id: 'grok', name: 'Grok', availability: 'manual', hint: 'xAI documents team billing usage, not a personal weekly quota.' },
+  { id: 'opencode', name: 'OpenCode', availability: 'manual', hint: 'OpenCode Go limits are visible in its console; no usage API is documented.' },
   { id: 'gemini', name: 'Gemini', availability: 'manual', hint: 'Quota depends on the selected Google API or Cloud project.' },
-  { id: 'deepseek', name: 'DeepSeek', availability: 'manual', hint: 'API balance is not a documented personal rate-limit window.' },
-  { id: 'mistral', name: 'Mistral', availability: 'manual', hint: 'Workspace billing is not a documented local quota window.' },
+  { id: 'deepseek', name: 'DeepSeek', availability: 'manual', hint: 'A balance API exists, but no maximum or reset window is returned.' },
+  { id: 'mistral', name: 'Mistral', availability: 'manual', hint: 'The Admin API exposes organization consumption, not a personal quota window.' },
 ];
 const byId = new Map(catalog.map((p) => [p.id, p]));
 function listProviders() { return catalog.map(({ getUsage, ...meta }) => ({ ...meta })); }
-async function collectUsage(settings) {
+async function collectUsage(settings, context = {}) {
   const result = {};
   await Promise.all(settings.providers.map(async ({ id, enabled }) => {
     const provider = byId.get(id);
     if (!provider) return;
     if (!enabled) { result[id] = { id, name: provider.name, status: 'disabled' }; return; }
     if (!provider.getUsage) { result[id] = { id, name: provider.name, status: provider.availability, hint: provider.hint }; return; }
-    result[id] = await provider.getUsage(settings);
+    result[id] = await provider.getUsage(settings, context);
   }));
   return result;
 }

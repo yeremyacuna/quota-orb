@@ -1,0 +1,15 @@
+html,body { width:100%; height:100%; overflow:hidden; background:transparent; user-select:none; }
+#widget { width:100%; height:100%; padding:8px 5px 7px; background:rgba(0,0,0,var(--qo-bg-opacity)); border:1px solid var(--qo-border); border-radius:var(--qo-radius); font-size:calc(12px * var(--qo-font-scale)); cursor:default; overflow:hidden; }
+.providers { display:flex; justify-content:center; gap:2px; height:96px; }
+#widget.vertical .providers { flex-direction:column; height:100%; }
+.provider { min-width:88px; display:grid; grid-template-rows:54px 15px 13px 12px; justify-items:center; align-items:center; }
+.ring { position:relative; width:52px; height:52px; color:var(--qo-openai); }
+.ring.claude { color:var(--qo-claude); }
+.ring svg { position:absolute; inset:0; width:100%; height:100%; }
+.ring .logo { inset:15px; width:22px; height:22px; }
+.track,.arc { fill:none; stroke-width:6; }.track{stroke:rgba(255,255,255,.2)}.arc{stroke:var(--ring-color,var(--qo-good));stroke-linecap:round;transition:stroke-dashoffset .5s ease,stroke .2s ease}
+.pct,.reset,.label,.weekly { white-space:nowrap;text-shadow:var(--qo-text-shadow);font-variant-numeric:tabular-nums; }
+.pct{font-size:14px;font-weight:750}.reset{font-size:9px;opacity:.9}.label{font-size:8px;text-transform:uppercase;letter-spacing:.08em;color:#d1d5db}.weekly{font-size:8.5px;color:#e5e7eb}
+.stale{opacity:.55}.details{display:none;margin:8px 4px 0;border-top:1px solid var(--qo-border);padding-top:8px;font-size:11px;line-height:1.65}.expanded .providers{height:100px}.expanded .provider{min-width:130px}.expanded .details{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.expanded{padding:12px!important}
+.detail-provider{padding:7px;border-radius:10px;background:rgba(15,23,42,.6)}.detail-provider strong{display:block;margin-bottom:3px}.detail-provider span{display:block;color:#d1d5db}
+.theme-light{--qo-text:#111827;--qo-border:rgba(15,23,42,.28);--qo-text-shadow:0 1px 2px rgba(255,255,255,.8);background:rgba(255,255,255,.78)!important}.theme-light .weekly,.theme-light .label{color:#1f2937}.theme-high-contrast{--qo-border:#fff;--qo-text-shadow:0 2px 2px #000;background:rgba(0,0,0,.9)!important}.theme-minimal{border-color:transparent!important;background:transparent!important}

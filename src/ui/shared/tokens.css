@@ -1,0 +1,21 @@
+:root {
+  color-scheme: dark light;
+  --qo-bg: #0b1018; --qo-panel: rgba(12,18,28,.92); --qo-veil: rgba(0,0,0,.30);
+  --qo-text: #f8fafc; --qo-muted: #9ca3af; --qo-good: #34d399; --qo-warning: #fbbf24; --qo-critical: #f87171;
+  --qo-claude: #d97757; --qo-openai: #ffffff; --qo-border: rgba(255,255,255,.35);
+  --qo-radius: 14px; --qo-shadow: 0 16px 50px rgba(0,0,0,.36); --qo-text-shadow: 0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.7);
+  --qo-font: "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --qo-gap-1: 4px; --qo-gap-2: 8px; --qo-gap-3: 12px; --qo-gap-4: 16px; --qo-gap-5: 24px;
+  --qo-fast: 160ms ease; --qo-bg-opacity: .3; --qo-font-scale: 1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--qo-font); color: var(--qo-text); }
+button,input,select { font: inherit; }
+button { color: var(--qo-text); background: #172132; border: 1px solid var(--qo-border); border-radius: 9px; padding: 7px 11px; cursor: pointer; }
+button:hover { background: #223048; }
+button:focus-visible,input:focus-visible,select:focus-visible { outline: 2px solid var(--qo-good); outline-offset: 2px; }
+.muted { color: var(--qo-muted); }
+.status { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--qo-muted); }
+.status::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.status.ok { color:var(--qo-good); } .status.error,.status.expired { color:var(--qo-critical); } .status.experimental { color:var(--qo-warning); }
+@media (prefers-color-scheme: light) { :root { --qo-bg:#edf2f7; --qo-panel:rgba(255,255,255,.94); --qo-text:#111827; --qo-muted:#4b5563; --qo-border:rgba(15,23,42,.22); } }

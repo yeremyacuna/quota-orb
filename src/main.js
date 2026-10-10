@@ -1,181 +1,168 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage } = require('electron');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const { app, ipcMain, clipboard, safeStorage, Notification } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
 const { startServer } = require('./server');
+const { createSettingsStore } = require('./settings');
+const { createHistoryStore } = require('./history');
+const { createSecretStore } = require('./secrets');
+const { createWidget } = require('./windows/widget');
+const { createDashboard } = require('./windows/dashboard');
+const { createFlyout } = require('./windows/flyout');
+const { createTray } = require('./tray');
+const { launchMode } = require('./launch');
+const { authState } = require('./claude');
+const { crossedLevels } = require('./notifications');
 
-// User state belongs in the OS-managed profile, never beside installed binaries.
+if (process.env.QUOTA_ORB_CAPTURE_DIR) app.setPath('userData', path.join(os.tmpdir(), `quota-orb-capture-${process.pid}`));
 const stateDir = app.getPath('userData');
 fs.mkdirSync(stateDir, { recursive: true });
 process.env.QUOTA_ORB_STATE_DIR = stateDir;
 app.setPath('sessionData', path.join(stateDir, 'chromium'));
 app.setPath('crashDumps', path.join(stateDir, 'crashes'));
 app.commandLine.appendSwitch('disable-background-networking');
+if (process.env.QUOTA_ORB_CAPTURE_DIR || process.platform === 'linux') app.disableHardwareAcceleration();
 app.enableSandbox();
+app.setAppUserModelId('com.yeremyacuna.quotaorb');
 
-const WIDTH = 140;
-const MIN_H = 60;
-const MAX_H = 240;
-const POS_FILE = () => path.join(app.getPath('userData'), 'window-position.json');
+let widget, dashboard, flyout, trayController, server, usageService, settingsStore, historyStore, secretStore;
+let quitting = false, refreshTimer = null;
+const lastRemaining = new Map();
+const primary = process.env.QUOTA_ORB_CAPTURE_DIR ? true : app.requestSingleInstanceLock();
+if (!primary) app.quit();
 
-let win = null;
-let tray = null;
-let trayTip = 'Quota Orb';
-
-const primaryInstance = app.requestSingleInstanceLock();
-if (!primaryInstance) app.quit();
-app.on('second-instance', () => { if (win) win.show(); });
-
-// ── Window position persistence ──────────────────────────────────────────────
-function loadPosition() {
-  try {
-    const p = JSON.parse(fs.readFileSync(POS_FILE(), 'utf8'));
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
-    const visible = screen.getAllDisplays().some((d) => {
-      const a = d.workArea;
-      return p.x >= a.x && p.x + WIDTH <= a.x + a.width && p.y >= a.y && p.y + 100 <= a.y + a.height;
-    });
-    return visible ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
-  } catch { return null; }
+function openDashboard() {
+  if (!dashboard || dashboard.isDestroyed()) dashboard = createDashboard(server.address().port);
+  dashboard.show(); if (dashboard.isMinimized()) dashboard.restore(); dashboard.focus();
 }
-let saveTimer = null;
-function savePositionSoon() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!win || win.isDestroyed()) return;
-    const [x, y] = win.getPosition();
-    try { fs.writeFileSync(POS_FILE(), JSON.stringify({ x, y })); } catch {}
-  }, 400);
-}
+app.on('second-instance', () => openDashboard());
 
-// ── Autostart (login item) ───────────────────────────────────────────────────
-function enableAutostart() {
+function setAutostart(settings) {
   if (process.env.QUOTA_ORB_NO_AUTOSTART) return;
+  const enabled = settings.behavior.launchAtLogin;
   if (process.platform === 'linux') {
-    const dir = path.join(os.homedir(), '.config', 'autostart');
-    const exec = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`;
+    const dir = path.join(os.homedir(), '.config', 'autostart'), file = path.join(dir, 'quota-orb.desktop');
     try {
+      if (!enabled) { fs.rmSync(file, { force: true }); return; }
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'quota-orb.desktop'),
-        `[Desktop Entry]\nType=Application\nName=Quota Orb\nExec=${exec}\nX-GNOME-Autostart-enabled=true\n`);
+      const exec = app.isPackaged ? `"${process.execPath}" --hidden` : `"${process.execPath}" "${app.getAppPath()}" --hidden`;
+      fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Quota Orb\nExec=${exec}\nX-GNOME-Autostart-enabled=true\n`);
     } catch {}
     return;
   }
-  const settings = { openAtLogin: true };
-  if (!app.isPackaged) { settings.path = process.execPath; settings.args = [app.getAppPath()]; }
-  app.setLoginItemSettings(settings);
+  const value = { openAtLogin: enabled, args: ['--hidden'] };
+  if (!app.isPackaged) { value.path = process.execPath; value.args = [app.getAppPath(), '--hidden']; }
+  app.setLoginItemSettings(value);
 }
 
-// ── Window / tray ────────────────────────────────────────────────────────────
-function createWindow(port) {
-  const pos = loadPosition();
-  win = new BrowserWindow({
-    width: WIDTH,
-    height: 100,
-    ...(pos || {}),
-    useContentSize: true,
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    hasShadow: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
-  });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.on('moved', savePositionSoon);
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.session.setPermissionCheckHandler(() => false);
-  win.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  win.once('ready-to-show', () => win.show());
-  win.loadURL(`http://127.0.0.1:${port}/`);
-  if (process.env.QUOTA_ORB_VERIFY === '1') win.webContents.once('did-finish-load', () => {
-    setTimeout(async () => {
-      const visibleBefore = win.isVisible();
-      tray?.emit('click');
-      const hiddenByTray = !win.isVisible();
-      tray?.emit('click');
-      const report = {
-        pid: process.pid, port, visible: win.isVisible(), alwaysOnTop: win.isAlwaysOnTop(),
-        trayCreated: !!tray, trayToggle: visibleBefore && hiddenByTray && win.isVisible(),
-        bounds: win.getBounds(), restoredPosition: pos ? win.getPosition()[0] === pos.x && win.getPosition()[1] === pos.y : null,
-        login: app.getLoginItemSettings().openAtLogin,
-        renderer: await win.webContents.executeJavaScript('({ bridge: typeof window.usageBridge?.setHeight, height: document.getElementById("card").offsetHeight, columns: document.querySelectorAll(".col").length })')
-      };
-      fs.writeFileSync(path.join(stateDir, 'verification.json'), JSON.stringify(report, null, 2));
-    }, 3000);
-  });
+function senderRole(event) {
+  if (event.sender === widget?.win.webContents) return 'widget';
+  if (event.sender === dashboard?.webContents) return 'dashboard';
+  if (event.sender === flyout?.win.webContents) return 'flyout';
+  return null;
 }
-
-function createTray() {
-  const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png'));
-  tray = new Tray(img);
-  tray.setToolTip(trayTip);
-  const toggle = () => { if (!win) return; win.isVisible() ? win.hide() : win.show(); };
-  const menu = Menu.buildFromTemplate([
-    { label: 'Quit', click: () => app.quit() },
-  ]);
-  tray.on('click', toggle);
-  if (process.platform === 'linux') tray.setContextMenu(menu); // Linux ignores right-click events
-  else tray.on('right-click', () => tray.popUpContextMenu(menu));
+function broadcast(channel, value) {
+  for (const win of [widget?.win, dashboard, flyout?.win]) if (win && !win.isDestroyed()) win.webContents.send(channel, value);
 }
-
-function updateTooltip(data) {
-  const f = (n, u) => (u?.status === 'ok' ? `${Math.round(u.remaining)}%` : (u?.hint || '—'));
-  trayTip = `Codex: ${f('Codex', data.codex)} · Claude: ${f('Claude', data.claude)}`;
-  if (tray) tray.setToolTip(trayTip);
-}
-
-ipcMain.on('widget:height', (e, h) => {
-  if (!win || win.isDestroyed() || e.sender !== win.webContents || !Number.isFinite(h)) return;
-  win.setContentSize(WIDTH, Math.round(Math.min(MAX_H, Math.max(MIN_H, h))));
-});
-
-async function captureAndQuit(file) {
-  setTimeout(async () => {
-    const img = await win.webContents.capturePage(); // only the window area
-    fs.writeFileSync(file, img.toPNG());
-    app.quit();
-  }, 2500);
-}
-
-if (process.platform === 'linux') app.disableHardwareAcceleration();
-app.setAppUserModelId('com.yeremyacuna.quotaorb');
-
-if (primaryInstance) app.whenReady().then(async () => {
-  if (process.platform === 'darwin') app.dock?.hide();
-  const { port, server } = await startServer({ port: Number(process.env.QUOTA_ORB_PORT) || 0, onUpdate: updateTooltip });
-  app.on('before-quit', () => {
-    clearTimeout(saveTimer);
-    if (win && !win.isDestroyed()) {
-      const [x, y] = win.getPosition();
-      try { fs.writeFileSync(POS_FILE(), JSON.stringify({ x, y })); } catch {}
+async function refresh(force = false) {
+  const data = await usageService.getAll({ force });
+  const notificationSettings = settingsStore.get().behavior.notifications;
+  for (const provider of data.providers || []) {
+    const current = provider.metric?.status === 'ok' ? provider.metric.remaining : null;
+    const previous = lastRemaining.get(provider.id);
+    if (notificationSettings.enabled && Notification.isSupported()) for (const level of crossedLevels(previous, current, notificationSettings.levels)) {
+      new Notification({ title: `${provider.name} quota`, body: `${Math.round(current)}% remaining — crossed the ${level}% alert.` }).show();
     }
-    server.close();
-    tray?.destroy();
+    if (Number.isFinite(current)) lastRemaining.set(provider.id, current);
+  }
+  trayController?.update(data); broadcast('usage:update', data); return data;
+}
+function resetRefreshTimer(settings) {
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => refresh(false).catch(() => {}), settings.behavior.refreshSeconds * 1000);
+}
+function diagnostic() {
+  const settings = settingsStore.get(), last = usageService.last();
+  return JSON.stringify({ app: 'Quota Orb', version: app.getVersion(), platform: process.platform, arch: process.arch,
+    node: process.versions.node, electron: process.versions.electron, settingsSchema: settings.schemaVersion,
+    providers: (last?.providers || []).map((p) => ({ id: p.id, status: p.status, updatedAt: p.updatedAt || null, stale: !!p.stale, source: p.source || null })),
+    claude: authState(), paths: { settings: 'userData/settings.json', history: 'userData/history.json' } }, null, 2);
+}
+async function captureWindow(win, file) {
+  try { fs.writeFileSync(file, (await win.webContents.capturePage()).toPNG()); return; }
+  catch {}
+  const debug = win.webContents.debugger;
+  debug.attach('1.3');
+  try { const shot = await debug.sendCommand('Page.captureScreenshot', { format: 'png', fromSurface: true }); fs.writeFileSync(file, Buffer.from(shot.data, 'base64')); }
+  finally { if (debug.isAttached()) debug.detach(); }
+}
+function registerIpc() {
+  ipcMain.handle('settings:get', (e) => senderRole(e) ? settingsStore.get() : null);
+  ipcMain.handle('settings:set', (e, value) => ['dashboard', 'flyout'].includes(senderRole(e)) ? settingsStore.set(value) : settingsStore.get());
+  ipcMain.handle('settings:reset', (e) => senderRole(e) === 'dashboard' ? settingsStore.reset() : settingsStore.get());
+  ipcMain.handle('app:info', (e) => senderRole(e) ? { version: app.getVersion(), claude: authState(), encryptionAvailable: secretStore.available() } : null);
+  ipcMain.handle('app:action', async (e, request) => {
+    const role = senderRole(e); if (!role || !request || typeof request.name !== 'string') return false;
+    if (request.name === 'refresh') return refresh(true);
+    if (request.name === 'openDashboard') { openDashboard(); return true; }
+    if (request.name === 'toggleWidget') { widget.win.isVisible() ? widget.win.hide() : widget.win.show(); return widget.win.isVisible(); }
+    if (request.name === 'closeFlyout' && role === 'flyout') { flyout.win.hide(); return true; }
+    if (request.name === 'copyDiagnostic' && role === 'dashboard') { clipboard.writeText(diagnostic()); return true; }
+    if (request.name === 'anchor' && ['top-left','top-right','bottom-left','bottom-right'].includes(request.value)) { widget.anchor(request.value); return true; }
+    return false;
   });
-  createWindow(port);
-  try { createTray(); } catch (e) { console.error('Tray unavailable:', e.message); }
-  enableAutostart();
-  if (process.env.QUOTA_ORB_SCREENSHOT) captureAndQuit(process.env.QUOTA_ORB_SCREENSHOT);
-}).catch(() => { console.error('Quota Orb could not start. Check whether the configured port is already in use.'); app.quit(); });
+  ipcMain.handle('provider:claude-login', (e) => {
+    if (senderRole(e) !== 'dashboard') return { launched: false };
+    const check = spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['claude'], { windowsHide: true });
+    if (check.status !== 0) return { launched: false, reason: 'Claude Code CLI is not installed.' };
+    try {
+      if (process.platform === 'win32') spawn('powershell.exe', ['-NoExit', '-Command', 'claude auth login'], { detached: true, windowsHide: false, stdio: 'ignore' }).unref();
+      else spawn('claude', ['auth', 'login'], { detached: true, stdio: 'ignore' }).unref();
+      return { launched: true };
+    } catch { return { launched: false, reason: 'Claude Code could not be opened.' }; }
+  });
+  ipcMain.handle('provider:secret-set', (e, request) => {
+    if (senderRole(e) !== 'dashboard' || !request || request.id !== 'openrouter' || typeof request.value !== 'string' || request.value.length < 8 || request.value.length > 4096) return false;
+    secretStore.set(request.id, request.value); refresh(true).catch(() => {}); return true;
+  });
+  ipcMain.handle('provider:secret-forget', (e, id) => { if (senderRole(e) !== 'dashboard' || id !== 'openrouter') return false; secretStore.forget(id); refresh(true).catch(() => {}); return true; });
+  const point = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y);
+  ipcMain.on('widget:hover', (e, value) => { if (senderRole(e) === 'widget') widget.hover(!!value); });
+  ipcMain.on('widget:layout', (e, count) => { if (senderRole(e) === 'widget' && Number.isFinite(count)) widget.setProviderCount(count); });
+  ipcMain.on('widget:drag-start', (e, p) => { if (senderRole(e) === 'widget' && point(p)) widget.dragStart(p.x, p.y); });
+  ipcMain.on('widget:drag-move', (e, p) => { if (senderRole(e) === 'widget' && point(p)) widget.dragMove(p.x, p.y); });
+  ipcMain.on('widget:drag-end', (e) => { if (senderRole(e) === 'widget') widget.dragEnd(); });
+}
 
-// Keep running in the tray when the window is hidden.
+if (primary) app.whenReady().then(async () => {
+  if (process.platform === 'darwin') app.dock?.hide();
+  settingsStore = createSettingsStore(stateDir); historyStore = createHistoryStore(stateDir); secretStore = createSecretStore(stateDir, safeStorage);
+  const started = await startServer({ port: Number(process.env.QUOTA_ORB_PORT) || 0, settingsStore, historyStore, providerContext: { secrets: secretStore } });
+  server = started.server; usageService = started.usage;
+  widget = createWidget({ port: started.port, settingsStore, userData: stateDir });
+  flyout = createFlyout(started.port);
+  trayController = createTray({ widget, dashboard: openDashboard, flyout, onQuit: () => { quitting = true; app.quit(); } });
+  registerIpc(); setAutostart(settingsStore.get()); resetRefreshTimer(settingsStore.get());
+  settingsStore.onChanged((settings) => { setAutostart(settings); resetRefreshTimer(settings); broadcast('settings:changed', settings); refresh(true).catch(() => {}); });
+  if (launchMode(process.argv) === 'dashboard') openDashboard();
+  refresh(true).catch(() => {});
+  if (process.env.QUOTA_ORB_CAPTURE_DIR) setTimeout(async () => {
+    try {
+      const dir = process.env.QUOTA_ORB_CAPTURE_DIR; fs.mkdirSync(dir, { recursive: true });
+      if (!dashboard || dashboard.isDestroyed()) openDashboard();
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+      await captureWindow(dashboard, path.join(dir, 'dashboard.png'));
+      await captureWindow(widget.win, path.join(dir, 'widget.png'));
+      widget.hover(true); await new Promise((resolve) => setTimeout(resolve, 700));
+      await captureWindow(widget.win, path.join(dir, 'widget-hover.png'));
+      widget.hover(false); flyout.showNear(trayController.tray.getBounds()); await new Promise((resolve) => setTimeout(resolve, 900));
+      await captureWindow(flyout.win, path.join(dir, 'flyout.png'));
+    } catch (error) { console.error('Capture failed:', error.message); }
+    finally { app.quit(); }
+  }, 1800);
+}).catch((error) => { console.error('Quota Orb could not start:', error.message); app.quit(); });
+
+app.on('before-quit', () => { quitting = true; clearInterval(refreshTimer); if (dashboard) dashboard.__quitting = true; widget?.save(); server?.close(); trayController?.tray.destroy(); });
 app.on('window-all-closed', () => {});
