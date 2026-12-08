@@ -14,11 +14,11 @@ Security fixes are applied to the latest published release and the `main` branch
 
 Do not disclose a suspected vulnerability in a public issue. Use GitHub's [private vulnerability reporting form](https://github.com/yeremyacuna/quota-orb/security/advisories/new) instead.
 
-Include the affected version, operating system, reproduction steps, impact, and any proposed mitigation. Do not include real access tokens, credential files, or private account data. You can expect an initial response within seven days.
+Include the affected version, operating system, reproduction steps, impact, and any proposed mitigation. Do not include real access tokens, credential files, or private account data. The maintainer aims to provide an initial response within seven days; this is a target, not a guaranteed response time.
 
 ## Security boundaries
 
-Quota Orb reads Codex session metadata locally and sends the Claude OAuth access token only to Anthropic's HTTPS usage endpoint. Claude tokens are never sent to the renderer, written by Quota Orb, printed in logs, or included in diagnostics. Optional provider keys entered in Dashboard are encrypted with Electron `safeStorage`, stored separately from settings, and sent only to that provider's documented HTTPS domain.
+Quota Orb reads Codex session metadata locally and sends the Claude OAuth access token only to Anthropic's HTTPS usage endpoint. Quota Orb does not return Claude tokens to the renderer or directly write Claude credential files. Tokens are excluded from application logs and diagnostics. When automatic renewal is enabled, Quota Orb may invoke the official Claude CLI, which can renew credentials and update its own credential storage. That CLI request can consume tokens. Optional provider keys are entered in the Dashboard renderer and passed to the main process for encryption with Electron `safeStorage`. Stored keys are kept separately from settings and are not returned to the renderer. Provider API requests use the corresponding provider's HTTPS domain; saving a key fails if operating-system encryption is unavailable.
 
 All renderers are sandboxed and isolated from Node.js. Browser permissions, navigation, and new windows are denied. IPC validates the sender, action, provider ID, types, and ranges. The local HTTP server listens only on `127.0.0.1`, validates Host, Origin, request method, and route, applies a restrictive Content Security Policy, and returns only non-sensitive quota summaries.
 

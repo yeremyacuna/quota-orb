@@ -25,7 +25,7 @@ Quota Orb displays the usage that each provider actually exposes. For Codex, the
 
 - Opening the desktop or Start-menu shortcut opens the **Dashboard** and ensures the widget is running.
 - Windows login starts `--hidden`: widget and tray only, without opening the Dashboard.
-- Left-clicking the tray icon opens a compact **flyout** with refresh, pause, visibility, position, opacity, seven-day history, and pace projection.
+- Left-clicking the tray icon opens a compact **flyout** with refresh, pause, visibility, position, opacity, local history, and pace projection.
 - Right-clicking the tray icon opens Show/Hide widget, Open Dashboard, and Quit.
 - The widget expands on hover while remaining draggable from its full surface.
 
@@ -78,7 +78,7 @@ claude auth login
 
 Quota Orb respects `CLAUDE_CONFIG_DIR`; otherwise it reads only `%USERPROFILE%\.claude\.credentials.json`. It never searches browsers or other credential stores. On macOS, it uses the official Claude Code Keychain item.
 
-The Anthropic OAuth usage endpoint is undocumented and may change. Claude is therefore marked **experimental**. Token renewal remains delegated to the official CLI, at most once every ten minutes. Automatic renewal can be disabled in Dashboard and can consume a few Haiku tokens approximately three times per day.
+The Anthropic OAuth usage endpoint is undocumented and may change. Claude is therefore marked **experimental**. Token renewal remains delegated to the official CLI, at most once every ten minutes. Automatic renewal is enabled by default and can be disabled in Dashboard. It invokes a Haiku request through the official CLI and can consume tokens. Attempt frequency depends on credential expiry and CLI results; it is not a fixed daily schedule.
 
 ### Other providers
 
@@ -93,7 +93,16 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 | DeepSeek | Manual | The API returns account balance but no maximum or reset window for a percentage ring. |
 | Mistral | Manual | The Admin API returns organization consumption, not a personal remaining quota. |
 
-See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Quota Orb never invents a percentage for providers that do not expose enough data.
+See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Providers without a usable quota or credit source are shown as manual or unavailable; the metric limitations below describe remaining issues with supported sources.
+
+## Current metric limitations
+
+- The flyout labels its graph as seven days, but currently plots sampled records from up to 30 days. Points are spaced by sample index rather than elapsed time.
+- When a recorded Codex or Claude reset time has passed, the current parser reports 100% remaining without a new reset time. This does not confirm that fresh quota data has been received.
+- Pace projections use the first and last available history records, without separating reset cycles or enforcing a minimum observation period. Sparse or stale data can produce misleading dates.
+- Consumption today and daily budget are derived estimates. Without a record for the current day, consumption currently defaults to zero; this does not establish that no quota was consumed.
+
+These limitations are pending fixes. Treat provider values as snapshots and derived metrics as estimates.
 
 ## Dashboard settings
 
@@ -104,7 +113,7 @@ See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Quot
 - Account status, Claude and Gemini CLI connection, and Claude renewal preference.
 - Version, encryption availability, and sanitized diagnostic copy.
 
-Settings live in Electron's `userData/settings.json`, use a versioned schema, and are validated and migrated on load. History contains only timestamps and quota percentages, is retained for 30 days, and never contains conversation data. Provider secrets are stored separately with operating-system encryption.
+Settings live in Electron's `userData/settings.json`, use a versioned schema, and are validated and migrated on load. History stores provider identifiers, timestamps, and quota percentages, is retained for 30 days, and does not store conversation content. Provider secrets are stored separately with operating-system encryption.
 
 ## Privacy and security
 
@@ -112,7 +121,7 @@ Settings live in Electron's `userData/settings.json`, use a versioned schema, an
 - Browser permissions, navigation, popups, and production DevTools are denied.
 - Restrictive CSP with only local scripts, styles, images, and same-origin requests.
 - Dependency-free HTTP server bound only to `127.0.0.1`, with Host, Origin, method, and route validation and no CORS.
-- Credentials remain in the main process and are never included in renderer data, logs, screenshots, diagnostics, or Git.
+- Claude OAuth tokens are read in the main process and are not returned to the interface. Optional provider keys are entered in Dashboard and passed to the main process for encrypted storage and API requests; stored key values are not returned to the interface. Do not include credentials in logs, screenshots, diagnostics, or Git.
 - Only active providers may contact their documented domains. Codex uses no network. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
 - CI runs unit tests, secret scanning, dependency auditing, and CodeQL.
 
@@ -129,7 +138,7 @@ Report vulnerabilities through [private vulnerability reporting](https://github.
 | `src/windows/` | Widget, Dashboard, and flyout window ownership. |
 | `src/ui/` | Shared design tokens plus isolated UI for each window. |
 | `test/` | Unit, migration, provider, metric, launch-mode, notification, and HTTP security tests. |
-| `tools/` | Development-only secret checking and Electron diagnostics. |
+| `tools/` | Development utilities for secret checking, Electron diagnostics, and icon/logo generation. |
 
 ## Development
 
@@ -153,7 +162,7 @@ Build the installer with:
 npm run dist
 ```
 
-`dist/` is ignored and reproducible. Only `src/`, `assets/`, and runtime `package.json` are packaged; documentation, tests, tools, agent instructions, `.env` files, credentials, and local state are excluded.
+`dist/` is ignored and generated by the build command above. Byte-for-byte reproducibility of installers has not been verified. Only `src/`, `assets/`, and runtime `package.json` are packaged; documentation, tests, tools, agent instructions, `.env` files, credentials, and local state are excluded.
 
 ## License
 
