@@ -54,7 +54,9 @@ auth.json
 *.crt
 *.der
 
+# -----------------------------------------------------------------------------
 # Local Codex and Claude account data
+# -----------------------------------------------------------------------------
 .codex/
 .claude/
 
@@ -76,7 +78,9 @@ temp/
 *.swo
 *.stackdump
 
+# -----------------------------------------------------------------------------
 # Private screenshots and local recordings
+# -----------------------------------------------------------------------------
 *.local.png
 *.private.png
 *.local.jpg
@@ -91,6 +95,7 @@ temp/
 !.vscode/extensions.json
 !.vscode/settings.example.json
 *.code-workspace
+.vs/
 
 # -----------------------------------------------------------------------------
 # Operating-system metadata
@@ -104,6 +109,6 @@ Desktop.ini
 $RECYCLE.BIN/
 
 # -----------------------------------------------------------------------------
-# Local agent instructions (not part of the distributed product)
+# Local agent instructions
 # -----------------------------------------------------------------------------
 AGENTS.md
