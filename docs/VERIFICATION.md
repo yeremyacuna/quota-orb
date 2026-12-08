@@ -1,13 +1,13 @@
 # Verification record
 
-## Release 1.2.0 verification on December 8, 2026
+## Release 1.2.1 verification on December 8, 2026
 
 - The local main branch contains the seven feature commits after public v1.0.1.
 - All 26 automated tests pass on Windows with synthetic quota fixtures.
 - The repository and Git-history secret check passes.
 - The dependency lockfile now uses Electron 44.12.1 and corrected transitive dependencies. A tar 8.1.5 override addresses the remaining high-severity advisory.
 - The dependency audit reports zero high and critical findings. Eleven moderate findings remain in the packaging dependency tree.
-- Electron installation verification passes after completing its binary download.
+- The application postinstall explicitly completes the Electron binary download before running the doctor. This fixes clean-install failures observed in both Windows and Linux CI for the v1.2.0 tag.
 - The dashboard, provider settings, real Codex 5-hour and weekly windows, flyout and local history are included.
 
 ### Known limitations carried into this release
