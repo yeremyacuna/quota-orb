@@ -1,4 +1,6 @@
-# Quota Orb audit
+# Historical audit: Quota Orb v1.0.1
+
+> Archived report for revision 27c5343, dated October 10, 2026. Findings and machine observations below apply to that revision and inspection only. Several planned features now exist. See [current architecture](../development/architecture.md), [verification](verification.md), and [roadmap](../development/roadmap.md) for the current baseline.
 
 Audit date: 2026-10-10  
 Audited revision: `27c5343` (`v1.0.1`)  
@@ -117,4 +119,3 @@ Codex exposes a real five-hour window and a weekly window, not a daily limit. Th
 - OpenAI: [Codex local clients and `~/.codex` configuration](https://developers.openai.com/plugins/build/plugins)
 - Anthropic: [Set up and authenticate Claude Code](https://docs.anthropic.com/en/docs/claude-code/getting-started)
 - Anthropic: [Claude Code CLI reference](https://docs.anthropic.com/en/docs/claude-code/cli-usage)
-

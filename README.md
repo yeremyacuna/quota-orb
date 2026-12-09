@@ -33,17 +33,17 @@ The widget does not appear on the taskbar. It remembers its position, stays insi
 
 ## Preview
 
-All values below are fictitious and contain no private account data.
+The previews below render the current UI with fictitious data in a browser and a mocked Electron bridge. They do not verify native window or account behavior. See the [image catalog](docs/images/catalog.md) for provenance and archived captures.
 
 <div align="center">
 
 | Widget | Expanded widget |
 |---|---|
-| <img src="docs/widget.png" alt="Quota Orb widget" width="220" /> | <img src="docs/widget-hover.png" alt="Expanded Quota Orb widget" width="340" /> |
+| <img src="docs/images/current/widget.png" alt="Quota Orb widget" width="220" /> | <img src="docs/images/current/widget-hover.png" alt="Expanded Quota Orb widget" width="340" /> |
 
 | Dashboard | Tray flyout |
 |---|---|
-| <img src="docs/dashboard.png" alt="Quota Orb configuration Dashboard" width="520" /> | <img src="docs/flyout.png" alt="Quota Orb tray flyout" width="260" /> |
+| <img src="docs/images/current/dashboard.png" alt="Quota Orb configuration Dashboard" width="520" /> | <img src="docs/images/current/flyout.png" alt="Quota Orb tray flyout" width="260" /> |
 
 </div>
 
@@ -93,7 +93,7 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 | DeepSeek | Manual | The API returns account balance but no maximum or reset window for a percentage ring. |
 | Mistral | Manual | The Admin API returns organization consumption, not a personal remaining quota. |
 
-See [Provider research](docs/PROVIDERS.md) for evidence and domain details. Providers without a usable quota or credit source are shown as manual or unavailable; the metric limitations below describe remaining issues with supported sources.
+See [Provider research](docs/guides/providers.md) for evidence and domain details. Providers without a usable quota or credit source are shown as manual or unavailable; the metric limitations below describe remaining issues with supported sources.
 
 ## Current metric limitations
 
@@ -133,7 +133,7 @@ Report vulnerabilities through [private vulnerability reporting](https://github.
 |---|---|
 | `.github/` | Validation, CodeQL, release automation, and Dependabot. |
 | `assets/` | Existing application and tray icons; both are preserved in packaging. |
-| `docs/` | Audit, architecture, provider research, configuration, verification, roadmap, and sanitized captures. |
+| `docs/` | [Documentation index](docs/README.md), user guides, architecture, roadmap, dated reports, and image catalog. |
 | `src/providers/` | Provider adapters and central registry. |
 | `src/windows/` | Widget, Dashboard, and flyout window ownership. |
 | `src/ui/` | Shared design tokens plus isolated UI for each window. |

@@ -1,5 +1,7 @@
 # Architecture
 
+Reviewed against source version 1.2.1 on December 8, 2026 (America/Lima).
+
 ## Runtime
 
 Quota Orb uses one Electron main process, one dependency-free Node HTTP server, and three sandboxed renderers:
@@ -14,7 +16,7 @@ A normal launch opens Dashboard and ensures the widget is visible. Login startup
 
 - `main.js`: lifecycle, launch modes, single instance, IPC, refresh timer, Codex file watching, startup registration, notifications, official CLI login launchers, and screenshot verification.
 - `windows/`: ownership and placement for each window.
-- `tray.js`: unchanged tray icon, left-click flyout, and context menu.
+- `tray.js`: tray icon, left-click flyout, and context menu.
 - `settings.js`: schema version, migration, validation, atomic persistence, and defaults.
 - `history.js`: bounded 30-day percentage snapshots.
 - `metrics.js`: five-hour, weekly, derived-today, daily-budget, and projection calculations.
@@ -51,9 +53,9 @@ Codex reads at most 512 KiB from each of 24 recent session files, selects events
 
 ## Settings and secrets
 
-`userData/settings.json` contains versioned non-secret preferences. Invalid values are replaced or clamped to safe defaults. Writes use a temporary file followed by rename. `history.json` contains timestamps and remaining percentages only.
+`userData/settings.json` contains versioned non-secret preferences. Invalid values are replaced or clamped to safe defaults. Writes use a temporary file followed by rename. `history.json` contains provider identifiers, timestamps, and remaining percentages. It retains up to 30 days; sampling and metric limitations are tracked in the [roadmap](roadmap.md).
 
-Provider keys are stored separately in `provider-secrets.json` as `safeStorage` ciphertext. They are decrypted only in the main process and sent only to the selected provider domain. Diagnostics report only provider state, generic source names, and generic user-data paths.
+Optional provider keys are entered in Dashboard and passed to the main process. Provider keys are stored separately in `provider-secrets.json` as `safeStorage` ciphertext. They are decrypted only in the main process and sent only to the selected provider domain. Diagnostics report only provider state, generic source names, and generic user-data paths.
 
 ## Renderer security
 
