@@ -66,7 +66,7 @@
       accountsIntro: 'Quota Orb never displays or copies your tokens.',
       checkNow: 'Check now',
       codexConnection:
-        'Automatic local connection through rate-limit snapshots.',
+        'Official Codex account query, with local snapshot fallback.',
       claudeConnection:
         'Connect the official Claude Code CLI to read its usage.',
       claudeRefresh:
@@ -285,8 +285,8 @@
     const es = settings.behavior.language === 'es';
     const hints = {
       codex: es
-        ? 'Lee automáticamente los límites que Codex guarda en este equipo.'
-        : 'Automatically reads rate limits saved by Codex on this computer.',
+        ? 'Consulta la cuota actual mediante el CLI oficial de Codex; usa registros locales como respaldo.'
+        : 'Reads current account limits through the official Codex CLI; uses local snapshots if unavailable.',
       claude: es
         ? 'Requiere una sesión del CLI oficial; consulta Anthropic solo cuando está habilitado.'
         : 'Requires an official CLI session; queries Anthropic only when enabled.',

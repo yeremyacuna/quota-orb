@@ -1,6 +1,6 @@
 # Architecture
 
-Reviewed against source version 1.2.1 on December 8, 2026 (America/Lima).
+Reviewed against source version 1.3.0 on December 8, 2026 (America/Lima).
 
 ## Runtime
 
@@ -49,7 +49,7 @@ Adapters publish metadata and `getUsage(settings, context)`. Normalized results 
 }
 ```
 
-Codex reads at most 512 KiB from each of 24 recent session files, selects events by their internal timestamp, and watches the session directory for immediate updates. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. Gemini connection detection reads only non-secret CLI settings and leaves quota inspection to `/stats model`. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
+Codex first uses `codex-live.js` to initialize an official app-server connection and call `account/rateLimits/read`, without creating a thread or model turn. It caches queries for 30 seconds, keeps stale successful results on network failure, and falls back to local files when no live result exists. The local reader reads at most 512 KiB from each of 24 recent session files, selects events by their internal timestamp, and watches the session directory for immediate updates. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. Gemini connection detection reads only non-secret CLI settings and leaves quota inspection to `/stats model`. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
 
 ## Settings and secrets
 

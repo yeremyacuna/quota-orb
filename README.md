@@ -62,9 +62,9 @@ End users do not need Git, Node.js, npm, this repository, or its documentation. 
 
 ### Codex
 
-Quota Orb reads only the tails of recent JSONL session files under `CODEX_HOME/sessions`, or `~/.codex/sessions`. It identifies the five-hour window with `window_minutes === 300` and the weekly window with `window_minutes === 10080`, independently of the `primary` or `secondary` field name.
+Quota Orb first queries the official Codex app server with `account/rateLimits/read`. This reads the signed-in account quota without starting a model turn or manually reading credentials. It requires an installed, authenticated Codex runtime. If unavailable, Quota Orb falls back to the tails of recent JSONL session files under `CODEX_HOME/sessions`, or `~/.codex/sessions`. It identifies the five-hour window with `window_minutes === 300` and the weekly window with `window_minutes === 10080`, independently of the `primary` or `secondary` field name.
 
-The percentage is **remaining**: `100 - used_percent`. This value is local session metadata rather than a ChatGPT profile value. Codex writes a new event when Codex activity occurs, so the Dashboard shows its age and fades it after the configured stale threshold, 30 minutes by default.
+The percentage is **remaining**: `100 - used_percent`. The preferred value is a fresh official account observation; fallback values are local session metadata. The official query refreshes account limits even when local session files are old. Local fallback only changes when Codex writes an event. Dashboard shows observation age and fades it after the configured stale threshold, 30 minutes by default.
 
 The JSONL rate-limit shape is an observed Codex implementation detail, not a documented public API, and may change.
 
@@ -84,7 +84,7 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 
 | Provider | Classification | Current behavior |
 |---|---|---|
-| Codex | Supported | Local five-hour and weekly windows. |
+| Codex | Supported | Official account five-hour and weekly windows, with a local snapshot fallback. |
 | Claude | Experimental | Weekly OAuth usage through the official CLI session. |
 | OpenRouter | Experimental | Remaining account credits through the documented credits API; requires a management key encrypted with Electron `safeStorage`. Credits are not labeled as a weekly quota. |
 | Grok / xAI | Manual | Official APIs expose team billing usage, not a personal weekly allowance. |
@@ -122,7 +122,7 @@ Settings live in Electron's `userData/settings.json`, use a versioned schema, an
 - Restrictive CSP with only local scripts, styles, images, and same-origin requests.
 - Dependency-free HTTP server bound only to `127.0.0.1`, with Host, Origin, method, and route validation and no CORS.
 - Claude OAuth tokens are read in the main process and are not returned to the interface. Optional provider keys are entered in Dashboard and passed to the main process for encrypted storage and API requests; stored key values are not returned to the interface. Do not include credentials in logs, screenshots, diagnostics, or Git.
-- Only active providers may contact their documented domains. Codex uses no network. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
+- Only active providers may contact their documented domains. Codex account refresh uses the official CLI and its account service; local fallback uses no network. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
 - CI runs unit tests, secret scanning, dependency auditing, and CodeQL.
 
 Report vulnerabilities through [private vulnerability reporting](https://github.com/yeremyacuna/quota-orb/security/advisories/new). See [SECURITY.md](SECURITY.md).

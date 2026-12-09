@@ -31,6 +31,7 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 
 | Variable | Purpose |
 |---|---|
+| `QUOTA_ORB_CODEX_EXECUTABLE` | Optional path to the official Codex CLI executable; Windows otherwise discovers the installed Codex app, then PATH. |
 | `CODEX_HOME` | Codex directory override; otherwise `~/.codex`. |
 | `CLAUDE_CONFIG_DIR` | Claude Code directory override on Windows/Linux; otherwise `~/.claude`. |
 | `QUOTA_ORB_PORT` | Fixed loopback port; otherwise an available port. |
@@ -40,6 +41,6 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 | `QUOTA_ORB_DEMO=1` | Synthetic usage responses for visual inspection. |
 | `QUOTA_ORB_CAPTURE_DIR` | Native capture output directory; also selects a temporary Electron profile. |
 
-Demo mode alone is not a complete isolation boundary: normal application startup can still inspect local connection state or watch the Codex directory. See the [image catalog](../images/catalog.md) for the isolated browser preview method.
+Demo mode skips Claude account-state reads and the Codex session watcher. Combine it with capture mode, `QUOTA_ORB_NO_AUTOSTART=1`, and `QUOTA_ORB_NO_REFRESH=1` for isolated native visual checks. See the [image catalog](../images/catalog.md) for the isolated browser preview method.
 
 See [metric limitations](../development/roadmap.md) before interpreting derived values as usage evidence.

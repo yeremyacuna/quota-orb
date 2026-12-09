@@ -1,10 +1,10 @@
 # Providers
 
-Implementation inventory reviewed on December 8, 2026, for source version 1.2.1. Historical external research was recorded on October 10, 2026; this pass did not revalidate every provider's current public API or terms. Manual means Quota Orb has no live quota adapter for that provider, not that no API could ever exist.
+Implementation inventory reviewed on December 8, 2026, for source version 1.3.0. Historical external research was recorded on October 10, 2026; this pass did not revalidate every provider's current public API or terms. Manual means Quota Orb has no live quota adapter for that provider, not that no API could ever exist.
 
 | Provider | Implementation | Source and limitation |
 |---|---|---|
-| Codex | Supported local adapter | Reads bounded JSONL tails under `CODEX_HOME/sessions` or `~/.codex/sessions`. Selects 300-minute and 10,080-minute windows. Observed JSONL fields are not a stable public API. |
+| Codex | Official CLI with local fallback | First calls the official app-server `account/rateLimits/read` using the installed Codex login. No model turn is started and no credentials are manually read. If unavailable, reads bounded JSONL tails under `CODEX_HOME/sessions` or `~/.codex/sessions`. Selects 300-minute and 10,080-minute windows. Observed JSONL fields are not a stable public API. |
 | Claude | Experimental | Reads official CLI OAuth state and calls `api.anthropic.com/api/oauth/usage`. Supports modern `seven_day.utilization` and a legacy weekly shape. The endpoint is undocumented; account-specific legacy semantics remain unverified. |
 | OpenRouter | Experimental | Calls `openrouter.ai/api/v1/credits` with an encrypted management key. Displays remaining credits as a percentage of returned total credits, without a reset time. It is not a weekly allowance. |
 | Gemini | Connection detection/manual | Checks CLI availability and non-secret configuration or presence of relevant environment variables. This is a configuration signal, not proof that a remote login is valid. Does not reuse Gemini OAuth credentials or fetch quota; directs the user to `/stats model` in the CLI. |

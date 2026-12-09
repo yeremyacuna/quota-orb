@@ -1,9 +1,8 @@
 {
   "name": "quota-orb",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Floating desktop widget showing your remaining weekly usage for AI Agents.",
   "main": "src/main.js",
-
   "scripts": {
     "postinstall": "node node_modules/electron/install.js && node tools/electron-doctor.js --postinstall",
     "doctor": "node tools/electron-doctor.js",
@@ -12,7 +11,6 @@
     "dist": "electron-builder",
     "security:check": "node tools/check-secrets.js"
   },
-
   "author": "yeremyacuna",
   "license": "MIT",
   "devDependencies": {
@@ -20,7 +18,6 @@
     "electron-builder": "26.15.3",
     "simple-icons": "^16.34.0"
   },
-
   "build": {
     "appId": "com.yeremyacuna.quotaorb",
     "productName": "Quota Orb",
@@ -51,11 +48,9 @@
       "deleteAppDataOnUninstall": false
     }
   },
-
   "allowScripts": {
     "electron": true
   },
-  
   "overrides": {
     "app-builder-lib": {
       "@electron/get": "5.1.0"

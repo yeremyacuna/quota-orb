@@ -19,7 +19,11 @@ const { createDashboard } = require('./windows/dashboard');
 const { createFlyout } = require('./windows/flyout');
 const { createTray } = require('./tray');
 const { launchMode } = require('./launch');
-const { authState } = require('./claude');
+const { authState: readClaudeAuthState } = require('./claude');
+function authState() {
+  if (process.env.QUOTA_ORB_DEMO === '1') return { status: 'demo' };
+  return readClaudeAuthState();
+}
 const { watchCodexSessions } = require('./codex');
 const { createAlertTracker } = require('./notifications');
 
@@ -373,7 +377,10 @@ if (primary)
         broadcast('settings:changed', settings);
         refresh(true).catch(() => {});
       });
-      stopCodexWatch = watchCodexSessions(() => refresh(true).catch(() => {}));
+      stopCodexWatch =
+        process.env.QUOTA_ORB_DEMO === '1'
+          ? () => {}
+          : watchCodexSessions(() => refresh(true).catch(() => {}));
       if (launchMode(process.argv) === 'dashboard') openDashboard();
       refresh(true).catch(() => {});
       if (process.env.QUOTA_ORB_CAPTURE_DIR)

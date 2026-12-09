@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for Quota Orb 1.2.1, reviewed on December 8, 2026 (America/Lima).
+Documentation for Quota Orb 1.3.0, reviewed on December 8, 2026 (America/Lima).
 
 | Read this | For |
 |---|---|

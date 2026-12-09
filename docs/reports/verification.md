@@ -1,5 +1,20 @@
 # Verification record
 
+## Version 1.3.0: official account quota
+
+The local Windows installer completed with exit code 0 and updated the laptop installation from 1.2.1 to 1.3.0, preserving the existing user data. Claude CLI renewal was disabled for the validation process through QUOTA_ORB_NO_REFRESH=1 without editing saved preferences. Installer SHA-256: CE01D48E7B9EFD8CA25E566CF75CA5FEB0D85E204FDE4A6577D02A87CA4A9E04. No elevation, defense changes, or GitHub release publication was performed.
+
+Added an official Codex app-server client using initialize, initialized, and account/rateLimits/read. It starts no thread or model turn, does not manually read credentials, suppresses process stderr, limits response size and lifetime, and sanitizes errors. Windows discovers the installed official Codex package or PATH; an explicit executable override is available.
+
+A real laptop query succeeded and returned current five-hour and weekly limits, unlike the old local JSONL snapshot. Observed percentages changed while work continued, so the screenshot supplied earlier is not treated as a permanent expected value.
+
+39 tests passed, including protocol handshake, timeout, bucket selection, and 100/80 normalization fixtures. npm ci and Electron doctor passed on this laptop. An isolated native Electron run rendered all three windows using synthetic values, without Codex watching, Claude credential-state reads, or autostart registration. Native screenshots are under ignored .local/native-1.3.0. Installer packaging was exercised locally without publishing a tag or GitHub release.
+
+Official protocol reference: https://learn.chatgpt.com/docs/app-server
+
+The earlier local-source findings below are historical context; version 1.3.0 prefers the official account query and retains local files as fallback.
+
+
 ## Unreleased accuracy and readability changes
 
 Implemented locally after the documentation review, on December 8, 2026 (America/Lima). The installed laptop executable remains 1.2.1; source edits do not update an installed application.
