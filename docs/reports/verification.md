@@ -1,5 +1,40 @@
 # Verification record
 
+## Unreleased accuracy and readability changes
+
+Implemented locally after the documentation review, on December 8, 2026 (America/Lima). The installed laptop executable remains 1.2.1; source edits do not update an installed application.
+
+- Diagnosed an old local Codex observation and an expired five-hour reset being converted to 100%. The corrected reader returns expired/unknown, retains the observation timestamp, and accepts valid five-hour data even without weekly data.
+- Preserved Claude observation timestamps across cache hits and checked reset expiry on cached values. New profiles default to no automatic token-consuming CLI renewal; explicit saved preferences remain unchanged.
+- History now records source timestamps once per provider, with weekly reset-cycle identity. Legacy rows remain readable but cannot drive cycle-aware estimates.
+- Daily estimates reject missing/single-sample baselines. Projections require three same-cycle observations spanning at least one hour, at least one percentage point consumed, a fresh latest observation, and an exhaustion date before reset.
+- Dashboard, widget, and flyout use shared presentation helpers and reject older responses. HTTP reads reuse the main-process snapshot; simultaneous collections are coalesced. Graphs use seven days and timestamp spacing.
+- Alerts deduplicate provider/metric/cycle thresholds, suppress stale and derived values, and show only the most urgent threshold crossed in one update.
+- Reformatted JavaScript source and tests, retaining the earlier uncommitted tools readability edits. Added a release tag/package-version check without publishing anything.
+
+Verification: 36 automated tests passed, including ten new regression tests with synthetic fixtures. Browser rendering was exercised for ordinary and expired/stale quota scenarios; all three views showed waiting rather than 100%. Secret scanning passed. The source change has not been exercised as an installed native Electron build, against live Claude/OpenRouter accounts, across real machines, or through GitHub Actions. No installer, tag, commit, or push was created by this pass.
+
+### Changed-file guide
+
+| Files | Intentional behavior change |
+|---|---|
+| `src/codex.js`, `src/lib/format.js` | Expired/reset and timestamp handling, five-hour-only observations, numeric epoch strings, watcher error handling. |
+| `src/claude.js`, `src/providers/claude.js` | Cache observation time, expiry and freshness. |
+| `src/history.js`, `src/metrics.js` | Source-time history, cycle identity, guarded estimates. |
+| `src/server.js` | Shared/coalesced snapshots, seven-day graph data, shared UI helper allowlist. |
+| `src/notifications.js`, `src/main.js` | Cycle-aware alert state and most-urgent threshold grouping. |
+| `src/settings.js` | New-profile Claude renewal defaults to disabled; saved preferences preserved. |
+| `src/ui/shared/usage-state.js` | New shared display and response-order helpers. |
+| Dashboard/widget/flyout `app.js` and `index.html` | Status, observation time, response ordering, graph time spacing, and shared helper loading. |
+| `src/tray.js` | Stale marker in quota tooltip. |
+| Other source JavaScript files and existing tests | Readability formatting; existing parsing tests updated for intentional behavior changes. |
+| `test/accuracy.test.js` | Ten synthetic regression cases for data accuracy and coordination. |
+| `.github/workflows/release.yml` | Reject a release tag that differs from the package version. |
+| `README.md`, configuration/provider guides, roadmap, verification, current previews | Align documentation and synthetic browser images. |
+| Local ignored `AGENTS.md` | Current maintenance agreement supersedes conflicting original requirements. |
+
+Earlier edits in `tools/` were already uncommitted when this pass began; they are preserved and are not new changes from this pass. `package.json`, the lockfile, application assets, and the installed executable were not changed.
+
 ## Documentation review: December 8, 2026
 
 Reviewed the Windows laptop checkout and source version 1.2.1. This pass reorganizes documentation and previews; it does not change runtime behavior or publish a release.

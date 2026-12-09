@@ -25,7 +25,7 @@ Quota Orb displays the usage that each provider actually exposes. For Codex, the
 
 - Opening the desktop or Start-menu shortcut opens the **Dashboard** and ensures the widget is running.
 - Windows login starts `--hidden`: widget and tray only, without opening the Dashboard.
-- Left-clicking the tray icon opens a compact **flyout** with refresh, pause, visibility, position, opacity, local history, and pace projection.
+- Left-clicking the tray icon opens a compact **flyout** with refresh, visibility, position, opacity, local history, and pace projection.
 - Right-clicking the tray icon opens Show/Hide widget, Open Dashboard, and Quit.
 - The widget expands on hover while remaining draggable from its full surface.
 
@@ -78,7 +78,7 @@ claude auth login
 
 Quota Orb respects `CLAUDE_CONFIG_DIR`; otherwise it reads only `%USERPROFILE%\.claude\.credentials.json`. It never searches browsers or other credential stores. On macOS, it uses the official Claude Code Keychain item.
 
-The Anthropic OAuth usage endpoint is undocumented and may change. Claude is therefore marked **experimental**. Token renewal remains delegated to the official CLI, at most once every ten minutes. Automatic renewal is enabled by default and can be disabled in Dashboard. It invokes a Haiku request through the official CLI and can consume tokens. Attempt frequency depends on credential expiry and CLI results; it is not a fixed daily schedule.
+The Anthropic OAuth usage endpoint is undocumented and may change. Claude is therefore marked **experimental**. Token renewal remains delegated to the official CLI, at most once every ten minutes. Automatic renewal is disabled by default for new profiles and can be enabled in Dashboard. Existing saved preferences are preserved. It invokes a Haiku request through the official CLI and can consume tokens. Attempt frequency depends on credential expiry and CLI results; it is not a fixed daily schedule.
 
 ### Other providers
 
@@ -97,12 +97,12 @@ See [Provider research](docs/guides/providers.md) for evidence and domain detail
 
 ## Current metric limitations
 
-- The flyout labels its graph as seven days, but currently plots sampled records from up to 30 days. Points are spaced by sample index rather than elapsed time.
-- When a recorded Codex or Claude reset time has passed, the current parser reports 100% remaining without a new reset time. This does not confirm that fresh quota data has been received.
-- Pace projections use the first and last available history records, without separating reset cycles or enforcing a minimum observation period. Sparse or stale data can produce misleading dates.
-- Consumption today and daily budget are derived estimates. Without a record for the current day, consumption currently defaults to zero; this does not establish that no quota was consumed.
+- The flyout shows samples from the last seven days, positioned by timestamp. Older stored history remains available for retention purposes.
+- Expired reset times produce a waiting-for-data state rather than an assumed 100%. Codex only observes this computer; using the same account elsewhere does not refresh this computer's session metadata.
+- Pace projections require at least three fresh-cycle samples spanning one hour, a drop of at least one percentage point, and a projected date before the recorded reset. They remain estimates of observed pace.
+- Consumption today is measured since the first suitable observation today, not necessarily midnight. Daily estimates require multiple same-cycle samples and are unavailable when no suitable baseline exists.
 
-These limitations are pending fixes. Treat provider values as snapshots and derived metrics as estimates.
+Treat provider values as snapshots and derived metrics as estimates. Existing history without a recorded cycle cannot drive the new estimates; new observations will establish a baseline.
 
 ## Dashboard settings
 

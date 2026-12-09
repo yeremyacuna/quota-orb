@@ -1,0 +1,310 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHistoryStore } = require('../src/history');
+const {
+  consumedToday,
+  projectExhaustion,
+  selectMetric,
+} = require('../src/metrics');
+const { windowFrom, getCodexUsage } = require('../src/codex');
+const { parseWeekly } = require('../src/claude');
+const { createUsageService } = require('../src/server');
+const display = require('../src/ui/shared/usage-state');
+const now = Date.now();
+const reset = Math.floor((now + 86400000) / 1000);
+const row = (at, remaining, cycle = reset) => ({
+  at,
+  weeklyRemaining: remaining,
+  weeklyResetsAt: cycle,
+});
+
+function temporaryDirectory(t) {
+  const base = path.join(__dirname, '../.local/tests');
+  fs.mkdirSync(base, { recursive: true });
+  const directory = fs.mkdtempSync(path.join(base, 'accuracy-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+test('expired windows never manufacture 100 percent or a future reset', () => {
+  const result = windowFrom(
+    {
+      primary: {
+        window_minutes: 300,
+        used_percent: 80,
+        resets_at: now / 1000 - 1,
+      },
+    },
+    300,
+    now,
+  );
+  assert.equal(result.status, 'expired');
+  assert.equal(result.remaining, null);
+  assert.ok(result.resetsAt * 1000 < now);
+  assert.equal(
+    parseWeekly(
+      { seven_day: { utilization: 80, resets_at: now / 1000 - 1 } },
+      now,
+    ).status,
+    'expired',
+  );
+  assert.equal(
+    selectMetric(
+      { fiveHour: result, weekly: { status: 'ok', remaining: 97 } },
+      'fiveHour',
+    ).label,
+    '5 h',
+  );
+  assert.equal(selectMetric({ fiveHour: result }, 'fiveHour').remaining, null);
+});
+
+test('observed zero and 100 remain valid while missing numbers display a dash', () => {
+  for (const remaining of [0, 100])
+    assert.equal(
+      display.percentage({ metric: { status: 'ok', remaining } }),
+      remaining + '%',
+    );
+  for (const remaining of [null, undefined, NaN])
+    assert.equal(
+      display.percentage({ metric: { status: 'ok', remaining } }),
+      '-',
+    );
+  assert.equal(display.resetText(now / 1000 - 1), '-');
+});
+
+test('history records source time once per provider, not poll time', (t) => {
+  const store = createHistoryStore(temporaryDirectory(t));
+  const observation = {
+    updatedAt: now - 1000,
+    weekly: { status: 'ok', remaining: 70, resetsAt: reset },
+  };
+  store.add('codex', observation, now);
+  store.add('claude', observation, now);
+  store.add('codex', observation, now + 1000);
+  assert.equal(store.list('codex').length, 1);
+  assert.equal(store.list('codex')[0].at, now - 1000);
+  assert.equal(store.list('codex')[0].weeklyResetsAt, reset);
+  store.add('codex', { ...observation, updatedAt: now, stale: true }, now);
+  assert.equal(store.list('codex').length, 1);
+});
+
+test('missing, legacy, single-sample, and reset-mixed daily baselines are unavailable', () => {
+  const current = { status: 'ok', remaining: 70, resetsAt: reset };
+  assert.equal(consumedToday([], current, now), null);
+  assert.equal(consumedToday([row(now - 1000, 75)], current, now), null);
+  assert.equal(
+    consumedToday(
+      [{ at: now - 600000, weeklyRemaining: 75 }, row(now, 70)],
+      current,
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    consumedToday(
+      [row(now - 600000, 75, reset - 100), row(now, 70)],
+      current,
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    selectMetric({ weekly: current, stale: true }, 'today', [], now).status,
+    'nodata',
+  );
+});
+
+test('projections require fresh, monotonic observations and remain inside the cycle', () => {
+  const valid = [row(now - 7200000, 80), row(now - 3600000, 60), row(now, 40)];
+  assert.ok(projectExhaustion(valid, now) > now);
+  assert.ok(projectExhaustion(valid, now) < reset * 1000);
+  assert.equal(projectExhaustion(valid.slice(1), now), null);
+  assert.equal(projectExhaustion(valid, now + 3600000), null);
+  assert.equal(
+    projectExhaustion(
+      [row(now - 7200000, 81), row(now - 3600000, 80.9), row(now, 80.8)],
+      now,
+    ),
+    null,
+  );
+  assert.equal(
+    projectExhaustion(
+      [row(now - 7200000, 80), row(now - 3600000, 90), row(now, 40)],
+      now,
+    ),
+    null,
+  );
+});
+
+test('concurrent refreshes share an observation and the graph excludes older than seven days', async () => {
+  const settings = {
+    providers: [{ id: 'codex', enabled: true }],
+    behavior: { staleMinutes: 30 },
+    primaryMetric: 'fiveHour',
+  };
+  let calls = 0;
+  const collector = async () => {
+    calls++;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return {
+      codex: {
+        id: 'codex',
+        status: 'ok',
+        weekly: { status: 'ok', remaining: 70, resetsAt: reset },
+        fiveHour: { status: 'ok', remaining: 50, resetsAt: reset },
+        updatedAt: now,
+      },
+    };
+  };
+  const history = {
+    add() {},
+    list() {
+      return [row(now - 8 * 86400000, 90), row(now, 70)];
+    },
+  };
+  const service = createUsageService(
+    { get: () => settings },
+    history,
+    {},
+    collector,
+  );
+  const [first, second] = await Promise.all([
+    service.getAll(),
+    service.getAll(),
+  ]);
+  assert.equal(calls, 1);
+  assert.strictEqual(first, second);
+  assert.equal(first.providers[0].history.length, 1);
+  assert.equal(first.providers[0].history[0].at, now);
+});
+
+test('a fresh five-hour-only Codex event is not discarded for missing weekly quota', (t) => {
+  const directory = temporaryDirectory(t);
+  const previous = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = directory;
+  t.after(() => {
+    if (previous === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previous;
+  });
+  const sessions = path.join(directory, 'sessions/2026/12/08');
+  fs.mkdirSync(sessions, { recursive: true });
+  fs.writeFileSync(
+    path.join(sessions, 'fixture.jsonl'),
+    JSON.stringify({
+      timestamp: new Date(now).toISOString(),
+      payload: {
+        rate_limits: {
+          primary: { window_minutes: 300, used_percent: 31, resets_at: reset },
+        },
+      },
+    }),
+  );
+  const result = getCodexUsage(now);
+  assert.equal(result.fiveHour.remaining, 69);
+  assert.equal(result.status, 'ok');
+  assert.equal(result.stale, false);
+});
+test('Claude cache preserves observation time and opt-out never launches the CLI', async () => {
+  const vm = require('node:vm');
+  let clock = now;
+  let requests = 0;
+  let cliCalls = 0;
+  const exports = {};
+  const context = {
+    module: { exports },
+    __dirname: path.join(__dirname, '../src'),
+    process: { platform: 'win32', env: {} },
+    console: { warn() {} },
+    Date: class extends Date {
+      static now() {
+        return clock;
+      }
+    },
+    AbortSignal,
+    fetch: async () => {
+      requests++;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          seven_day: { utilization: 20, resets_at: (now + 60000) / 1000 },
+        }),
+      };
+    },
+    require(id) {
+      if (id === 'node:fs')
+        return {
+          readFileSync: () =>
+            JSON.stringify({
+              claudeAiOauth: {
+                accessToken: 'synthetic-test-value',
+                expiresAt: now + 10000,
+              },
+            }),
+        };
+      if (id === 'node:child_process')
+        return {
+          execFile() {
+            cliCalls++;
+            throw Error('CLI must not run');
+          },
+        };
+      if (id === './lib/format') return require('../src/lib/format');
+      return require(id);
+    },
+  };
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, '../src/claude.js'), 'utf8'),
+    context,
+  );
+  const first = await context.module.exports.getClaudeUsage({
+    autoRefresh: false,
+  });
+  clock += 1000;
+  const cached = await context.module.exports.getClaudeUsage({
+    autoRefresh: false,
+  });
+  assert.equal(cached.updatedAt, first.updatedAt);
+  assert.equal(requests, 1);
+  assert.equal(cliCalls, 0);
+  clock = now + 61000;
+  const expired = await context.module.exports.getClaudeUsage({
+    autoRefresh: false,
+  });
+  assert.equal(expired.status, 'expired');
+  assert.equal(expired.remaining, null);
+});
+
+test('alerts deduplicate thresholds within a cycle and do not reuse stale baselines', () => {
+  const { createAlertTracker } = require('../src/notifications');
+  const tracker = createAlertTracker();
+  const provider = (remaining, resetsAt = reset, stale = false) => ({
+    id: 'codex',
+    stale,
+    metric: { label: '5 h', status: 'ok', remaining, resetsAt },
+  });
+  assert.deepEqual(tracker.update(provider(20), true), []);
+  assert.deepEqual(tracker.update(provider(4), true), [5]);
+  tracker.update(provider(30), true);
+  assert.deepEqual(tracker.update(provider(4), true), []);
+  tracker.update(provider(20, reset + 100), true);
+  assert.deepEqual(tracker.update(provider(14, reset + 100), true), [15]);
+  tracker.update(provider(30, reset + 200), true);
+  tracker.update(provider(15, reset + 200, true), true);
+  assert.deepEqual(tracker.update(provider(4, reset + 200), true), []);
+});
+
+test('views reject older responses and renewal defaults preserve an explicit preference', () => {
+  assert.equal(display.accepts({ updatedAt: 20 }, { updatedAt: 10 }), false);
+  assert.equal(display.accepts({ updatedAt: 20 }, { updatedAt: 21 }), true);
+  const { validateSettings } = require('../src/settings');
+  assert.equal(validateSettings().privacy.claudeAutoRefresh, false);
+  assert.equal(
+    validateSettings({ privacy: { claudeAutoRefresh: true } }).privacy
+      .claudeAutoRefresh,
+    true,
+  );
+});

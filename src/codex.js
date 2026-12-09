@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { clampPct } = require('./lib/format');
+const { clampPct, toEpochSeconds } = require('./lib/format');
 
 const WEEK_MINUTES = 10080; // 300 = 5-hour window
 const SHORT_MINUTES = 300;
@@ -18,18 +18,40 @@ function watchCodexSessions(onChange) {
   const dir = path.join(codexHome(), 'sessions');
   let timer = null;
   try {
-    const watcher = fs.watch(dir, { recursive: process.platform === 'win32' }, (_event, file) => {
-      if (file && !String(file).endsWith('.jsonl')) return;
-      clearTimeout(timer); timer = setTimeout(onChange, 250);
+    const watcher = fs.watch(
+      dir,
+      { recursive: process.platform === 'win32' },
+      (_event, file) => {
+        if (file && !String(file).endsWith('.jsonl')) return;
+        clearTimeout(timer);
+        timer = setTimeout(onChange, 250);
+      },
+    );
+    watcher.on('error', () => {
+      clearTimeout(timer);
+      watcher.close();
     });
-    return () => { clearTimeout(timer); watcher.close(); };
-  } catch { return () => {}; }
+    return () => {
+      clearTimeout(timer);
+      watcher.close();
+    };
+  } catch {
+    return () => {};
+  }
 }
 function listDesc(dir) {
-  try { return fs.readdirSync(dir).sort().reverse(); } catch { return []; }
+  try {
+    return fs.readdirSync(dir).sort().reverse();
+  } catch {
+    return [];
+  }
 }
 function mtime(p) {
-  try { return fs.statSync(p).mtimeMs; } catch { return 0; }
+  try {
+    return fs.statSync(p).mtimeMs;
+  } catch {
+    return 0;
+  }
 }
 
 function recentSessionFiles(max = MAX_FILES) {
@@ -63,9 +85,17 @@ function readTail(file, bytes = TAIL_BYTES) {
     const buf = Buffer.alloc(size - start);
     fs.readSync(fd, buf, 0, buf.length, start);
     let text = buf.toString('utf8');
-    if (start > 0) text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : ''; // drop partial first line
+    if (start > 0)
+      text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : ''; // drop partial first line
     return text;
-  } catch { return ''; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
+  } catch {
+    return '';
+  } finally {
+    if (fd !== undefined)
+      try {
+        fs.closeSync(fd);
+      } catch {}
+  }
 }
 
 /** Last "rate_limits" object found at the end of a JSONL text, or null. */
@@ -83,10 +113,17 @@ function lastRateLimitEvent(text) {
       const obj = JSON.parse(line);
       const rl = obj?.payload?.rate_limits ?? obj?.rate_limits;
       if (rl && typeof rl === 'object') {
-        const timestampMs = Date.parse(obj?.timestamp ?? obj?.payload?.timestamp ?? '');
-        return { rateLimits: rl, timestampMs: Number.isFinite(timestampMs) ? timestampMs : null };
+        const timestampMs = Date.parse(
+          obj?.timestamp ?? obj?.payload?.timestamp ?? '',
+        );
+        return {
+          rateLimits: rl,
+          timestampMs: Number.isFinite(timestampMs) ? timestampMs : null,
+        };
       }
-    } catch { /* partial or foreign line */ }
+    } catch {
+      /* partial or foreign line */
+    }
   }
   return null;
 }
@@ -97,34 +134,81 @@ function weeklyFrom(rl, nowMs = Date.now()) {
 }
 
 function windowFrom(rl, minutes, nowMs = Date.now()) {
-  const w = [rl?.primary, rl?.secondary].find((x) => x && Number(x.window_minutes) === minutes);
+  const w = [rl?.primary, rl?.secondary].find(
+    (x) => x && Number(x.window_minutes) === minutes,
+  );
   if (!w) return { status: 'noweekly' };
   const used = clampPct(w.used_percent);
   if (used == null) return { status: 'noweekly' };
-  const resetsAt = Number(w.resets_at) || null;
+  const resetsAt = toEpochSeconds(w.resets_at);
   if (resetsAt && resetsAt * 1000 <= nowMs) {
-    return { status: 'ok', remaining: 100, resetsAt: null }; // window already reset
+    return {
+      status: 'expired',
+      remaining: null,
+      resetsAt,
+      hint: 'Waiting for a new Codex quota observation after reset.',
+    };
   }
   return { status: 'ok', remaining: 100 - used, resetsAt };
 }
 
 function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
   const files = recentSessionFiles();
-  if (!files.length) return { status: 'nodata', hint: 'No Codex sessions found yet.' };
+  if (!files.length)
+    return { status: 'nodata', hint: 'No Codex sessions found yet.' };
   let newest = null;
   for (const file of files) {
     const event = lastRateLimitEvent(readTail(file));
-    if (!event || weeklyFrom(event.rateLimits, nowMs).status !== 'ok') continue;
-    const observedAt = event.timestampMs ?? mtime(file);
-    if (!newest || observedAt > newest.observedAt) newest = { ...event, observedAt };
+    if (!event) continue;
+    const limits = [event.rateLimits?.primary, event.rateLimits?.secondary];
+    if (
+      !limits.some(
+        (window) =>
+          [WEEK_MINUTES, SHORT_MINUTES].includes(
+            Number(window?.window_minutes),
+          ) && clampPct(window?.used_percent) != null,
+      )
+    )
+      continue;
+    // File modification time is not proof of a fresh provider observation.
+    const observedAt = event.timestampMs;
+    if (!newest || (observedAt ?? 0) > (newest.observedAt ?? 0))
+      newest = { ...event, observedAt };
   }
   if (newest) {
     const weekly = weeklyFrom(newest.rateLimits, nowMs);
     const fiveHour = windowFrom(newest.rateLimits, SHORT_MINUTES, nowMs);
-    const stale = nowMs - newest.observedAt > staleMinutes * 60000;
-    return { ...weekly, weekly, fiveHour, updatedAt: newest.observedAt, stale, source: process.env.CODEX_HOME ? 'CODEX_HOME/sessions' : '~/.codex/sessions' };
+    const stale =
+      !Number.isFinite(newest.observedAt) ||
+      newest.observedAt > nowMs + 60000 ||
+      nowMs - newest.observedAt > staleMinutes * 60000;
+    return {
+      ...weekly,
+      status: [weekly, fiveHour].some((window) => window.status === 'ok')
+        ? 'ok'
+        : 'expired',
+      weekly,
+      fiveHour,
+      updatedAt: newest.observedAt,
+      stale,
+      source: process.env.CODEX_HOME
+        ? 'CODEX_HOME/sessions'
+        : '~/.codex/sessions',
+    };
   }
-  return { status: 'nodata', hint: 'No rate-limit data was found in recent sessions.' };
+  return {
+    status: 'nodata',
+    hint: 'No rate-limit data was found in recent sessions.',
+  };
 }
 
-module.exports = { getCodexUsage, lastRateLimits, lastRateLimitEvent, weeklyFrom, windowFrom, watchCodexSessions, WEEK_MINUTES, SHORT_MINUTES };
+module.exports = {
+  getCodexUsage,
+  lastRateLimits,
+  lastRateLimitEvent,
+  weeklyFrom,
+  windowFrom,
+  watchCodexSessions,
+  WEEK_MINUTES,
+  SHORT_MINUTES,
+};

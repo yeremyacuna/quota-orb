@@ -6,6 +6,12 @@ Current baseline: source version 1.2.1. Reviewed December 8, 2026 (America/Lima)
 
 Dashboard, widget, tray flyout, real Codex windows, provider adapters, validated settings, encrypted optional keys, history storage, derived metrics, notifications, and Windows packaging exist. Their presence does not establish that every behavior is correct or fully tested.
 
+## Implemented locally, pending native validation and release
+
+Expired quotas no longer assume 100%; source timestamps are retained; history is deduplicated by observation with reset-cycle identity; derived metrics reject inadequate baselines; graphs use seven actual days; projections have freshness/cycle/horizon guards; views share snapshots and reject older responses. JavaScript source and tests are formatted for readability. See the verification record for limits.
+
+The priorities below remain acceptance and follow-up criteria; they do not imply installer deployment.
+
 ## Priority 1: trustworthy quota states
 
 - Replace the expired-reset assumption that reports 100% without a fresh observation.
@@ -28,7 +34,7 @@ Acceptance: sparse data, irregular sampling, resets, midnight, flat usage, and s
 
 - Scope alert deduplication by provider, metric, threshold, and reset cycle.
 - Avoid multiple redundant notifications from a single refresh.
-- Review whether token-consuming Claude renewal should require opt-in.
+- New profiles now require opt-in for token-consuming Claude renewal; verify upgrade preferences remain intact.
 - Replace the UI's fixed daily token-use estimate with a conditional explanation.
 
 Acceptance: repeated snapshots do not repeat an alert; a new cycle can alert again. Disabling Claude renewal prevents CLI invocations. Tests never consume real tokens.

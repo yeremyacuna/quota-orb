@@ -15,7 +15,7 @@ Open the desktop or Start-menu shortcut to show Dashboard. A normal second launc
 | Startup | Enabled by default; controlled in Dashboard. |
 | Language | English by default; Spanish is available. |
 | Notifications | Disabled by default; threshold levels default to 15% and 5%. |
-| Claude CLI renewal | Enabled by default. Can invoke a Haiku request and consume tokens; disable it to prevent automatic renewal. |
+| Claude CLI renewal | Disabled by default for new profiles; existing saved preferences are preserved. Can invoke a Haiku request and consume tokens; disable it to prevent automatic renewal. |
 | Appearance | Colors, thresholds, opacity, radius, borders, scale, orientation, and presets. |
 | Placement | Always-on-top, position memory, lock, click-through, and corner anchors. |
 

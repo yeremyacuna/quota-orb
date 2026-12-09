@@ -15,7 +15,7 @@ Implementation inventory reviewed on December 8, 2026, for source version 1.2.1.
 
 ## Data and privacy
 
-Only enabled live adapters are queried. Codex does not make a network request. Claude delegates credential renewal to the official CLI, with a ten-minute attempt cooldown; a Haiku request can consume tokens. Renewal is enabled by default and can be disabled in Dashboard.
+Only enabled live adapters are queried. Codex does not make a network request. Claude delegates credential renewal to the official CLI, with a ten-minute attempt cooldown; a Haiku request can consume tokens. Renewal defaults to disabled for new profiles; existing saved preferences are preserved and can be changed in Dashboard.
 
 OpenRouter keys are accepted through Dashboard, validated in IPC, encrypted by `safeStorage`, and removable through Forget. Stored keys are not returned to the renderer. No real account or credential was used during this documentation pass.
 
