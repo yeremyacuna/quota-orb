@@ -1,53 +1,30 @@
 # Roadmap
 
-Current baseline: source version 1.2.1. Reviewed December 8, 2026 (America/Lima). Items below are planned work, not changes made by this documentation pass.
+Current baseline: source version 2.1.0. Reviewed December 10, 2026 (America/Lima). See the [verification record](../reports/verification.md) for dated evidence and limitations.
 
-## Existing foundation
+## Completed baseline
 
-Dashboard, widget, tray flyout, real Codex windows, provider adapters, validated settings, encrypted optional keys, history storage, derived metrics, notifications, and Windows packaging exist. Their presence does not establish that every behavior is correct or fully tested.
+- One production module per implemented provider: Codex, Claude, Antigravity, and OpenRouter.
+- Explicit official-account or offline-local Codex source; official Antigravity quota query without generation.
+- Missing, stale, expired, observed zero, and observed 100% remain distinct. Source times and reset cycles are preserved.
+- Shared main-process snapshots, observation-deduplicated history, seven actual days on the tray chart, and no selectable derived estimates or projections.
+- Fixed compact widget bounds during hover, a separate fading details window, small edge margins, manual-placement recovery, and automatic flyout dismissal.
+- In-app provider setup guide, opt-in defaults for fresh profiles, and preservation of existing explicit preferences.
+- GitHub stable-release checks, verified downloads, cancellation, explicit installer opening, and release tag/version/checksum validation.
+- Local Windows upgrade to 2.1.0, installed-source hash comparison, live Codex/Antigravity observations, native corner/visibility checks, and 59 automated tests.
 
-## Implemented locally, pending native validation and release
+## Remaining verification
 
-Expired quotas no longer assume 100%; source timestamps are retained; history is deduplicated by observation with reset-cycle identity; derived metrics reject inadequate baselines; graphs use seven actual days; projections have freshness/cycle/horizon guards; views share snapshots and reject older responses. JavaScript source and tests are formatted for readability. See the verification record for limits.
+| Area | Acceptance criterion | Current limit |
+|---|---|---|
+| Public updater round trip | Upgrade from one updater-enabled published version to a later official release; verify version and settings afterward. | Synthetic flow and live release lookup pass; a higher public release is still required. |
+| Suspend and resume | Resume with the widget visible, valid placement, and a fresh or honestly stale observation. | Physical sleep/resume has not been exercised. |
+| Network loss and recovery | Preserve last values with an honest status, then recover without creating quota values or repeating alerts. | Error/cache/timeout cases have automated coverage; full physical network interruption remains untested. |
+| Displays and DPI | Keep controls readable and all windows usable across mixed DPI, taskbar positions, and monitor removal. | Geometry fixtures and laptop corner checks pass; mixed physical monitor/DPI combinations remain untested. |
+| Extended resource use | Repeated panel opening/closing and a multi-hour session do not accumulate renderers, timers, or memory. | Short lifecycle checks and idle samples pass; no multi-hour soak claim. |
+| Clean user profile | Follow the setup guide, enable only selected providers, restart, and confirm preferences. | Fresh defaults/migration are tested synthetically; a full new Windows-user walkthrough remains pending. |
+| Claude compatibility | Verify official CLI login and usage response for the intended account without enabling renewal unless requested. | CLI is not detected on the tested laptop; no new login or token-consuming renewal is performed by tests. |
 
-The priorities below remain acceptance and follow-up criteria; they do not imply installer deployment.
+## Follow-up scope
 
-## Priority 1: trustworthy quota states
-
-- Replace the expired-reset assumption that reports 100% without a fresh observation.
-- Distinguish unavailable, stale, observed zero, and observed 100%.
-- Preserve source observation time instead of refreshing freshness when reusing cached data.
-- Separate history by quota window/reset cycle and avoid repeated stale observations.
-
-Acceptance: synthetic tests cover absent data, expired reset, cache reuse, genuine 0/100, and a new cycle. The interface shows an honest status and reset time without inventing renewal.
-
-## Priority 2: honest estimates and history
-
-- Restrict the seven-day graph to seven actual days and position points by timestamp.
-- Require enough fresh observations from one cycle for projections; suppress implausible horizons.
-- Show consumption today as unavailable when there is no suitable baseline; handle resets explicitly.
-- Label budget assumptions and derived metrics consistently.
-
-Acceptance: sparse data, irregular sampling, resets, midnight, flat usage, and stale values have deterministic fixtures. An unsupported projection displays unavailable rather than a remote date.
-
-## Priority 3: useful alerts and explicit Claude behavior
-
-- Scope alert deduplication by provider, metric, threshold, and reset cycle.
-- Avoid multiple redundant notifications from a single refresh.
-- New profiles now require opt-in for token-consuming Claude renewal; verify upgrade preferences remain intact.
-- Replace the UI's fixed daily token-use estimate with a conditional explanation.
-
-Acceptance: repeated snapshots do not repeat an alert; a new cycle can alert again. Disabling Claude renewal prevents CLI invocations. Tests never consume real tokens.
-
-## Priority 4: release evidence
-
-- Verify fresh Windows install, upgrade, settings retention, restart, and uninstall.
-- Test mixed DPI, monitor removal, and taskbar edges.
-- Establish signing and a documented release procedure; evaluate automatic updates separately.
-- Record exact tools, source revision, commands, checksums, and outstanding dependency findings for each release.
-
-Acceptance: a clean Windows environment produces and exercises the installer with recorded results. Binary reproducibility is claimed only if independently demonstrated.
-
-## Defer
-
-Do not add more provider adapters without a supported data source and useful semantics. macOS/Linux releases, cloud accounts, remote sync, and complex forecasting are outside the immediate Windows completion scope.
+Prioritize any reproducible failures from the remaining checks. Keep publisher signing and development-tool dependency updates as separate reviewed work. Do not add new providers or additional mini-apps before the user resumes development and chooses the next scope.

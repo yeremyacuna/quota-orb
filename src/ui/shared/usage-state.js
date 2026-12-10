@@ -11,18 +11,21 @@
   function percentage(provider) {
     const value = metric(provider);
     if (value.status !== 'ok') return '-';
-    return Math.floor(Math.max(0, Math.min(100, value.remaining))) + '%';
+    return (
+      Math.floor(Math.max(0, Math.min(100, value.remaining)) * 10) / 10 + '%'
+    );
   }
   function statusText(provider, language = 'en') {
     const es = language === 'es';
+    if (provider.status === 'noauth')
+      return es ? 'Sin conexión' : 'Not connected';
+    if (provider.status === 'disabled') return es ? 'Desactivado' : 'Disabled';
     const selected = metric(provider);
     if (selected.status === 'expired')
       return es ? 'Esperando dato nuevo' : 'Waiting for new data';
     if (provider.stale) return es ? 'Dato obsoleto' : 'Stale observation';
     if (selected.status === 'ok')
       return es ? 'Dato observado' : 'Observed quota';
-    if (provider.status === 'noauth')
-      return es ? 'Sin conexión' : 'Not connected';
     if (provider.status === 'error')
       return es ? 'Error de actualización' : 'Update failed';
     return es ? 'Sin datos' : 'No data';
@@ -54,7 +57,42 @@
       Number.isFinite(next?.updatedAt) && next.updatedAt >= previous.updatedAt
     );
   }
+  // Keep chosen colors when readable; fall back only when contrast is insufficient.
+  function readableColor(color, lightTheme = false) {
+    const background = lightTheme ? '#f4f9fa' : '#080d14';
+    function luminance(hex) {
+      const values = [1, 3, 5]
+        .map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
+        .map((value) =>
+          value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+        );
+      return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+    }
+    if (!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(color || ''))
+      return lightTheme ? '#18313b' : '#e2edf5';
+    const foreground = luminance(color),
+      behind = luminance(background);
+    const contrast =
+      (Math.max(foreground, behind) + 0.05) /
+      (Math.min(foreground, behind) + 0.05);
+    return contrast >= 3 ? color : lightTheme ? '#18313b' : '#e2edf5';
+  }
+  function providerColor(provider, settings) {
+    const selected = metric(provider || {});
+    if (selected.status !== 'ok') return '#8090a0';
+    const appearance = settings.appearance;
+    const value = selected.remaining;
+    const chosen =
+      value < appearance.thresholds.critical
+        ? appearance.colors.critical
+        : value <= appearance.thresholds.warning
+          ? appearance.colors.warning
+          : appearance.providerColors[provider.id] || appearance.colors.good;
+    return readableColor(chosen, appearance.theme === 'light');
+  }
   const api = {
+    providerColor,
+    readableColor,
     accepts,
     metric,
     percentage,

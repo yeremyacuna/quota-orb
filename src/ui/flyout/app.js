@@ -1,18 +1,50 @@
 (() => {
   'use strict';
-  let settings, usage;
+  let settings,
+    usage,
+    widgetVisible = false,
+    selectedHistory = '';
   const pct = (v) => Math.floor(Math.max(0, Math.min(100, Number(v) || 0)));
   const es = () => settings?.behavior.language === 'es';
   const fmt = (value) =>
     QuotaUsage.resetText(value, settings?.behavior.language || 'en');
+  function summaryText(provider) {
+    const selected = QuotaUsage.metric(provider);
+    if (selected.status !== 'ok')
+      return QuotaUsage.statusText(provider, settings.behavior.language);
+    const stale = provider.stale ? (es() ? 'Obsoleto · ' : 'Stale · ') : '';
+    return (
+      stale +
+      (selected.label === '5 h'
+        ? es()
+          ? 'Ventana de 5 h'
+          : '5 h window'
+        : selected.label || 'quota') +
+      ' · ' +
+      (es() ? 'reinicia en ' : 'resets in ') +
+      fmt(selected.resetsAt)
+    );
+  }
   function labels() {
+    const free = document.querySelector('[data-anchor="none"]');
+    free.textContent = es() ? 'Libre' : 'Free';
+    free.title = es()
+      ? 'Sin anclaje: conserva la posición elegida al arrastrar.'
+      : 'No anchor: keep the position chosen by dragging.';
     document.documentElement.lang = es() ? 'es' : 'en';
     document.getElementById('state').textContent = es()
       ? 'Activo · automático'
       : 'Live · automatic';
-    document.getElementById('toggle').textContent = es()
-      ? 'Mostrar u ocultar widget'
-      : 'Show or hide widget';
+    document.getElementById('toggle').textContent = widgetVisible
+      ? es()
+        ? 'Ocultar widget'
+        : 'Hide widget'
+      : es()
+        ? 'Mostrar widget'
+        : 'Show widget';
+    document.getElementById('recover').textContent = es()
+      ? 'Recuperar posición'
+      : 'Recover position';
     const lock = document.getElementById('lock');
     lock.textContent = settings.behavior.lockPosition
       ? es()
@@ -40,13 +72,11 @@
   }
   function render() {
     if (!usage || !settings) return;
+    document.documentElement.style.setProperty(
+      '--qo-font-scale',
+      settings.appearance.fontScale,
+    );
     labels();
-    const source = usage.providers.find((p) => p.enabled && p.metric);
-    document.getElementById('state').textContent = source
-      ? QuotaUsage.summary(source, settings.behavior.language)
-      : es()
-        ? 'Sin datos'
-        : 'No data';
     const active = usage.providers.filter(
       (p) =>
         p.enabled &&
@@ -58,70 +88,150 @@
       active
         .map(
           (p) =>
-            `<article class="summary" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><small>${QuotaUsage.statusText(p, settings.behavior.language)} · ${p.metric?.label || 'quota'} · ${es() ? 'reinicia en' : 'resets in'} ${fmt(QuotaUsage.metric(p).resetsAt)}</small></div><b>${QuotaUsage.percentage(p)}</b></article>`,
+            `<article class="summary" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><small>${summaryText(p)}</small></div><b>${QuotaUsage.percentage(p)}</b></article>`,
         )
         .join('') ||
       `<p>${es() ? 'No hay proveedores activos.' : 'No active providers.'}</p>`;
     document.querySelectorAll('.summary').forEach((el) => {
       const id = el.dataset.id,
         logo = el.querySelector('.logo');
-      logo.style.borderColor =
-        settings.appearance.providerColors?.[id] ||
-        settings.appearance.colors.good;
+      const provider = active.find((item) => item.id === id);
+      const color = QuotaUsage.providerColor(provider, settings);
+      logo.style.borderColor = color;
+      el.querySelector('b').style.color = color;
       logo.style.color = settings.appearance.providerLogoColors?.[id] || '#fff';
     });
-    const primary = active[0];
-    draw(primary?.history || []);
-    document.getElementById('projection').textContent = primary?.projectionAt
-      ? (es() ? 'A este ritmo: ' : 'At this pace: ') +
-        new Date(primary.projectionAt).toLocaleString()
-      : es()
-        ? 'Proyección no disponible'
-        : 'Projection unavailable';
+    document.getElementById('state').textContent = es()
+      ? 'Cuotas observadas · actualización automática'
+      : 'Observed quotas · automatic refresh';
+    const select = document.getElementById('history-provider');
+    select.innerHTML = active
+      .map(
+        (provider) =>
+          '<option value="' + provider.id + '">' + provider.name + '</option>',
+      )
+      .join('');
+    if (!active.some((provider) => provider.id === selectedHistory))
+      selectedHistory = active[0]?.id || '';
+    select.value = selectedHistory;
+    const selected = active.find((provider) => provider.id === selectedHistory);
+    draw(selected?.history || [], selected);
+    document.getElementById('history-label').textContent = es()
+      ? 'Cuota semanal restante'
+      : 'Weekly quota remaining';
+    document.getElementById('history-note').textContent = es()
+      ? 'Observaciones guardadas mientras Quota Orb está abierto. Escala de 0 a 100%; sin predicciones.'
+      : 'Observations saved while Quota Orb is running. Fixed 0–100% scale; no forecasts.';
+    document.querySelectorAll('[data-anchor]').forEach((button) => {
+      button.classList.toggle(
+        'active',
+        button.dataset.anchor === settings.behavior.anchor,
+      );
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.anchor === settings.behavior.anchor),
+      );
+    });
   }
-  function draw(rows) {
+  function draw(rows, provider) {
     const svg = document.getElementById('history');
-    if (rows.length < 2) {
-      svg.innerHTML = `<text x="160" y="40" text-anchor="middle" fill="#9ca3af" font-size="11">${es() ? 'Aún no hay historial suficiente' : 'Not enough history yet'}</text>`;
-      return;
-    }
+    const now = Date.now();
+    const first = now - 7 * 86400000;
     rows = rows
       .filter(
         (row) =>
           Number.isFinite(row.at) &&
-          row.at >= Date.now() - 7 * 86400000 &&
-          row.at <= Date.now(),
+          row.at >= first &&
+          row.at <= now &&
+          Number.isFinite(row.weeklyRemaining),
       )
       .sort((a, b) => a.at - b.at);
-    if (rows.length < 2) {
-      svg.innerHTML = '';
+    let markup = [0, 50, 100]
+      .map(
+        (value) =>
+          '<text x="2" y="' +
+          (82 - value * 0.64) +
+          '" fill="#9fb3c4" font-size="9">' +
+          value +
+          '</text>',
+      )
+      .join('');
+    markup +=
+      '<path d="M26 18H312M26 50H312M26 82H312" stroke="#ffffff15" fill="none"/>';
+    markup +=
+      '<text x="26" y="97" fill="#9fb3c4" font-size="9">' +
+      (es() ? 'Hace 7 días' : '7 days ago') +
+      '</text><text x="312" y="97" text-anchor="end" fill="#9fb3c4" font-size="9">' +
+      (es() ? 'Ahora' : 'Now') +
+      '</text>';
+    if (!rows.length) {
+      svg.innerHTML =
+        markup +
+        '<text x="168" y="52" text-anchor="middle" fill="#9fb3c4" font-size="10">' +
+        (es() ? 'Aún no hay observaciones' : 'No observations yet') +
+        '</text>';
       return;
     }
-    const firstAt = Date.now() - 7 * 86400000;
-    const timeSpan = 7 * 86400000;
-    const min = Math.min(...rows.map((r) => r.weeklyRemaining)),
-      max = Math.max(...rows.map((r) => r.weeklyRemaining)),
-      span = Math.max(1, max - min);
-    const pts = rows
-      .map(
-        (r, i) =>
-          `${8 + ((r.at - firstAt) / timeSpan) * 304},${62 - ((r.weeklyRemaining - min) / span) * 50}`,
-      )
-      .join(' ');
-    svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const color = QuotaUsage.providerColor(provider, settings);
+    let curve = '';
+    rows.forEach((row, index) => {
+      const x = 26 + ((row.at - first) / (now - first)) * 286;
+      const y = 82 - Math.max(0, Math.min(100, row.weeklyRemaining)) * 0.64;
+      const previous = rows[index - 1];
+      const reset =
+        previous &&
+        (row.weeklyRemaining > previous.weeklyRemaining ||
+          row.weeklyResetsAt !== previous.weeklyResetsAt);
+      curve += (!index || reset ? 'M' : 'L') + x + ' ' + y;
+      if (rows.length === 1)
+        markup +=
+          '<circle cx="' + x + '" cy="' + y + '" r="2" fill="' + color + '"/>';
+    });
+    svg.innerHTML =
+      markup +
+      '<path d="' +
+      curve +
+      '" fill="none" stroke="' +
+      color +
+      '" stroke-width="2" stroke-linecap="round"/>';
   }
+  document.getElementById('history-provider').onchange = (event) => {
+    selectedHistory = event.target.value;
+    render();
+  };
   async function save() {
     settings = await quotaOrb.saveSettings(settings);
     render();
   }
   document.getElementById('close').onclick = () =>
     quotaOrb.action('closeFlyout');
+  quotaOrb.onFlyoutClosing?.(() => document.body.classList.add('is-closing'));
   document.getElementById('dashboard').onclick = () => {
     quotaOrb.action('openDashboard');
     quotaOrb.action('closeFlyout');
   };
-  document.getElementById('toggle').onclick = () =>
-    quotaOrb.action('toggleWidget');
+  document.getElementById('toggle').onclick = async () => {
+    const button = document.getElementById('toggle');
+    button.disabled = true;
+    try {
+      widgetVisible = await quotaOrb.action(
+        widgetVisible ? 'hideWidget' : 'showWidget',
+      );
+      labels();
+    } finally {
+      button.disabled = false;
+    }
+  };
+  document.getElementById('recover').onclick = () =>
+    quotaOrb.action('recoverWidget');
+  quotaOrb.onWidgetVisible?.((visible) => {
+    widgetVisible = visible;
+    if (settings) labels();
+  });
+  quotaOrb.action('widgetState').then((visible) => {
+    widgetVisible = !!visible;
+    if (settings) labels();
+  });
   document.getElementById('lock').onclick = () => {
     settings.behavior.lockPosition = !settings.behavior.lockPosition;
     save();
@@ -138,6 +248,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') quotaOrb.action('closeFlyout');
   });
+  quotaOrb.onFlyoutOpened?.(() => document.body.classList.remove('is-closing'));
   quotaOrb.onSettings((s) => {
     settings = s;
     document.getElementById('opacity').value = s.appearance.backgroundOpacity;
@@ -157,6 +268,9 @@
       render();
     }
   });
+  new ResizeObserver(() => {
+    quotaOrb.flyoutLayout?.(document.querySelector('main').scrollHeight + 2);
+  }).observe(document.querySelector('main'));
   Promise.all([
     quotaOrb.getSettings(),
     fetch('/api/usage').then((r) => r.json()),

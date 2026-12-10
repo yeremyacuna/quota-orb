@@ -1,12 +1,12 @@
 # Image catalog
 
-Reviewed December 8, 2026 (America/Lima).
+Reviewed December 9, 2026 (America/Lima).
 
 ## Current previews
 
-Files under `current/` render the actual 1.2.1 HTML/CSS/JavaScript in headless Microsoft Edge with a synthetic usage response and a mocked Electron preload bridge. They show English UI and fictitious quota values. No provider adapter is loaded, no credentials or sessions are read, and no login, startup registration, notification, or real provider action is performed.
+Files under `current/` render the actual 2.0.0 HTML/CSS/JavaScript in headless Microsoft Edge with a synthetic usage response and a mocked Electron preload bridge. They show English UI and fictitious quota values. No provider adapter is loaded, no credentials or sessions are read, and no login, startup registration, notification, or real provider action is performed.
 
-These images verify browser rendering only. They are not evidence of native Electron window dimensions, transparency, drag behavior, tray integration, encryption availability, or account connectivity. The encryption indicator is deliberately unavailable in this browser mock. The UI's existing Claude token-use estimate remains visible and is tracked for correction in the roadmap.
+These images verify browser rendering only. They are not evidence of native Electron window dimensions, transparency, drag behavior, tray integration, encryption availability, or account connectivity. The encryption indicator is deliberately unavailable in this browser mock. Antigravity in the orientation previews uses fictitious quotas; live connectivity is verified separately in the verification report.
 
 | File | Purpose |
 |---|---|
@@ -14,9 +14,15 @@ These images verify browser rendering only. They are not evidence of native Elec
 | [dashboard-appearance.png](current/dashboard-appearance.png) | Appearance controls. |
 | [dashboard-accounts.png](current/dashboard-accounts.png) | Synthetic account states. |
 | [dashboard-narrow.png](current/dashboard-narrow.png) | Narrow viewport rendering. |
-| [widget.png](current/widget.png) | Compact Codex widget with a synthetic 74% five-hour value. |
+| [widget.png](current/widget.png) | Compact Codex and Antigravity with fictitious 74%/65% five-hour values. |
 | [widget-hover.png](current/widget-hover.png) | Expanded details triggered through the mocked bridge. |
 | [flyout.png](current/flyout.png) | Synthetic seven-record history; does not establish the real graph's time range. |
+| [single-light.png](current/single-light.png) | One centered provider at its compact width, light theme, square corners, and separate collapse/hide controls. |
+| [single-large.png](current/single-large.png) | Expanded single provider at 200% widget scale and rounded corners. |
+| [two-horizontal.png](current/two-horizontal.png) | Synthetic Codex and Antigravity (Gemini) quotas arranged horizontally. |
+| [two-vertical.png](current/two-vertical.png) | The same two cards arranged vertically. |
+| [edge-bottom.png](current/edge-bottom.png) | Details above a bottom-pinned compact strip, with separate collapse/hide controls. |
+| [compact-small.png](current/compact-small.png) | Restored 75% widget/text scale in a 96-by-96-pixel viewport. |
 
 Regenerate on Windows with Node.js and Microsoft Edge:
 
@@ -40,4 +46,8 @@ The nine original PNGs are preserved byte-for-byte under `archive/v1.2.0/`. The 
 - [flyout.png](archive/v1.2.0/flyout.png)
 - [screenshot.png](archive/v1.2.0/screenshot.png)
 
-The ambiguous `screenshot.png` and max-scale image remain historical only; the refreshed gallery does not claim a new native max-scale verification.
+The ambiguous `screenshot.png` and the archived max-scale image remain historical only. Current native captures, when run, are kept separately under ignored `.local/` and documented in the verification report.
+
+### 2.1 connection guide and updater
+
+Current previews were regenerated with synthetic data and no provider calls. `dashboard.png` includes the connection guide; `dashboard-updates.png` shows a fictitious 2.2.0 update for UI inspection, not a published release. `widget-hover.png` and `edge-bottom.png` now show the independent details panel (the compact orb window remains separate). Native placement evidence is in `../reports/widget-motion-v21.json`; the first transparent native capture exposed a stalled CSS fade. After the native-fade fix, widget-details-native.png contains a successfully rendered native crop with synthetic quota; the other previews use the browser fixture.

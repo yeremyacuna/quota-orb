@@ -3,8 +3,56 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { PassThrough, Writable } = require('node:stream');
-const { normalizeLimits, readAccountLimits } = require('../src/codex-live');
+const {
+  normalizeLimits,
+  readAccountLimits,
+} = require('../src/providers/codex');
 const now = Date.now();
+test('local source never starts an account process and official-only refuses fallback', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const file = path.join(__dirname, '../src/providers/codex.js');
+  const localRequire = require('node:module').createRequire(file);
+  let calls = 0;
+  const context = {
+    module: { exports: {} },
+    Buffer,
+    setTimeout,
+    clearTimeout,
+    process: {
+      platform: 'win32',
+      env: { CODEX_HOME: path.join(__dirname, 'fixtures/missing-codex-home') },
+    },
+    require(id) {
+      if (id === 'node:child_process')
+        return {
+          execFile(file, args, options, done) {
+            calls++;
+            done(new Error('Synthetic missing CLI'), '');
+          },
+          spawn() {
+            throw new Error(
+              'No model or account process may start in this test',
+            );
+          },
+        };
+      return localRequire(id);
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), context);
+  const provider = context.module.exports;
+  const settings = {
+    behavior: { staleMinutes: 30 },
+    sources: { codex: 'local' },
+  };
+  await provider.getUsage(settings);
+  assert.equal(calls, 0);
+  settings.sources.codex = 'live';
+  const live = await provider.getUsage(settings);
+  assert.equal(live.status, 'unavailable');
+  assert.ok(calls > 0);
+});
 const payload = {
   rateLimitsByLimitId: {
     codex: {

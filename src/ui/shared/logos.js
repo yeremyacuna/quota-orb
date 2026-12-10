@@ -18,7 +18,7 @@
   const monograms = { grok: '𝕏' };
   window.QuotaLogos = {
     svg(id, label) {
-      const shape = paths[id];
+      const shape = paths[id === 'antigravity' ? 'gemini' : id];
       return shape
         ? `<svg viewBox="0 0 24 24" role="img" aria-label="${label}">${shape}</svg>`
         : `<span class="monogram" aria-label="${label}">${monograms[id] || String(label || id).slice(0, 1)}</span>`;

@@ -7,10 +7,12 @@ const SCHEMA_VERSION = 2;
 const DEFAULTS = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
   providers: [
-    { id: 'codex', enabled: true },
-    { id: 'claude', enabled: true },
+    { id: 'codex', enabled: false },
+    { id: 'claude', enabled: false },
+    { id: 'antigravity', enabled: false },
   ],
   primaryMetric: 'fiveHour',
+  sources: { codex: 'live' },
   appearance: {
     theme: 'glass-dark',
     colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
@@ -20,7 +22,7 @@ const DEFAULTS = Object.freeze({
       openrouter: '#6366f1',
       grok: '#f5f5f5',
       opencode: '#60a5fa',
-      gemini: '#4285f4',
+      antigravity: '#8ab4f8',
       deepseek: '#4d6bfe',
       mistral: '#ff7000',
     },
@@ -30,7 +32,7 @@ const DEFAULTS = Object.freeze({
       openrouter: '#ffffff',
       grok: '#ffffff',
       opencode: '#ffffff',
-      gemini: '#8ab4f8',
+      antigravity: '#8ab4f8',
       deepseek: '#4d6bfe',
       mistral: '#ff7000',
     },
@@ -45,14 +47,15 @@ const DEFAULTS = Object.freeze({
     orientation: 'horizontal',
   },
   behavior: {
-    refreshSeconds: 60,
+    refreshSeconds: 30,
     staleMinutes: 30,
     alwaysOnTop: true,
     lockPosition: false,
     clickThrough: false,
     anchor: 'none',
     rememberPosition: true,
-    launchAtLogin: true,
+    launchAtLogin: false,
+    checkUpdates: true,
     language: 'en',
     paused: false,
     notifications: { enabled: false, levels: [15, 5] },
@@ -81,7 +84,7 @@ function validateSettings(input = {}) {
     'grok',
     'openrouter',
     'opencode',
-    'gemini',
+    'antigravity',
     'deepseek',
     'mistral',
   ]);
@@ -94,9 +97,10 @@ function validateSettings(input = {}) {
   for (const base of d.providers)
     if (!providers.some((p) => p.id === base.id)) providers.push(base);
   d.providers = providers;
-  d.primaryMetric = ['fiveHour', 'today', 'dailyBudget', 'weekly'].includes(
-    input.primaryMetric,
-  )
+  if (['live', 'local'].includes(input.sources?.codex)) {
+    d.sources.codex = input.sources.codex;
+  }
+  d.primaryMetric = ['fiveHour', 'weekly'].includes(input.primaryMetric)
     ? input.primaryMetric
     : d.primaryMetric;
   d.appearance.theme = [
@@ -145,7 +149,7 @@ function validateSettings(input = {}) {
   d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation)
     ? a.orientation
     : 'horizontal';
-  d.behavior.refreshSeconds = num(b.refreshSeconds, 60, 15, 3600);
+  d.behavior.refreshSeconds = num(b.refreshSeconds, 30, 15, 3600);
   d.behavior.staleMinutes = num(b.staleMinutes, 30, 1, 1440);
   d.behavior.alwaysOnTop = bool(b.alwaysOnTop, true);
   d.behavior.lockPosition = bool(b.lockPosition, false);
@@ -160,7 +164,8 @@ function validateSettings(input = {}) {
     ? b.anchor
     : 'none';
   d.behavior.rememberPosition = bool(b.rememberPosition, true);
-  d.behavior.launchAtLogin = bool(b.launchAtLogin, true);
+  d.behavior.launchAtLogin = bool(b.launchAtLogin, false);
+  d.behavior.checkUpdates = bool(b.checkUpdates, true);
   d.behavior.language = ['en', 'es'].includes(b.language) ? b.language : 'en';
   // Refresh is continuous; keep this legacy field false when loading older settings.
   d.behavior.paused = false;

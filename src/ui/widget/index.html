@@ -1,1 +1,57 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Quota Orb Widget</title><link rel="stylesheet" href="/shared/tokens.css"><link rel="stylesheet" href="/widget/style.css"></head><body><main id="widget" aria-label="Quota usage widget"><button id="widget-close" class="widget-close" aria-label="Hide widget">×</button><div id="providers" class="providers"></div><section id="details" class="details" aria-hidden="true"></section></main><script src="/shared/usage-state.js"></script><script src="/shared/logos.js"></script><script src="/widget/app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Quota Orb Widget</title>
+    <link rel="stylesheet" href="/shared/tokens.css" />
+    <link rel="stylesheet" href="/widget/style.css" />
+  </head>
+  <body>
+    <main id="widget" aria-label="Quota usage widget">
+      <div id="providers" class="providers"></div>
+      <section id="details" class="details" aria-hidden="true">
+        <header class="detail-toolbar">
+          <span id="details-title">Quota details</span>
+          <div>
+            <button
+              id="widget-hide"
+              class="widget-close"
+              aria-label="Hide widget"
+              title="Hide widget"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              >
+                <path d="M5 10h10" />
+              </svg>
+            </button>
+            <button
+              id="widget-close"
+              class="widget-close"
+              aria-label="Collapse details"
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="m6 6 8 8M14 6l-8 8" />
+              </svg>
+            </button>
+          </div>
+        </header>
+        <div id="detail-list"></div>
+      </section>
+    </main>
+    <script src="/shared/usage-state.js"></script>
+    <script src="/shared/logos.js"></script>
+    <script src="/widget/app.js"></script>
+  </body>
+</html>

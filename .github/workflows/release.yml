@@ -30,8 +30,17 @@ jobs:
       # A tag makes electron-builder try its own publisher unless explicitly disabled.
       # action-gh-release below publishes with the scoped GITHUB_TOKEN instead.
       - run: npm run dist -- --publish never
+      - name: Generate installer checksum
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -LiteralPath dist -Filter 'QuotaOrb-Setup-*.exe'
+          if (@($installer).Count -ne 1) { throw 'Expected one Windows installer' }
+          $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  $($installer.Name)" | Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding ascii
       # Pin the third-party publisher to the audited v2 commit.
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
-          files: dist/QuotaOrb-Setup-*.exe
+          files: |
+            dist/QuotaOrb-Setup-*.exe
+            dist/SHA256SUMS.txt
           generate_release_notes: true

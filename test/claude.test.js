@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseWeekly } = require('../src/claude');
+const { parseWeekly } = require('../src/providers/claude');
 
 test('parseWeekly picks kind=weekly_all and converts used → remaining', () => {
   const future = new Date(Date.now() + 2 * 86400e3).toISOString();

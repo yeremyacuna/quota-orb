@@ -21,13 +21,16 @@ A private floating widget, configuration dashboard, and tray flyout for Windows 
 
 ## What it does
 
-Quota Orb displays the usage that each provider actually exposes. For Codex, the main ring defaults to the real **five-hour** window and the smaller line shows the remaining weekly quota and reset time. The Dashboard can instead select weekly, consumption today, or a derived daily budget. Derived metrics are always labeled.
+Quota Orb displays the usage that each provider actually exposes. For Codex, the main ring defaults to the real **five-hour** window and the smaller line shows the remaining weekly quota and reset time. The Dashboard selects observed five-hour or weekly quota. Estimates and projections are not displayed.
 
 - Opening the desktop or Start-menu shortcut opens the **Dashboard** and ensures the widget is running.
 - Windows login starts `--hidden`: widget and tray only, without opening the Dashboard.
-- Left-clicking the tray icon opens a compact **flyout** with refresh, visibility, position, opacity, local history, and pace projection.
+- Dashboard provides explicit Show, Hide, and Recover position controls. Closing widget details keeps the widget visible. Dashboard and tray windows release their renderers when closed.
+- Left-clicking the tray icon opens a compact **flyout** with refresh, visibility, position, opacity, local weekly history, and per-provider selection.
 - Right-clicking the tray icon opens Show/Hide widget, Open Dashboard, and Quit.
-- The widget expands on hover while remaining draggable from its full surface.
+- Hovering for 900 ms opens a separate quota-details panel at the same width. The orb window never resizes; both remain within a two-logical-pixel edge margin.
+- The in-app connection guide covers Codex, Claude, and Antigravity. Fresh profiles start with all providers and login startup disabled; upgrades preserve explicit choices.
+- App updates are checked on startup and every six hours (optional). The app offers download progress, verifies the release SHA-256, then opens the installer only on request.
 
 The widget does not appear on the taskbar. It remembers its position, stays inside a visible display after monitor changes, and uses one shared refresh timer.
 
@@ -37,9 +40,9 @@ The previews below render the current UI with fictitious data in a browser and a
 
 <div align="center">
 
-| Widget | Expanded widget |
+| Widget | Separate quota details |
 |---|---|
-| <img src="docs/images/current/widget.png" alt="Quota Orb widget" width="220" /> | <img src="docs/images/current/widget-hover.png" alt="Expanded Quota Orb widget" width="340" /> |
+| <img src="docs/images/current/widget.png" alt="Quota Orb widget" width="220" /> | <img src="docs/images/current/widget-hover.png" alt="Quota Orb auxiliary details panel" width="340" /> |
 
 | Dashboard | Tray flyout |
 |---|---|
@@ -52,6 +55,9 @@ The previews below render the current UI with fictitious data in a browser and a
 1. Open the [latest release](https://github.com/yeremyacuna/quota-orb/releases/latest).
 2. Download `QuotaOrb-Setup-<version>-x64.exe`.
 3. Run the installer and launch **Quota Orb** from the Start menu or desktop shortcut.
+4. Follow **Connection guide**: install the official provider tool, sign in there, enable the provider, and check its quota.
+
+For later releases, use **Updates** inside the app. Download and installation remain explicit. The existing per-user installer upgrades the app and preserves settings; uninstalling first is unnecessary. Older versions without the updater need a one-time manual upgrade. The locally developed version can be newer than the public release: the updater reports that state and never downgrades.
 
 End users do not need Git, Node.js, npm, this repository, or its documentation. The installer contains the Electron runtime and packaged application. GitHub's automatic source archives are for developers.
 
@@ -62,9 +68,9 @@ End users do not need Git, Node.js, npm, this repository, or its documentation. 
 
 ### Codex
 
-Quota Orb first queries the official Codex app server with `account/rateLimits/read`. This reads the signed-in account quota without starting a model turn or manually reading credentials. It requires an installed, authenticated Codex runtime. If unavailable, Quota Orb falls back to the tails of recent JSONL session files under `CODEX_HOME/sessions`, or `~/.codex/sessions`. It identifies the five-hour window with `window_minutes === 300` and the weekly window with `window_minutes === 10080`, independently of the `primary` or `secondary` field name.
+Quota Orb first queries the official Codex app server with `account/rateLimits/read`. This reads the signed-in account quota without starting a model turn or manually reading credentials. It requires an installed, authenticated Codex runtime. In the separately selected Local mode, Quota Orb reads the tails of recent JSONL session files under `CODEX_HOME/sessions`, or `~/.codex/sessions`. It identifies the five-hour window with `window_minutes === 300` and the weekly window with `window_minutes === 10080`, independently of the `primary` or `secondary` field name.
 
-The percentage is **remaining**: `100 - used_percent`. The preferred value is a fresh official account observation; fallback values are local session metadata. The official query refreshes account limits even when local session files are old. Local fallback only changes when Codex writes an event. Dashboard shows observation age and fades it after the configured stale threshold, 30 minutes by default.
+The percentage is **remaining**: `100 - used_percent`. The default source is a fresh official account observation; optional Local mode shows this computer's last observation without a silent source change. The official query refreshes account limits even when local session files are old. Local mode only changes when Codex writes an event. Dashboard shows observation age and fades it after the configured stale threshold, 30 minutes by default.
 
 The JSONL rate-limit shape is an observed Codex implementation detail, not a documented public API, and may change.
 
@@ -82,14 +88,16 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 
 ### Other providers
 
+Antigravity's official `agy usage --json` command supplies Gemini-group five-hour and weekly quotas without a model turn. Install and authenticate the official CLI separately, then enable **Antigravity** in Dashboard. Quota Orb discovers its standard per-user installation or `QUOTA_ORB_ANTIGRAVITY_EXECUTABLE`. The desktop application alone is not the CLI. See [Google's quota command documentation](https://antigravity.google/docs/cli/commands/usage/).
+
 | Provider | Classification | Current behavior |
 |---|---|---|
-| Codex | Supported | Official account five-hour and weekly windows, with a local snapshot fallback. |
+| Codex | Supported | Current official account quota or a separately selected last local observation. |
+| Antigravity | Supported | Official CLI Gemini-group quota with five-hour/weekly reset times; does not mix other model groups. |
 | Claude | Experimental | Weekly OAuth usage through the official CLI session. |
 | OpenRouter | Experimental | Remaining account credits through the documented credits API; requires a management key encrypted with Electron `safeStorage`. Credits are not labeled as a weekly quota. |
 | Grok / xAI | Manual | Official APIs expose team billing usage, not a personal weekly allowance. |
 | OpenCode | Manual | Plan limits are documented, but current usage is exposed in its console rather than a documented usage API. |
-| Gemini | Connected/manual | Quota Orb detects the official Gemini CLI connection. Google exposes quota details through `/stats model`; Quota Orb does not reuse Gemini OAuth credentials. |
 | DeepSeek | Manual | The API returns account balance but no maximum or reset window for a percentage ring. |
 | Mistral | Manual | The Admin API returns organization consumption, not a personal remaining quota. |
 
@@ -98,16 +106,16 @@ See [Provider research](docs/guides/providers.md) for evidence and domain detail
 ## Current metric limitations
 
 - The flyout shows samples from the last seven days, positioned by timestamp. Older stored history remains available for retention purposes.
-- Expired reset times produce a waiting-for-data state rather than an assumed 100%. Codex only observes this computer; using the same account elsewhere does not refresh this computer's session metadata.
-- Pace projections require at least three fresh-cycle samples spanning one hour, a drop of at least one percentage point, and a projected date before the recorded reset. They remain estimates of observed pace.
-- Consumption today is measured since the first suitable observation today, not necessarily midnight. Daily estimates require multiple same-cycle samples and are unavailable when no suitable baseline exists.
+- Expired reset times produce a waiting-for-data state rather than an assumed 100%. The local Codex fallback observes this computer only; the preferred official query retrieves account quota even when this computer's session metadata is old.
 
-Treat provider values as snapshots and derived metrics as estimates. Existing history without a recorded cycle cannot drive the new estimates; new observations will establish a baseline.
+Values are source observations, not token-count estimates. The graph uses actual weekly observations on a fixed 0–100% axis, without projections.
+
+In Accounts, Codex has exactly two choices: the current official account query, or the fast/offline last local observation. Local observations may be old. Subscription quota and usage billed to an API key are separate sources; adding a key does not expose the subscription allowance.
 
 ## Dashboard settings
 
 - Provider visibility and order.
-- Main metric: real 5 h, derived today, derived daily budget, or weekly.
+- Main metric: observed 5 h or weekly quota.
 - Ring colors, thresholds, opacity, radius, border, text scale, widget scale, orientation, and presets.
 - Refresh interval, stale threshold, always-on-top, position lock, click-through, corner anchoring, position memory, startup, English/Spanish interface, and threshold notifications.
 - Account status, Claude and Gemini CLI connection, and Claude renewal preference.
@@ -122,7 +130,7 @@ Settings live in Electron's `userData/settings.json`, use a versioned schema, an
 - Restrictive CSP with only local scripts, styles, images, and same-origin requests.
 - Dependency-free HTTP server bound only to `127.0.0.1`, with Host, Origin, method, and route validation and no CORS.
 - Claude OAuth tokens are read in the main process and are not returned to the interface. Optional provider keys are entered in Dashboard and passed to the main process for encrypted storage and API requests; stored key values are not returned to the interface. Do not include credentials in logs, screenshots, diagnostics, or Git.
-- Only active providers may contact their documented domains. Codex account refresh uses the official CLI and its account service; local fallback uses no network. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
+- Only active providers may contact their documented domains. Codex account refresh uses the official CLI and its account service; Local mode uses no network. Antigravity uses its official CLI account service, without a model prompt during normal refresh. Claude contacts `api.anthropic.com`; OpenRouter contacts `openrouter.ai` only when enabled and configured.
 - CI runs unit tests, secret scanning, dependency auditing, and CodeQL.
 
 Report vulnerabilities through [private vulnerability reporting](https://github.com/yeremyacuna/quota-orb/security/advisories/new). See [SECURITY.md](SECURITY.md).

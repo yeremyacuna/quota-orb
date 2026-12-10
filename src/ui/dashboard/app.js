@@ -4,6 +4,8 @@
     catalog = [],
     usage = null,
     saveTimer;
+  let setupTools = [],
+    updateState = { phase: 'idle' };
   const T = {
     en: {
       providers: 'Providers',
@@ -14,6 +16,16 @@
       configuration: 'Configuration',
       instantChanges: 'Changes appear in the widget immediately.',
       reset: 'Reset defaults',
+      showWidget: 'Show widget',
+      hideWidget: 'Hide widget',
+      recoverWidget: 'Recover position',
+      quotaSource: 'Quota source',
+
+      openAntigravity: 'Open Antigravity',
+      antigravityConnection:
+        'Official CLI quota for the Gemini group, without a model turn.',
+      sourceLive: 'Current account · official CLI',
+      sourceLocal: 'Last local observation · offline',
       providersIntro:
         'Choose which quota sources appear and how they are ordered.',
       mainMetric: 'Main metric',
@@ -30,7 +42,7 @@
       light: 'Light',
       highContrast: 'High contrast',
       minimal: 'Minimal',
-      custom: 'Custom',
+      custom: 'Custom (your settings)',
       warningColor: 'Warning color',
       criticalColor: 'Critical color',
       warningThreshold: 'Warning threshold',
@@ -44,8 +56,9 @@
       vertical: 'Vertical',
       showBorder: 'Show border',
       weeklyShort: 'week',
-      behaviorIntro: 'Automatic updates, placement, startup and alerts.',
-      refreshInterval: 'Backup refresh interval (seconds)',
+      behaviorIntro:
+        'Quota refresh, window placement, startup and alerts. This does not install app updates.',
+      refreshInterval: 'Quota check interval (seconds)',
       staleAfter: 'Mark data stale after (minutes)',
       language: 'Language',
       anchor: 'Anchor',
@@ -61,21 +74,17 @@
       startWindows: 'Start with Windows',
       notifications: 'Threshold notifications',
       liveUpdateInfo:
-        'Codex updates immediately when its local session file changes. The interval above is a backup check.',
+        'Codex queries your account through its official CLI. The interval schedules refreshes; repeated calls share a 30-second cache. Local observations are a separate offline source. No model turn is started.',
       accountsConnections: 'Accounts and connections',
       accountsIntro: 'Quota Orb never displays or copies your tokens.',
       checkNow: 'Check now',
       codexConnection:
-        'Official Codex account query, with local snapshot fallback.',
+        'Current official account quota or the last local observation.',
       claudeConnection:
         'Connect the official Claude Code CLI to read its usage.',
       claudeRefresh:
         'Automatic CLI renewal (may consume Haiku tokens; frequency varies)',
       connectClaude: 'Connect Claude',
-      geminiConnection:
-        'Connect the official Gemini CLI. Quota details remain available through /stats model.',
-      connectGemini: 'Connect Gemini',
-      openGemini: 'Open Gemini CLI',
       aboutIntro: 'Application information and local privacy.',
       version: 'Version',
       license: 'License',
@@ -109,6 +118,16 @@
       configuration: 'Configuración',
       instantChanges: 'Los cambios aparecen inmediatamente en el widget.',
       reset: 'Restablecer',
+      showWidget: 'Mostrar widget',
+      hideWidget: 'Ocultar widget',
+      recoverWidget: 'Recuperar posición',
+      quotaSource: 'Fuente de cuota',
+
+      openAntigravity: 'Abrir Antigravity',
+      antigravityConnection:
+        'Cuota oficial del grupo Gemini, sin iniciar un turno del modelo.',
+      sourceLive: 'Cuenta actual · CLI oficial',
+      sourceLocal: 'Última observación local · sin conexión',
       providersIntro: 'Elige las fuentes de cuota, su orden y cuáles aparecen.',
       mainMetric: 'Métrica principal',
       metricFive: 'Ventana de 5 h (real)',
@@ -125,7 +144,7 @@
       light: 'Claro',
       highContrast: 'Alto contraste',
       minimal: 'Minimalista',
-      custom: 'Personalizado',
+      custom: 'Personalizado (tus ajustes)',
       warningColor: 'Color de advertencia',
       criticalColor: 'Color crítico',
       warningThreshold: 'Umbral de advertencia',
@@ -139,8 +158,9 @@
       vertical: 'Vertical',
       showBorder: 'Mostrar borde',
       weeklyShort: 'semanal',
-      behaviorIntro: 'Actualización automática, posición, inicio y alertas.',
-      refreshInterval: 'Comprobación de respaldo (segundos)',
+      behaviorIntro:
+        'Consulta de cuota, posición, inicio y alertas. No instala actualizaciones de la aplicación.',
+      refreshInterval: 'Intervalo de consulta de cuota (segundos)',
       staleAfter: 'Marcar dato obsoleto después de (minutos)',
       language: 'Idioma',
       anchor: 'Anclaje',
@@ -156,7 +176,7 @@
       startWindows: 'Iniciar con Windows',
       notifications: 'Notificaciones por umbral',
       liveUpdateInfo:
-        'Codex se actualiza inmediatamente cuando cambia su archivo de sesión local. El intervalo anterior es una comprobación de respaldo.',
+        'Codex consulta tu cuenta mediante el CLI oficial. El intervalo programa consultas; las repetidas comparten una caché de 30 segundos. La observación local es una fuente opcional sin conexión. No se inicia una respuesta del modelo.',
       accountsConnections: 'Cuentas y conexiones',
       accountsIntro: 'Quota Orb nunca muestra ni copia tus tokens.',
       checkNow: 'Comprobar ahora',
@@ -167,10 +187,6 @@
       claudeRefresh:
         'Renovación automática por CLI (puede consumir tokens Haiku; frecuencia variable)',
       connectClaude: 'Conectar Claude',
-      geminiConnection:
-        'Conecta el CLI oficial de Gemini. La cuota detallada se consulta con /stats model.',
-      connectGemini: 'Conectar Gemini',
-      openGemini: 'Abrir Gemini CLI',
       aboutIntro: 'Información de la aplicación y privacidad local.',
       version: 'Versión',
       license: 'Licencia',
@@ -269,6 +285,9 @@
   const arrow = (direction) =>
     `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 ${direction === 'up' ? 12 : 8}l5 ${direction === 'up' ? -5 : 5} 5 ${direction === 'up' ? 5 : -5}"/></svg>`;
   function friendlyStatus(p, status) {
+    if (status === 'noauth') return tr('disconnected');
+    if (status === 'disabled')
+      return settings.behavior.language === 'es' ? 'Desactivado' : 'Disabled';
     if (p.metric && (p.stale || p.metric.status !== 'ok'))
       return QuotaUsage.statusText(p, settings.behavior.language);
     if (status === 'expired')
@@ -285,14 +304,14 @@
     const es = settings.behavior.language === 'es';
     const hints = {
       codex: es
-        ? 'Consulta la cuota actual mediante el CLI oficial de Codex; usa registros locales como respaldo.'
-        : 'Reads current account limits through the official Codex CLI; uses local snapshots if unavailable.',
+        ? 'Elige cuenta oficial para la cuota actual, o la última observación local sin conexión.'
+        : 'Choose the official account for current quota, or the last local observation offline.',
       claude: es
         ? 'Requiere una sesión del CLI oficial; consulta Anthropic solo cuando está habilitado.'
         : 'Requires an official CLI session; queries Anthropic only when enabled.',
-      gemini: es
-        ? 'El inicio de sesión es oficial. Google muestra la cuota con /stats model dentro del CLI.'
-        : 'Official sign-in. Google shows quota through /stats model inside the CLI.',
+      antigravity: es
+        ? 'Cuota real del grupo Gemini mediante agy usage --json. No inicia turnos del modelo.'
+        : 'Live Gemini-group quota through agy usage --json. No model turn is started.',
       openrouter: es
         ? 'Lee créditos restantes mediante la API oficial; no equivalen a una ventana semanal.'
         : 'Reads remaining credits through the official API; this is not a weekly window.',
@@ -436,22 +455,81 @@
       );
   }
   function preview() {
-    const a = settings.appearance,
-      e = document.getElementById('preview'),
-      sample = e.querySelector('.preview-sample'),
-      ring = e.querySelector('.preview-ring');
-    e.style.background = `rgba(0,0,0,${a.backgroundOpacity})`;
-    e.style.borderRadius = a.radius + 'px';
-    const value = 74,
-      ringColor =
-        value < a.thresholds.critical
-          ? a.colors.critical
-          : value <= a.thresholds.warning
-            ? a.colors.warning
-            : a.providerColors.codex;
-    ring.style.borderColor = ringColor;
-    sample.style.fontSize = a.fontScale * 14 + 'px';
-    sample.style.transform = `scale(${Math.min(1.35, a.widgetScale)})`;
+    const appearance = settings.appearance;
+    const panel = document.getElementById('preview');
+    const sample = panel.querySelector('.preview-sample');
+    const light = appearance.theme === 'light';
+    panel.style.background = light
+      ? '#f4f9fa'
+      : appearance.theme === 'minimal'
+        ? 'transparent'
+        : 'rgba(8,13,20,' + appearance.backgroundOpacity + ')';
+    panel.style.borderRadius = appearance.radius + 'px';
+    sample.style.fontSize = appearance.fontScale * 14 + 'px';
+    sample.style.zoom = Math.min(1.35, appearance.widgetScale);
+    sample.classList.toggle('vertical', appearance.orientation === 'vertical');
+    const providers = settings.providers
+      .filter((item) => item.enabled)
+      .map(
+        (item) =>
+          usage?.providers.find((provider) => provider.id === item.id) || {
+            id: item.id,
+            name:
+              catalog.find((provider) => provider.id === item.id)?.name ||
+              item.id,
+            metric: { status: 'nodata' },
+          },
+      )
+      .filter((provider) => provider.status !== 'noauth');
+    const circumference = 2 * Math.PI * 23;
+    sample.innerHTML =
+      providers
+        .map((provider) => {
+          const metric = QuotaUsage.metric(provider);
+          const value = metric.status === 'ok' ? metric.remaining : 0;
+          const color = QuotaUsage.providerColor(provider, settings);
+          const logo = QuotaUsage.readableColor(
+            appearance.providerLogoColors[provider.id] || '#fff',
+            light,
+          );
+          const weekly = provider.weekly
+            ? QuotaUsage.percentage({ metric: provider.weekly })
+            : '-';
+          return (
+            '<article class="preview-provider"><div class="preview-orb"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="' +
+            (light ? '#18313b25' : '#ffffff20') +
+            '" stroke-width="5"/><circle cx="26" cy="26" r="23" fill="none" stroke="' +
+            color +
+            '" stroke-width="5" stroke-linecap="round" transform="rotate(-90 26 26)" stroke-dasharray="' +
+            circumference +
+            '" stroke-dashoffset="' +
+            circumference * (1 - value / 100) +
+            '"/></svg><span class="preview-logo" style="color:' +
+            logo +
+            '">' +
+            QuotaLogos.svg(provider.id, provider.name) +
+            '</span></div><strong class="preview-value" style="color:' +
+            color +
+            '">' +
+            QuotaUsage.percentage(provider) +
+            '</strong><small>' +
+            (metric.label || 'quota') +
+            '</small><span class="preview-name">' +
+            provider.name +
+            '</span><small>' +
+            weekly +
+            ' ' +
+            tr('weeklyShort') +
+            '</small></article>'
+          );
+        })
+        .join('') ||
+      '<small>' +
+        (settings.behavior.language === 'es'
+          ? 'Sin proveedores activos'
+          : 'No active providers') +
+        '</small>';
+    sample.style.color = light ? '#18313b' : '#deebf5';
   }
   function setState(id, p) {
     const el = document.getElementById(id + '-state');
@@ -466,11 +544,16 @@
   function statuses() {
     if (!usage || !settings) return;
     const c = usage.providers.find((p) => p.id === 'codex'),
-      cl = usage.providers.find((p) => p.id === 'claude'),
-      g = usage.providers.find((p) => p.id === 'gemini');
+      cl = usage.providers.find((p) => p.id === 'claude');
     setState('codex', c);
     setState('claude', cl);
-    setState('gemini', g);
+    const antigravity = usage.providers.find(
+      (provider) => provider.id === 'antigravity',
+    );
+    setState('antigravity', antigravity);
+    if (antigravity?.hint)
+      document.getElementById('antigravity-hint').textContent =
+        antigravity.hint;
     if (cl?.hint)
       document.getElementById('claude-hint').textContent =
         settings.behavior.language === 'es'
@@ -478,17 +561,6 @@
             ? 'Abre el inicio de sesión oficial de Claude Code y completa el navegador.'
             : 'Claude está conectado mediante su CLI oficial.'
           : cl.hint;
-    const geminiButton = document.getElementById('connect-gemini');
-    geminiButton.textContent = g?.connected
-      ? tr('openGemini')
-      : tr('connectGemini');
-    if (g?.hint)
-      document.getElementById('gemini-hint').textContent =
-        settings.behavior.language === 'es'
-          ? g.connected
-            ? 'Gemini está conectado; abre /stats model en su CLI para ver la cuota.'
-            : 'Abre Gemini CLI y elige Iniciar sesión con Google.'
-          : g.hint;
   }
   function accountLogos() {
     document.querySelectorAll('[data-account-logo]').forEach((el) => {
@@ -497,7 +569,21 @@
       el.style.color = settings.appearance.providerLogoColors[id] || '#fff';
     });
   }
+  function explainTheme() {
+    const control = document.querySelector('[data-path="appearance.theme"]');
+    let help = document.getElementById('theme-help');
+    if (!help) {
+      help = document.createElement('small');
+      help.id = 'theme-help';
+      control.closest('.form-grid').append(help);
+    }
+    help.textContent =
+      settings.behavior.language === 'es'
+        ? 'Personalizado conserva tus colores, opacidad y bordes sobre una base oscura. Claro ajusta el contraste de los logos; Minimal elimina el panel de fondo.'
+        : 'Custom keeps your colors, opacity and borders on a dark base. Light adjusts logo contrast; Minimal removes the background panel.';
+  }
   function render() {
+    explainTheme();
     translate();
     bind();
     renderProviders();
@@ -505,6 +591,8 @@
     preview();
     statuses();
     accountLogos();
+    renderGuide();
+    renderUpdates();
   }
   async function refresh() {
     const r = await fetch('/api/usage', { cache: 'no-store' });
@@ -514,6 +602,8 @@
       usage = next;
       renderProviders();
       statuses();
+      preview();
+      renderGuide();
     }
   }
   document.getElementById('reset').onclick = async () => {
@@ -521,6 +611,19 @@
     render();
     toast(tr('defaults'));
   };
+  function visibility(visible) {
+    document.getElementById('show-widget').disabled = visible;
+    document.getElementById('hide-widget').disabled = !visible;
+  }
+  for (const [id, action] of [
+    ['show-widget', 'showWidget'],
+    ['hide-widget', 'hideWidget'],
+    ['recover-widget', 'recoverWidget'],
+  ]) {
+    document.getElementById(id).onclick = async () =>
+      visibility(await quotaOrb.action(action));
+  }
+  quotaOrb.onWidgetVisible?.(visibility);
   document.getElementById('refresh').onclick = async () => {
     usage = await quotaOrb.action('refresh');
     renderProviders();
@@ -531,9 +634,9 @@
     const r = await quotaOrb.connectClaude();
     toast(r.launched ? tr('loginOpened') : r.reason || tr('unavailable'));
   };
-  document.getElementById('connect-gemini').onclick = async () => {
-    const r = await quotaOrb.connectGemini();
-    toast(r.launched ? tr('loginOpened') : r.reason || tr('unavailable'));
+  document.getElementById('open-antigravity').onclick = async () => {
+    const result = await quotaOrb.openAntigravity();
+    if (!result.launched) toast(result.reason || tr('unavailable'));
   };
   quotaOrb.onSettings((s) => {
     settings = s;
@@ -545,7 +648,364 @@
     if (!settings) return;
     renderProviders();
     statuses();
+    preview();
+    renderGuide();
   });
+
+  function words(english, spanish) {
+    return settings?.behavior.language === 'es' ? spanish : english;
+  }
+  function label(id, english, spanish) {
+    document.getElementById(id).textContent = words(english, spanish);
+  }
+  function renderGuide() {
+    label('setup-nav', 'Connection guide', 'Guía de conexión');
+    label('setup-title', 'Connect your providers', 'Conecta tus proveedores');
+    label(
+      'setup-intro',
+      'Install → sign in → enable → verify the quota. Your existing preferences are kept.',
+      'Instala → inicia sesión → activa → verifica la cuota. Se conservan tus preferencias existentes.',
+    );
+    label(
+      'setup-recheck',
+      'Detect installed tools',
+      'Detectar herramientas instaladas',
+    );
+    label(
+      'setup-privacy',
+      'Signing in happens in the official tool. Codex and Antigravity quota checks do not generate prompts. Claude CLI renewal can consume tokens and stays off unless enabled separately in Accounts.',
+      'El inicio de sesión ocurre en la herramienta oficial. Consultar cuotas de Codex y Antigravity no genera prompts. La renovación del CLI de Claude puede consumir tokens y permanece apagada salvo que la actives en Cuentas.',
+    );
+    label(
+      'copy-diagnostic',
+      'Copy safe diagnostic',
+      'Copiar diagnóstico seguro',
+    );
+    label(
+      'diagnostic-help',
+      'Copies versions, source status and observation times. No credentials, conversations or personal paths.',
+      'Copia versiones, estado de fuentes y fechas de observación. Sin credenciales, conversaciones ni rutas personales.',
+    );
+    const names = {
+      codex: 'Codex',
+      claude: 'Claude',
+      antigravity: 'Antigravity',
+    };
+    const descriptions = {
+      codex: words(
+        'Use the official Codex app or CLI and sign in with ChatGPT. Select “Current account” in Accounts for live quota. API billing is a different quota.',
+        'Usa la app o CLI oficial de Codex e inicia sesión con ChatGPT. Elige “Cuenta actual” en Cuentas para consultar la cuota. La facturación API es una cuota distinta.',
+      ),
+      claude: words(
+        'Install Claude Code CLI and sign in. The desktop chat app alone is insufficient. Enable quota reading only when you want it.',
+        'Instala el CLI de Claude Code e inicia sesión. La app de chat de escritorio por sí sola no basta. Activa la lectura de cuota solo cuando la necesites.',
+      ),
+      antigravity: words(
+        'Install the official agy CLI. Run agy and finish its sign-in flow. Quota Orb reads the Gemini group through agy usage --json; it does not send a prompt.',
+        'Instala el CLI oficial agy. Ejecuta agy y completa su inicio de sesión. Quota Orb consulta el grupo Gemini con agy usage --json; no envía un prompt.',
+      ),
+    };
+    document.getElementById('setup-cards').innerHTML = Object.keys(names)
+      .map((id) => {
+        const enabled = settings.providers.some(
+          (provider) => provider.id === id && provider.enabled,
+        );
+        const tool = setupTools.find((tool) => tool.id === id);
+        const provider = usage?.providers.find(
+          (provider) => provider.id === id,
+        );
+        const installed = tool
+          ? words(
+              tool.installed ? 'Tool detected' : 'Tool not detected',
+              tool.installed
+                ? 'Herramienta detectada'
+                : 'Herramienta no detectada',
+            )
+          : words('Not checked', 'Sin comprobar');
+        const status = provider
+          ? friendlyStatus(provider, provider.status)
+          : words('No quota observation', 'Sin observación de cuota');
+        return (
+          '<article class="setup-card"><div class="setup-heading"><span class="logo">' +
+          QuotaLogos.svg(id, names[id]) +
+          '</span><h3>' +
+          names[id] +
+          '</h3></div><p>' +
+          descriptions[id] +
+          '</p><small>' +
+          installed +
+          ' · ' +
+          status +
+          '</small><ol><li>' +
+          words(
+            'Install from the official instructions.',
+            'Instala siguiendo las instrucciones oficiales.',
+          ) +
+          '</li><li>' +
+          words(
+            'Sign in using the official app/CLI.',
+            'Inicia sesión en la app/CLI oficial.',
+          ) +
+          '</li><li>' +
+          words(
+            'Enable, then check the quota below.',
+            'Activa y luego comprueba la cuota.',
+          ) +
+          '</li></ol><div class="actions"><button data-guide-docs="' +
+          id +
+          '">' +
+          words('1. Install guide', '1. Guía de instalación') +
+          '</button><button data-guide-copy="' +
+          id +
+          '">' +
+          words('2. Copy sign-in command', '2. Copiar comando de acceso') +
+          '</button><button data-guide-enable="' +
+          id +
+          '" class="' +
+          (enabled ? '' : 'primary') +
+          '">' +
+          (enabled
+            ? words('Disable', 'Desactivar')
+            : words('3. Enable', '3. Activar')) +
+          '</button><button data-guide-check="' +
+          id +
+          '" ' +
+          (enabled ? '' : 'disabled') +
+          '>' +
+          words('4. Check quota', '4. Comprobar cuota') +
+          '</button></div></article>'
+        );
+      })
+      .join('');
+    for (const button of document.querySelectorAll('[data-guide-docs]'))
+      button.onclick = () =>
+        quotaOrb
+          .setupAction(button.dataset.guideDocs, 'docs')
+          .catch(() =>
+            toast(
+              words(
+                'Could not open the official guide.',
+                'No se pudo abrir la guía oficial.',
+              ),
+            ),
+          );
+    for (const button of document.querySelectorAll('[data-guide-copy]'))
+      button.onclick = async () => {
+        await quotaOrb.setupAction(button.dataset.guideCopy, 'copy');
+        toast(
+          words(
+            'Command copied. Paste it into your terminal and complete sign-in.',
+            'Comando copiado. Pégalo en tu terminal y completa el acceso.',
+          ),
+        );
+      };
+    for (const button of document.querySelectorAll('[data-guide-enable]'))
+      button.onclick = async () => {
+        const id = button.dataset.guideEnable;
+        let provider = settings.providers.find(
+          (provider) => provider.id === id,
+        );
+        if (!provider) {
+          provider = { id, enabled: false };
+          settings.providers.push(provider);
+        }
+        provider.enabled = !provider.enabled;
+        settings = await quotaOrb.saveSettings(settings);
+        render();
+      };
+    for (const button of document.querySelectorAll('[data-guide-check]'))
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          usage = await quotaOrb.action('refresh');
+          renderProviders();
+          statuses();
+          preview();
+          renderGuide();
+        } catch {
+          button.disabled = false;
+          toast(
+            words(
+              'Quota check failed. Try again.',
+              'Falló la consulta. Inténtalo de nuevo.',
+            ),
+          );
+        }
+      };
+  }
+  async function detectTools() {
+    try {
+      setupTools = await quotaOrb.getSetupState();
+      renderGuide();
+    } catch {
+      toast(
+        words(
+          'Could not detect tools.',
+          'No se pudieron detectar las herramientas.',
+        ),
+      );
+    }
+  }
+  function renderUpdates() {
+    const phase = updateState.phase;
+    const busy = [
+      'checking',
+      'downloading',
+      'verifying',
+      'installing',
+    ].includes(phase);
+    label('updates-nav', 'Updates', 'Actualizaciones');
+    label('updates-title', 'App updates', 'Actualizaciones de la app');
+    label(
+      'updates-intro',
+      'Stable Windows x64 releases from yeremyacuna/quota-orb on GitHub.',
+      'Versiones estables para Windows x64 de yeremyacuna/quota-orb en GitHub.',
+    );
+    label('update-check', 'Check GitHub', 'Comprobar GitHub');
+    label('update-download', 'Download update', 'Descargar actualización');
+    label(
+      'update-install',
+      'Open verified installer',
+      'Abrir instalador verificado',
+    );
+    label('update-cancel', 'Cancel download', 'Cancelar descarga');
+    label(
+      'update-auto-label',
+      'Check on startup and every 6 hours',
+      'Comprobar al iniciar y cada 6 horas',
+    );
+    label(
+      'update-privacy',
+      'Checks send the app version and normal network metadata to GitHub. No provider data is sent. Downloads are checked against the release SHA-256. Installation needs your click and Windows confirmation; settings are kept. An older app without this feature must be updated manually once.',
+      'Las consultas envían la versión de la app y metadatos normales de red a GitHub. No se envían datos de proveedores. La descarga se verifica con el SHA-256 de la release. Instalar requiere tu clic y la confirmación de Windows; se conservan los ajustes. Una app antigua sin esta función necesita una primera actualización manual.',
+    );
+    const steps = words(
+      [
+        'Check the published version',
+        'Download and verify the installer',
+        'Open installer and confirm in Windows',
+        'Reopen and check the installed version',
+      ],
+      [
+        'Comprobar la versión publicada',
+        'Descargar y verificar el instalador',
+        'Abrir el instalador y confirmar en Windows',
+        'Reabrir y comprobar la versión instalada',
+      ],
+    );
+    document.getElementById('update-steps').innerHTML = steps
+      .map((step) => '<li>' + step + '</li>')
+      .join('');
+    const messages = {
+      idle: words('Ready to check GitHub.', 'Listo para consultar GitHub.'),
+      checking: words(
+        'Checking the official release…',
+        'Consultando la release oficial…',
+      ),
+      available: words(
+        'Version ' + updateState.version + ' is available.',
+        'Está disponible la versión ' + updateState.version + '.',
+      ),
+      downloading:
+        words('Downloading: ', 'Descargando: ') + updateState.percent + '%',
+      verifying: words(
+        'Verifying SHA-256 and file size…',
+        'Verificando SHA-256 y tamaño…',
+      ),
+      downloaded: words(
+        'Verified download. You can open the installer.',
+        'Descarga verificada. Ya puedes abrir el instalador.',
+      ),
+      installing: words('Opening the installer…', 'Abriendo el instalador…'),
+      'installer-opened': words(
+        'Installer opened. Confirm in Windows, then reopen the app to verify the version. If cancelled, use Check GitHub to retry.',
+        'Instalador abierto. Confirma en Windows y reabre la app para verificar la versión. Si lo cancelaste, usa Comprobar GitHub para reintentar.',
+      ),
+      'up-to-date': words(
+        'You have the latest published version.',
+        'Tienes la última versión publicada.',
+      ),
+      'local-newer': words(
+        'This installation is newer than the public GitHub release (' +
+          updateState.version +
+          ').',
+        'Esta instalación es más reciente que la release pública de GitHub (' +
+          updateState.version +
+          ').',
+      ),
+      'no-release': words(
+        'There is no public stable release yet.',
+        'Todavía no hay una release estable pública.',
+      ),
+      disabled: words(
+        'Update installation is available in the packaged Windows x64 app.',
+        'La instalación de actualizaciones está disponible en la app empaquetada de Windows x64.',
+      ),
+      error: words(
+        'Could not ' +
+          (updateState.error === 'install'
+            ? 'open or verify the installer'
+            : updateState.error === 'download'
+              ? 'download and verify the file'
+              : 'check the release') +
+          '. Check your connection and retry.',
+        'No se pudo ' +
+          (updateState.error === 'install'
+            ? 'abrir o verificar el instalador'
+            : updateState.error === 'download'
+              ? 'descargar y verificar el archivo'
+              : 'consultar la release') +
+          '. Revisa tu conexión e inténtalo de nuevo.',
+      ),
+    };
+    document.getElementById('update-status').textContent =
+      messages[phase] || messages.idle;
+    document.getElementById('update-check').disabled = busy;
+    document.getElementById('update-download').hidden = !(
+      ['available', 'error'].includes(phase) && updateState.version
+    );
+    document.getElementById('update-install').hidden = phase !== 'downloaded';
+    document.getElementById('update-cancel').hidden = phase !== 'downloading';
+    const progress = document.getElementById('update-progress');
+    progress.hidden = !['downloading', 'verifying', 'downloaded'].includes(
+      phase,
+    );
+    progress.value = updateState.percent || 0;
+    document.getElementById('update-banner').hidden = ![
+      'available',
+      'downloaded',
+    ].includes(phase);
+    label(
+      'update-banner-text',
+      'Quota Orb ' + updateState.version + ' is available. View update steps →',
+      'Quota Orb ' + updateState.version + ' está disponible. Ver pasos →',
+    );
+  }
+  for (const action of ['check', 'download', 'cancel', 'install']) {
+    document.getElementById('update-' + action).onclick = async () => {
+      try {
+        updateState = await quotaOrb.updateAction(action);
+        renderUpdates();
+      } catch {
+        toast(
+          words(
+            'Update action failed. Try again.',
+            'Falló la actualización. Inténtalo de nuevo.',
+          ),
+        );
+      }
+    };
+  }
+  document.getElementById('setup-recheck').onclick = detectTools;
+  document.getElementById('copy-diagnostic').onclick = async () => {
+    await quotaOrb.action('copyDiagnostic');
+    toast(words('Safe diagnostic copied.', 'Diagnóstico seguro copiado.'));
+  };
+  quotaOrb.onUpdate?.((state) => {
+    updateState = state;
+    if (settings) renderUpdates();
+  });
+
   Promise.all([
     quotaOrb.getSettings(),
     fetch('/api/providers').then((r) => r.json()),
@@ -553,6 +1013,7 @@
   ]).then(([s, c, info]) => {
     settings = s;
     catalog = c;
+    visibility(!!info.widgetVisible);
     document.getElementById('version').textContent = 'v' + info.version;
     document.getElementById('app-version').textContent = info.version;
     document.getElementById('encryption').textContent = info.encryptionAvailable
@@ -560,5 +1021,12 @@
       : tr('unavailable');
     render();
     refresh();
+    detectTools();
+    quotaOrb.getUpdateState().then((state) => {
+      updateState = state;
+      renderUpdates();
+    });
+    if (!settings.providers.some((provider) => provider.enabled))
+      document.getElementById('setup').scrollIntoView();
   });
 })();

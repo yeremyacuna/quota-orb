@@ -2,12 +2,12 @@
 const codex = require('./codex');
 const claude = require('./claude');
 const openrouter = require('./openrouter');
-const gemini = require('./gemini');
+const antigravity = require('./antigravity');
 
 const catalog = [
   codex,
   claude,
-  gemini,
+  antigravity,
   openrouter,
   {
     id: 'grok',
@@ -36,7 +36,14 @@ const catalog = [
 ];
 const byId = new Map(catalog.map((p) => [p.id, p]));
 function listProviders() {
-  return catalog.map(({ getUsage, ...meta }) => ({ ...meta }));
+  return catalog.map((provider) => ({
+    id: provider.id,
+    name: provider.name,
+    availability: provider.availability,
+    hint: provider.hint,
+    requiresKey: !!provider.requiresKey,
+    externalDomains: provider.externalDomains || [],
+  }));
 }
 async function collectUsage(settings, context = {}) {
   const result = {};

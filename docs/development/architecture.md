@@ -1,20 +1,33 @@
 # Architecture
 
-Reviewed against source version 1.3.0 on December 8, 2026 (America/Lima).
+## Provider organization
+
+Each implemented provider has one JavaScript module in src/providers/. Codex combines local snapshot parsing, the official account protocol, and its getUsage adapter in providers/codex.js. Claude combines its reader, cache, parsing, and adapter in providers/claude.js. The former src/codex.js, src/codex-live.js, and src/claude.js have been removed; imports and tests now point to the provider modules. The registry exposes only provider metadata to the UI, not test helpers.
+
+Window geometry stays in windows/, presentation in ui/, and shared formatting in lib/. These represent different responsibilities rather than duplicate providers.
+
+`providers/antigravity.js` handles the official `agy usage --json` query, Gemini-group normalization, timeout, and cache. The duplicate Gemini CLI adapter has been removed. Codex source selection lives in `settings.sources.codex` and is applied inside its existing provider module.
+
+
+Reviewed against source version 2.1.0 on December 9, 2026 (America/Lima).
 
 ## Runtime
 
-Quota Orb uses one Electron main process, one dependency-free Node HTTP server, and three sandboxed renderers:
+Quota Orb uses one Electron main process, one dependency-free Node HTTP server, and up to four sandboxed UI renderers:
 
-- **Widget:** transparent, frameless, always-on-top, excluded from the taskbar, draggable through validated pointer IPC, and expandable on hover.
-- **Dashboard:** normal configuration window opened by a user launch or tray command.
-- **Flyout:** compact tray panel positioned inside the work area nearest the tray; it closes on blur or Escape.
+- **Widget:** transparent, frameless, always-on-top, excluded from the taskbar, draggable through validated pointer IPC, with fixed compact bounds.
+- **Quota details:** lazy auxiliary window at compact width; no orb strip is rendered there. It fades, then destroys its renderer on close. Keeping the primary native surface fixed avoids the Windows resize flash.
+- **Dashboard:** configuration window created when opened and destroyed when closed to release its renderer.
+- **Flyout:** created only when the tray panel is opened; explicit close, Escape, outside click/focus loss, or pointer inactivity outside destroys it. Its height follows content within the work area and the available monitor height.
+
+Appearance changes and dragging broadcast settings without starting account queries. Refresh timers and startup registration are updated only when their corresponding preference changes. Unchanged provider counts/bounds do not resize the native widget. Show/Hide are explicit and idempotent; Recover clears click-through and anchoring, centers the widget, and shows it. Closing hover details does not hide the widget; a separate hide button does. The details renderer acknowledges readiness before showInactive displays it; primary bounds never change for hover. Both windows share the main-process usage snapshot.
 
 A normal launch opens Dashboard and ensures the widget is visible. Login startup includes `--hidden`, which starts only widget and tray. A second launch focuses the existing Dashboard.
 
 ## Main-process modules
 
 - `main.js`: lifecycle, launch modes, single instance, IPC, refresh timer, Codex file watching, startup registration, notifications, official CLI login launchers, and screenshot verification.
+- `updates.js`: public GitHub stable-release checks, bounded downloads, progress/cancel, integrity verification, and explicit installer opening without elevation.
 - `windows/`: ownership and placement for each window.
 - `tray.js`: tray icon, left-click flyout, and context menu.
 - `settings.js`: schema version, migration, validation, atomic persistence, and defaults.
@@ -49,7 +62,7 @@ Adapters publish metadata and `getUsage(settings, context)`. Normalized results 
 }
 ```
 
-Codex first uses `codex-live.js` to initialize an official app-server connection and call `account/rateLimits/read`, without creating a thread or model turn. It caches queries for 30 seconds, keeps stale successful results on network failure, and falls back to local files when no live result exists. The local reader reads at most 512 KiB from each of 24 recent session files, selects events by their internal timestamp, and watches the session directory for immediate updates. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. Gemini connection detection reads only non-secret CLI settings and leaves quota inspection to `/stats model`. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
+Codex first uses `providers/codex.js` to initialize an official app-server connection and call `account/rateLimits/read`, without creating a thread or model turn. It caches queries for 30 seconds, keeps stale successful results on network failure, and does not silently switch source on failure. Local mode is selected explicitly. The local reader reads at most 512 KiB from each of 24 recent session files, selects events by their internal timestamp, and watches the session directory for immediate updates. Claude encapsulates all compatibility handling for its undocumented endpoint and coalesces requests behind a three-minute cache. Antigravity reads only official `agy usage --json` output for Gemini quota windows, with a bounded timeout and 30-second cache. OpenRouter uses its documented credits endpoint only when enabled and given an encrypted management key.
 
 ## Settings and secrets
 

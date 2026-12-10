@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { collectUsage, listProviders } = require('./providers');
-const { selectMetric, projectExhaustion } = require('./metrics');
+const { selectMetric } = require('./metrics');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const CSP =
@@ -76,11 +76,11 @@ function createUsageService(
               { at: now - 518400000, weeklyRemaining: 94 },
               { at: now, weeklyRemaining: 86 },
             ],
-            projectionAt: now + 1036800000,
+            projectionAt: null,
           },
           {
-            id: 'claude',
-            name: 'Claude',
+            id: 'antigravity',
+            name: 'Antigravity',
             status: 'ok',
             enabled: true,
             updatedAt: now - 300000,
@@ -105,7 +105,7 @@ function createUsageService(
               { at: now - 518400000, weeklyRemaining: 89 },
               { at: now, weeklyRemaining: 71 },
             ],
-            projectionAt: now + 777600000,
+            projectionAt: null,
           },
         ],
       };
@@ -135,13 +135,7 @@ function createUsageService(
               index === recent.length - 1 ||
               index % Math.max(1, Math.ceil(recent.length / 200)) === 0,
           ),
-        projectionAt: value.stale
-          ? null
-          : projectExhaustion(
-              history,
-              Date.now(),
-              settings.behavior.staleMinutes,
-            ),
+        projectionAt: null,
       });
     }
     last = {

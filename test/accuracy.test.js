@@ -9,8 +9,8 @@ const {
   projectExhaustion,
   selectMetric,
 } = require('../src/metrics');
-const { windowFrom, getCodexUsage } = require('../src/codex');
-const { parseWeekly } = require('../src/claude');
+const { windowFrom, getCodexUsage } = require('../src/providers/codex');
+const { parseWeekly } = require('../src/providers/claude');
 const { createUsageService } = require('../src/server');
 const display = require('../src/ui/shared/usage-state');
 const now = Date.now();
@@ -252,12 +252,12 @@ test('Claude cache preserves observation time and opt-out never launches the CLI
             throw Error('CLI must not run');
           },
         };
-      if (id === './lib/format') return require('../src/lib/format');
+      if (id === '../lib/format') return require('../src/lib/format');
       return require(id);
     },
   };
   vm.runInNewContext(
-    fs.readFileSync(path.join(__dirname, '../src/claude.js'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '../src/providers/claude.js'), 'utf8'),
     context,
   );
   const first = await context.module.exports.getClaudeUsage({

@@ -11,9 +11,9 @@ function createTray({ widget, dashboard, flyout, onQuit }) {
     Menu.buildFromTemplate([
       {
         label: widget.win.isVisible() ? 'Hide widget' : 'Show widget',
-        click: () =>
-          widget.win.isVisible() ? widget.win.hide() : widget.win.show(),
+        click: () => (widget.win.isVisible() ? widget.hide() : widget.show()),
       },
+      { label: 'Recover widget position', click: () => widget.recover() },
       { label: 'Open Dashboard', click: dashboard },
       { type: 'separator' },
       { label: 'Quit', click: onQuit },

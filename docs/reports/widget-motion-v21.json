@@ -1,0 +1,135 @@
+{
+  "hoverDelayMs": 900,
+  "auxiliaryWindow": true,
+  "pointerExitDismissed": true,
+  "results": [
+    {
+      "corner": "top-left",
+      "pass": true,
+      "frames": 109,
+      "visual": {
+        "opacity": "1",
+        "detailsHeight": 204.7218780517578,
+        "cards": 2,
+        "hidden": false
+      },
+      "primaryResizeEvents": 0,
+      "popupVisibleOrbs": 0,
+      "maxOrbDelta": 0,
+      "compact": {
+        "x": 2,
+        "y": 2,
+        "width": 230,
+        "height": 115
+      },
+      "popup": {
+        "x": 2,
+        "y": 119,
+        "width": 230,
+        "height": 207
+      },
+      "restored": {
+        "x": 2,
+        "y": 2,
+        "width": 230,
+        "height": 115
+      }
+    },
+    {
+      "corner": "top-right",
+      "pass": true,
+      "frames": 109,
+      "visual": {
+        "opacity": "1",
+        "detailsHeight": 204.7218780517578,
+        "cards": 2,
+        "hidden": false
+      },
+      "primaryResizeEvents": 0,
+      "popupVisibleOrbs": 0,
+      "maxOrbDelta": 0,
+      "compact": {
+        "x": 1688,
+        "y": 2,
+        "width": 230,
+        "height": 115
+      },
+      "popup": {
+        "x": 1688,
+        "y": 119,
+        "width": 230,
+        "height": 207
+      },
+      "restored": {
+        "x": 1688,
+        "y": 2,
+        "width": 230,
+        "height": 115
+      }
+    },
+    {
+      "corner": "bottom-left",
+      "pass": true,
+      "frames": 110,
+      "visual": {
+        "opacity": "1",
+        "detailsHeight": 204.7218780517578,
+        "cards": 2,
+        "hidden": false
+      },
+      "primaryResizeEvents": 0,
+      "popupVisibleOrbs": 0,
+      "maxOrbDelta": 0,
+      "compact": {
+        "x": 2,
+        "y": 915,
+        "width": 230,
+        "height": 115
+      },
+      "popup": {
+        "x": 2,
+        "y": 706,
+        "width": 230,
+        "height": 207
+      },
+      "restored": {
+        "x": 2,
+        "y": 915,
+        "width": 230,
+        "height": 115
+      }
+    },
+    {
+      "corner": "bottom-right",
+      "pass": true,
+      "frames": 109,
+      "visual": {
+        "opacity": "1",
+        "detailsHeight": 204.7218780517578,
+        "cards": 2,
+        "hidden": false
+      },
+      "primaryResizeEvents": 0,
+      "popupVisibleOrbs": 0,
+      "maxOrbDelta": 0,
+      "compact": {
+        "x": 1688,
+        "y": 915,
+        "width": 230,
+        "height": 115
+      },
+      "popup": {
+        "x": 1688,
+        "y": 706,
+        "width": 230,
+        "height": 207
+      },
+      "restored": {
+        "x": 1688,
+        "y": 915,
+        "width": 230,
+        "height": 115
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseWeekly } = require('../src/claude');
+const { parseWeekly } = require('../src/providers/claude');
 const { clampPct } = require('../src/lib/format');
 const { startServer } = require('../src/server');
 test('unknown values cannot become 100 percent remaining', () => {

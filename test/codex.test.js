@@ -9,7 +9,7 @@ const {
   lastRateLimitEvent,
   weeklyFrom,
   getCodexUsage,
-} = require('../src/codex');
+} = require('../src/providers/codex');
 
 const line = (rl) =>
   JSON.stringify({

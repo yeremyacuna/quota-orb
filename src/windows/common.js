@@ -22,4 +22,28 @@ function harden(win) {
   );
   return win;
 }
-module.exports = { secureWebPreferences, harden };
+// Keep the whole window inside a display's usable area (excluding the taskbar).
+function clampBounds(bounds, area, margin = 8) {
+  const gap = Math.max(
+    0,
+    Math.min(margin, Math.floor((Math.min(area.width, area.height) - 1) / 2)),
+  );
+  const width = Math.max(
+    1,
+    Math.min(Math.round(bounds.width), area.width - 2 * gap),
+  );
+  const height = Math.max(
+    1,
+    Math.min(Math.round(bounds.height), area.height - 2 * gap),
+  );
+  const x = Math.max(
+    area.x + gap,
+    Math.min(Math.round(bounds.x), area.x + area.width - width - gap),
+  );
+  const y = Math.max(
+    area.y + gap,
+    Math.min(Math.round(bounds.y), area.y + area.height - height - gap),
+  );
+  return { x, y, width, height };
+}
+module.exports = { secureWebPreferences, harden, clampBounds };
