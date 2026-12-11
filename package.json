@@ -1,6 +1,6 @@
 {
   "name": "quota-orb",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Floating desktop widget showing your remaining weekly usage for AI Agents.",
   "main": "src/main.js",
   "scripts": {
@@ -11,7 +11,8 @@
     "dist": "electron-builder",
     "security:check": "node tools/check-secrets.js",
     "test:desktop": "electron test/dashboard-fields.cjs",
-    "test:queue-desktop": "electron test/queue-desktop.cjs"
+    "test:queue-desktop": "electron test/queue-desktop.cjs",
+    "test:responsive": "electron test/dashboard-responsive.cjs"
   },
   "author": "yeremyacuna",
   "license": "MIT",

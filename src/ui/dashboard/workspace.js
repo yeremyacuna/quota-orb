@@ -36,6 +36,14 @@
     jobs: words('Review queue', 'Cola de revisiones'),
     about: words('Help and updates', 'Ayuda y actualizaciones'),
   });
+  const navigationIcons = {
+    home: '<path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/>',
+    setup: '<path d="m9 15 6-6m-8 4-2 2a4 4 0 0 0 6 6l2-2M11 5l2-2a4 4 0 0 1 6 6l-2 2"/>',
+    appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h9"/>',
+    behavior: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+    jobs: '<path d="M9 5h11M9 12h11M9 19h11m-16-1 1 1 2-3M4 5h1M4 12h1"/>',
+    about: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>',
+  };
   function route(scroll = true) {
     let selected = location.hash.slice(1) || 'home';
     selected =
@@ -69,6 +77,7 @@
   // Existing translation hooks remain present but offscreen; navigation owns page labels.
   document.querySelector('nav').hidden = true;
   const navigation = document.createElement('nav');
+  navigation.className = 'page-navigation';
   document
     .querySelector('aside')
     .insertBefore(navigation, document.querySelector('.sidebar-footer'));
@@ -88,8 +97,15 @@
   function renderSettings() {
     if (!settings) return;
     navigation.innerHTML = Object.entries(labels())
-      .map(([id, label]) => '<a href="#' + id + '">' + label + '</a>')
+      .map(([id, label], index) =>
+        '<a href="#' + id + '" aria-keyshortcuts="Alt+' + (index + 1) +
+        '" title="' + escape(label) + ' · Alt+' + (index + 1) +
+        '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+        navigationIcons[id] + '</svg><span>' + escape(label) + '</span></a>',
+      )
       .join('');
+    navigation.setAttribute('aria-label', words('Main navigation', 'Navegación principal'));
+    byId('skip-content').textContent = words('Skip to content', 'Ir al contenido');
     byId('connection-choice-label').textContent = words(
       'Provider to connect',
       'Proveedor que conectar',
@@ -574,6 +590,21 @@
   );
   byId('fullscreen-toggle').onclick = () => bridge.action('toggleFullscreen');
   window.addEventListener('hashchange', route);
+  // Avoid intercepting typing or assistive-technology modifier combinations.
+  window.addEventListener('keydown', (event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const page = Object.keys(routes)[Number(event.key) - 1];
+    if (!page) return;
+    event.preventDefault();
+    location.hash = page;
+    navigation.querySelector('a[href="#' + page + '"]').focus();
+  });
+  byId('skip-content').onclick = (event) => {
+    event.preventDefault();
+    document.querySelector('main').focus();
+    document.querySelector('main').scrollIntoView({ block: 'start' });
+  };
   window.addEventListener('quota:connection', connectSelection);
   window.addEventListener('quota:settings', (event) => {
     settings = event.detail;

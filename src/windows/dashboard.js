@@ -28,7 +28,7 @@ function createDashboard(port, palette) {
   const win = harden(
     new BrowserWindow({
       ...size,
-      minWidth: Math.min(480, size.width),
+      minWidth: Math.min(360, size.width),
       minHeight: Math.min(400, size.height),
       show: false,
       backgroundColor: '#0b1018',

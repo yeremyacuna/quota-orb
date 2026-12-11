@@ -19,7 +19,7 @@ A private floating widget, configuration dashboard, and tray flyout for Windows 
 
 ---
 
-Local source version: **3.0.2**. See the [release verification](docs/reports/release-v3.0.2.md) for guarded provider activation, consistent Windows icons and responsive color controls. The test installation remains 3.0.1 for the in-app update test.
+Local source version: **3.0.3**. See the [responsive dashboard review](docs/reports/responsive-v3.0.3.md) for six-tile compact navigation, visible branding, keyboard shortcuts and native screenshots. The [3.0.2 verification](docs/reports/release-v3.0.2.md) covers provider activation and Windows icons. Installed versions can differ from source.
 
 ## What it does
 
@@ -155,6 +155,7 @@ Report vulnerabilities through [private vulnerability reporting](https://github.
 
 ## Development
 For a native Windows UI regression pass with synthetic quotas, run `npm run test:desktop`. It uses an isolated profile, exercises dashboard fields and checks that unsent review drafts survive settings changes. It does not sign in or send model requests.
+Run `npm run test:responsive` to check all six pages at seven window widths, keyboard navigation and compact branding using a separate synthetic profile.
 
 
 Use Node.js **22 LTS** for the supported development path.
