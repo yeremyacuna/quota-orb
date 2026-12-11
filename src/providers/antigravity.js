@@ -4,10 +4,6 @@ const path = require('node:path');
 const os = require('node:os');
 const { execFile, spawnSync } = require('node:child_process');
 
-let cached = null;
-let pending = null;
-let nextCheck = 0;
-
 function resolveExecutable() {
   const candidates = [process.env.QUOTA_ORB_ANTIGRAVITY_EXECUTABLE];
   if (process.platform === 'win32') {
@@ -105,47 +101,66 @@ function readQuota(executable, run = execFile) {
   });
 }
 
-async function getUsage(settings) {
-  if (pending) await pending;
-  if (Date.now() >= nextCheck) {
-    pending = (async () => {
-      nextCheck = Date.now() + 30000;
-      const executable = resolveExecutable();
-      if (!executable)
-        return {
-          status: 'missing-cli',
-          hint: 'Antigravity CLI (agy) is not installed.',
-        };
-      try {
-        const payload = await readQuota(executable);
-        const at = Date.now();
-        if (!normalizeUsage(payload, at)) throw new Error('Unsupported quota');
-        cached = { payload, at, failed: false };
-      } catch {
-        if (cached) cached.failed = true;
-        else
-          return {
-            status: 'unavailable',
-            hint: 'Open Antigravity CLI and complete official sign-in, then check again.',
-          };
-      }
-      return null;
-    })();
-    const failure = await pending;
-    pending = null;
-    if (failure) return { id: 'antigravity', name: 'Antigravity', ...failure };
+function createUsageReader({
+  read = readQuota,
+  resolve = resolveExecutable,
+  clock = Date.now,
+} = {}) {
+  let cached = null;
+  let pending = null;
+  let nextCheck = 0;
+  let lastFailure = null;
+
+  async function update() {
+    const executable = resolve();
+    if (!executable) {
+      lastFailure = {
+        status: 'missing-cli',
+        hint: 'Antigravity CLI (agy) is not installed.',
+      };
+      if (cached) cached.failed = true;
+      return;
+    }
+    try {
+      const payload = await read(executable);
+      const at = clock();
+      if (!normalizeUsage(payload, at, at))
+        throw new Error('Unsupported quota');
+      cached = { payload, at, failed: false };
+      lastFailure = null;
+    } catch {
+      lastFailure = {
+        status: 'unavailable',
+        hint: 'Open Antigravity CLI and complete official sign-in, then check again.',
+      };
+      if (cached) cached.failed = true;
+    }
   }
-  const value = cached ? normalizeUsage(cached.payload, cached.at) : null;
-  return {
-    id: 'antigravity',
-    name: 'Antigravity',
-    ...(value || { status: 'unavailable' }),
-    stale:
-      !!cached &&
-      (cached.failed ||
-        Date.now() - cached.at > settings.behavior.staleMinutes * 60000),
+  return async function getUsage(settings) {
+    if (!pending && clock() >= nextCheck) {
+      nextCheck = clock() + 30000;
+      // Every caller awaits the same query, including failed first reads.
+      pending = update().finally(() => {
+        pending = null;
+      });
+    }
+    if (pending) await pending;
+    const value = cached
+      ? normalizeUsage(cached.payload, cached.at, clock())
+      : null;
+    return {
+      id: 'antigravity',
+      name: 'Antigravity',
+      ...(value || lastFailure || { status: 'unavailable' }),
+      ...(cached?.failed ? { hint: lastFailure?.hint } : {}),
+      stale:
+        !!cached &&
+        (cached.failed ||
+          clock() - cached.at > settings.behavior.staleMinutes * 60000),
+    };
   };
 }
+const getUsage = createUsageReader();
 
 module.exports = {
   id: 'antigravity',
@@ -153,6 +168,7 @@ module.exports = {
   availability: 'supported',
   hint: 'Official agy usage --json query; Gemini group only, no model turn.',
   getUsage,
+  createUsageReader,
   normalizeUsage,
   readQuota,
   resolveExecutable,

@@ -19,9 +19,9 @@ function createHistoryStore(userData, retentionDays = 30) {
         row.at >= cutoff &&
         row.at <= now &&
         typeof row.provider === 'string' &&
-        Number.isFinite(row.weeklyRemaining) &&
-        row.weeklyRemaining >= 0 &&
-        row.weeklyRemaining <= 100,
+        [row.weeklyRemaining, row.shortRemaining].some(
+          (value) => Number.isFinite(value) && value >= 0 && value <= 100,
+        ),
     );
     rows.sort((a, b) => a.at - b.at);
   }
@@ -34,16 +34,21 @@ function createHistoryStore(userData, retentionDays = 30) {
   clean();
   return {
     add(provider, usage, now = Date.now()) {
-      const weekly = usage?.weekly;
       const observedAt = usage?.updatedAt;
+      const valid = (window) =>
+        window?.status === 'ok' &&
+        Number.isFinite(window.remaining) &&
+        window.remaining >= 0 &&
+        window.remaining <= 100 &&
+        Number.isFinite(window.resetsAt) &&
+        window.resetsAt * 1000 > now;
+      const weekly = valid(usage?.weekly) ? usage.weekly : null;
+      const short = valid(usage?.fiveHour) ? usage.fiveHour : null;
       if (
         usage?.stale ||
-        weekly?.status !== 'ok' ||
-        !Number.isFinite(weekly.remaining) ||
+        (!weekly && !short) ||
         !Number.isFinite(observedAt) ||
-        observedAt > now ||
-        !Number.isFinite(weekly.resetsAt) ||
-        weekly.resetsAt * 1000 <= now
+        observedAt > now
       )
         return;
       const recent = rows.filter((row) => row.provider === provider).at(-1);
@@ -52,10 +57,10 @@ function createHistoryStore(userData, retentionDays = 30) {
       rows.push({
         at: observedAt,
         provider,
-        weeklyRemaining: weekly.remaining,
-        weeklyResetsAt: weekly.resetsAt,
-        shortRemaining:
-          usage.fiveHour?.status === 'ok' ? usage.fiveHour.remaining : null,
+        weeklyRemaining: weekly?.remaining ?? null,
+        weeklyResetsAt: weekly?.resetsAt ?? null,
+        shortRemaining: short?.remaining ?? null,
+        shortResetsAt: short?.resetsAt ?? null,
       });
       clean(now);
       save();

@@ -1,9 +1,35 @@
 'use strict';
 const { BrowserWindow, screen } = require('electron');
 const { secureWebPreferences, harden, clampBounds } = require('./common');
-function createFlyout(port) {
+function flyoutBounds(size, area, tray, above) {
+  return clampBounds(
+    {
+      width: Math.min(320, area.width - 4),
+      height: Math.min(size.height, area.height - 4),
+      x: tray.x + tray.width - Math.min(320, area.width - 4),
+      y: above ? tray.y - size.height - 2 : tray.y + tray.height + 2,
+    },
+    area,
+    2,
+  );
+}
+function createFlyout(port, { settingsStore } = {}) {
+  let holdUntil = 0;
+  let currentBehavior = settingsStore?.get().behavior || {
+    flyoutAutoDismiss: true,
+    flyoutCloseSeconds: 2,
+  };
+  settingsStore?.onChanged?.((settings) => {
+    currentBehavior = settings.behavior;
+  });
+  const behavior = () => currentBehavior;
+  function keepOpen() {
+    holdUntil = Date.now() + behavior().flyoutCloseSeconds * 1000;
+  }
   let win = null;
-  let ready = null;
+  let ready = null,
+    trayBounds = null,
+    aboveTray = true;
   let pointerTimer = null,
     closeTimer = null;
   function close() {
@@ -20,8 +46,8 @@ function createFlyout(port) {
     if (win && !win.isDestroyed()) return;
     win = harden(
       new BrowserWindow({
-        width: 360,
-        height: 560,
+        width: 320,
+        height: 300,
         show: false,
         frame: false,
         resizable: false,
@@ -39,7 +65,8 @@ function createFlyout(port) {
       clearInterval(pointerTimer);
       clearTimeout(closeTimer);
     });
-    win.on('blur', close);
+    // Pointer tracking owns automatic dismissal; showing the widget may move focus.
+    // A blur event must not close the panel while the pointer is still inside.
   }
   async function showNear(bounds) {
     clearTimeout(closeTimer);
@@ -47,29 +74,10 @@ function createFlyout(port) {
     await ready;
     if (!win || win.isDestroyed()) return;
     const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y });
-    const a = display.workArea;
-    const b = win.getBounds();
-    const x = Math.min(
-      a.x + a.width - b.width - 2,
-      Math.max(a.x + 2, bounds.x + bounds.width - b.width),
-    );
-    const above = bounds.y > a.y + a.height / 2;
-    const y = above
-      ? Math.max(a.y + 2, bounds.y - b.height - 2)
-      : Math.min(a.y + a.height - b.height - 2, bounds.y + bounds.height + 2);
-    win.setBounds(
-      clampBounds(
-        {
-          ...b,
-          x,
-          y,
-          width: Math.min(380, a.width - 4),
-          height: Math.min(b.height, a.height - 4),
-        },
-        a,
-        2,
-      ),
-    );
+    const area = display.workArea;
+    trayBounds = { ...bounds };
+    aboveTray = bounds.y > area.y + area.height / 2;
+    win.setBounds(flyoutBounds(win.getBounds(), area, trayBounds, aboveTray));
     win.webContents.send('flyout:opened');
     win.show();
     win.focus();
@@ -78,6 +86,7 @@ function createFlyout(port) {
     let leftAt = Date.now();
     pointerTimer = setInterval(() => {
       if (!win || win.isDestroyed()) return;
+      if (!behavior().flyoutAutoDismiss) return;
       const point = screen.getCursorScreenPoint(),
         bounds = win.getBounds();
       const inside =
@@ -88,7 +97,12 @@ function createFlyout(port) {
       if (inside) leftAt = null;
       else {
         leftAt = leftAt || Date.now();
-        if (Date.now() - leftAt >= 1000) close();
+        if (
+          behavior().flyoutAutoDismiss &&
+          Date.now() >= holdUntil &&
+          Date.now() - leftAt >= behavior().flyoutCloseSeconds * 1000
+        )
+          close();
       }
     }, 100);
   }
@@ -98,14 +112,15 @@ function createFlyout(port) {
     const area = screen.getDisplayMatching(current).workArea;
     const nextHeight = Math.min(
       area.height - 4,
-      Math.max(260, Math.ceil(height)),
+      Math.max(180, Math.ceil(height)),
     );
     if (Math.abs(nextHeight - current.height) < 2) return;
-    const y =
-      current.y > area.y + area.height / 2
-        ? current.y + current.height - nextHeight
-        : current.y;
-    win.setBounds(clampBounds({ ...current, y, height: nextHeight }, area, 2));
+    const size = { ...current, height: nextHeight };
+    win.setBounds(
+      trayBounds
+        ? flyoutBounds(size, area, trayBounds, aboveTray)
+        : clampBounds(size, area, 2),
+    );
   }
   return {
     get win() {
@@ -114,6 +129,7 @@ function createFlyout(port) {
     showNear,
     fitHeight,
     close,
+    keepOpen,
   };
 }
-module.exports = { createFlyout };
+module.exports = { createFlyout, flyoutBounds };

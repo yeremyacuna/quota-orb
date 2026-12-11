@@ -308,3 +308,86 @@ test('views reject older responses and renewal defaults preserve an explicit pre
     true,
   );
 });
+
+test('a provider can explicitly select weekly quota while Codex retains five hours', async () => {
+  const settings = {
+    providers: [
+      { id: 'codex', enabled: true },
+      { id: 'antigravity', enabled: true },
+    ],
+    primaryMetric: 'fiveHour',
+    providerMetrics: { antigravity: 'weekly' },
+    behavior: { staleMinutes: 30 },
+  };
+  const collector = async () => ({
+    codex: {
+      id: 'codex',
+      weekly: { status: 'ok', remaining: 56 },
+      fiveHour: { status: 'ok', remaining: 79 },
+    },
+    antigravity: {
+      id: 'antigravity',
+      weekly: { status: 'ok', remaining: 98.25 },
+      fiveHour: { status: 'nodata' },
+    },
+  });
+  const service = createUsageService(
+    { get: () => settings },
+    {
+      add() {},
+      list() {
+        return [];
+      },
+    },
+    {},
+    collector,
+  );
+  const value = await service.getAll();
+  assert.equal(value.providers[0].metric.label, '5 h');
+  assert.equal(value.providers[0].metric.remaining, 79);
+  assert.equal(value.providers[1].metric.label, 'week');
+  assert.equal(value.providers[1].metric.remaining, 98.25);
+});
+
+test('a settings change during a query cannot publish the obsolete window selection', async () => {
+  const settings = {
+    providers: [{ id: 'antigravity', enabled: true }],
+    primaryMetric: 'fiveHour',
+    providerMetrics: {},
+    behavior: { staleMinutes: 30 },
+  };
+  let release,
+    calls = 0;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const collector = async () => {
+    calls++;
+    if (calls === 1) await gate;
+    return {
+      antigravity: {
+        id: 'antigravity',
+        weekly: { status: 'ok', remaining: 98 },
+        fiveHour: { status: 'nodata' },
+      },
+    };
+  };
+  const service = createUsageService(
+    { get: () => settings },
+    {
+      add() {},
+      list() {
+        return [];
+      },
+    },
+    {},
+    collector,
+  );
+  const pending = service.getAll();
+  settings.providerMetrics = { antigravity: 'weekly' };
+  release();
+  const value = await pending;
+  assert.equal(calls, 2);
+  assert.equal(value.providers[0].metric.label, 'week');
+  assert.equal(value.providers[0].metric.remaining, 98);
+});

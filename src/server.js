@@ -21,6 +21,7 @@ const STATIC = new Map([
   ['/widget/style.css', 'widget/style.css'],
   ['/dashboard/', 'dashboard/index.html'],
   ['/dashboard/app.js', 'dashboard/app.js'],
+  ['/dashboard/workspace.js', 'dashboard/workspace.js'],
   ['/dashboard/style.css', 'dashboard/style.css'],
   ['/flyout/', 'flyout/index.html'],
   ['/flyout/app.js', 'flyout/app.js'],
@@ -41,10 +42,20 @@ function createUsageService(
 ) {
   let last = null;
   let pending = null;
+  function quotaSettingsKey(settings) {
+    return JSON.stringify({
+      providers: settings.providers,
+      primaryMetric: settings.primaryMetric,
+      providerMetrics: settings.providerMetrics,
+      sources: settings.sources,
+      privacy: settings.privacy,
+      staleMinutes: settings.behavior.staleMinutes,
+    });
+  }
   async function collectSnapshot({ force = false } = {}) {
     if (process.env.QUOTA_ORB_DEMO === '1') {
       const now = Date.now();
-      return {
+      const snapshot = {
         updatedAt: now,
         paused: false,
         primaryMetric: 'fiveHour',
@@ -109,25 +120,49 @@ function createUsageService(
           },
         ],
       };
+      const demoSettings = settingsStore.get();
+      for (const provider of snapshot.providers) {
+        provider.enabled = demoSettings.providers.some(
+          (item) => item.id === provider.id && item.enabled,
+        );
+        provider.source = 'Synthetic preview';
+        if (provider.id === 'antigravity')
+          provider.fiveHour = { status: 'nodata' };
+        provider.metric = selectMetric(
+          provider,
+          demoSettings.providerMetrics?.[provider.id] ||
+            demoSettings.primaryMetric,
+        );
+      }
+      return snapshot;
     }
     const settings = settingsStore.get();
     if (settings.behavior.paused && last && !force)
       return { ...last, paused: true };
+    const selection = quotaSettingsKey(settings);
     const values = await collector(settings, providerContext);
+    // A slow query must not restore a window/provider choice the user just changed.
+    if (selection !== quotaSettingsKey(settingsStore.get()))
+      return collectSnapshot({ force });
     const providers = [];
     for (const configured of settings.providers) {
       const value = values[configured.id];
       if (!value) continue;
-      if (value.weekly?.status === 'ok') historyStore.add(configured.id, value);
+      if (
+        [value.weekly, value.fiveHour].some((window) => window?.status === 'ok')
+      )
+        historyStore.add(configured.id, value);
       const history = historyStore.list(configured.id, 30);
+      const selectedMetric =
+        settings.providerMetrics?.[configured.id] || settings.primaryMetric;
       providers.push({
         ...value,
         enabled: configured.enabled,
         metric:
           value.metric ||
-          (value.weekly
-            ? selectMetric(value, settings.primaryMetric, history)
-            : { status: value.status, label: settings.primaryMetric }),
+          (value.weekly || value.fiveHour
+            ? selectMetric(value, selectedMetric, history)
+            : { status: value.status, label: selectedMetric }),
         history: history
           .filter((row) => row.at >= Date.now() - 7 * 86400000)
           .filter(

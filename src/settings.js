@@ -13,6 +13,15 @@ const DEFAULTS = Object.freeze({
   ],
   primaryMetric: 'fiveHour',
   sources: { codex: 'live' },
+  providerMetrics: {},
+  appAppearance: {
+    theme: 'dark',
+    background: '#0b1018',
+    surface: '#111c2b',
+    text: '#f8fafc',
+    accent: '#34d399',
+  },
+  appearanceProfiles: [],
   appearance: {
     theme: 'glass-dark',
     colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
@@ -47,6 +56,9 @@ const DEFAULTS = Object.freeze({
     orientation: 'horizontal',
   },
   behavior: {
+    flyoutAutoDismiss: true,
+    flyoutCloseSeconds: 2,
+    shortcutsEnabled: false,
     refreshSeconds: 30,
     staleMinutes: 30,
     alwaysOnTop: true,
@@ -76,6 +88,27 @@ const color = (v, fallback) =>
 
 function validateSettings(input = {}) {
   const d = clone(DEFAULTS);
+  const appTheme = input.appAppearance || {};
+  d.appAppearance.theme = ['dark', 'light', 'custom'].includes(appTheme.theme)
+    ? appTheme.theme
+    : 'dark';
+  for (const key of ['background', 'surface', 'text', 'accent'])
+    d.appAppearance[key] = color(appTheme[key], d.appAppearance[key]);
+  if (Array.isArray(input.appearanceProfiles))
+    d.appearanceProfiles = input.appearanceProfiles
+      .slice(0, 8)
+      .filter((p) => p && typeof p.name === 'string')
+      .map((p) => {
+        const valid = validateSettings({
+          appearance: p.appearance,
+          appAppearance: p.appAppearance,
+        });
+        return {
+          name: p.name.slice(0, 40),
+          appearance: valid.appearance,
+          appAppearance: valid.appAppearance,
+        };
+      });
   const a = input.appearance || {},
     b = input.behavior || {};
   const knownIds = new Set([
@@ -97,6 +130,11 @@ function validateSettings(input = {}) {
   for (const base of d.providers)
     if (!providers.some((p) => p.id === base.id)) providers.push(base);
   d.providers = providers;
+  for (const id of knownIds) {
+    const selected = input.providerMetrics?.[id];
+    if (['fiveHour', 'weekly'].includes(selected))
+      d.providerMetrics[id] = selected;
+  }
   if (['live', 'local'].includes(input.sources?.codex)) {
     d.sources.codex = input.sources.codex;
   }
@@ -149,6 +187,9 @@ function validateSettings(input = {}) {
   d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation)
     ? a.orientation
     : 'horizontal';
+  d.behavior.flyoutAutoDismiss = bool(b.flyoutAutoDismiss, true);
+  d.behavior.flyoutCloseSeconds = num(b.flyoutCloseSeconds, 2, 1, 30);
+  d.behavior.shortcutsEnabled = bool(b.shortcutsEnabled, false);
   d.behavior.refreshSeconds = num(b.refreshSeconds, 30, 15, 3600);
   d.behavior.staleMinutes = num(b.staleMinutes, 30, 1, 1440);
   d.behavior.alwaysOnTop = bool(b.alwaysOnTop, true);
@@ -170,6 +211,22 @@ function validateSettings(input = {}) {
   // Refresh is continuous; keep this legacy field false when loading older settings.
   d.behavior.paused = false;
   d.behavior.notifications.enabled = bool(b.notifications?.enabled, false);
+  const levels = (v) =>
+    Array.isArray(v)
+      ? [...new Set(v.filter((n) => Number.isFinite(n) && n > 0 && n < 100))]
+          .slice(0, 5)
+          .sort((a, b) => b - a)
+      : [15, 5];
+  d.behavior.notifications.levels = levels(b.notifications?.levels);
+  d.behavior.notifications.providers = {};
+  for (const id of knownIds) {
+    const rule = b.notifications?.providers?.[id];
+    if (rule && typeof rule.enabled === 'boolean')
+      d.behavior.notifications.providers[id] = {
+        enabled: rule.enabled,
+        levels: levels(rule.levels),
+      };
+  }
   d.privacy.claudeAutoRefresh = bool(input.privacy?.claudeAutoRefresh, false);
   return d;
 }

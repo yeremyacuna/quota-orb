@@ -20,12 +20,22 @@
     if (provider.status === 'noauth')
       return es ? 'Sin conexión' : 'Not connected';
     if (provider.status === 'disabled') return es ? 'Desactivado' : 'Disabled';
+    if (provider.status === 'missing-cli')
+      return es ? 'Falta instalar el CLI' : 'CLI not installed';
+    if (provider.status === 'unavailable')
+      return es ? 'Consulta no disponible' : 'Query unavailable';
     const selected = metric(provider);
     if (selected.status === 'expired')
       return es ? 'Esperando dato nuevo' : 'Waiting for new data';
     if (provider.stale) return es ? 'Dato obsoleto' : 'Stale observation';
     if (selected.status === 'ok')
       return es ? 'Dato observado' : 'Observed quota';
+    if (
+      selected.status === 'nodata' &&
+      selected.label === '5 h' &&
+      provider.weekly?.status === 'ok'
+    )
+      return es ? 'Ventana de 5 h no informada' : '5 h window not reported';
     if (provider.status === 'error')
       return es ? 'Error de actualización' : 'Update failed';
     return es ? 'Sin datos' : 'No data';
@@ -39,6 +49,13 @@
     if (hours) return `${hours} h ${minutes % 60} min`;
     return `${minutes} min`;
   }
+  function windowLabel(label, language = 'en') {
+    if (label === 'week' || label === 'weekly')
+      return language === 'es' ? 'Semanal' : 'Weekly';
+    if (label === 'credits') return language === 'es' ? 'Créditos' : 'Credits';
+    if (label === '5 h' || label === 'fiveHour') return '5 h';
+    return label || (language === 'es' ? 'Cuota' : 'Quota');
+  }
   function summary(provider, language = 'en') {
     const es = language === 'es';
     const selected = metric(provider);
@@ -49,7 +66,7 @@
         : 'unknown time';
     const reset =
       selected.status === 'ok' ? resetText(selected.resetsAt, language) : '-';
-    return `${selected.label || 'quota'} · ${percentage(provider)} · ${statusText(provider, language)} · ${es ? 'observado' : 'observed'} ${observed} · ${es ? 'reinicio' : 'reset'}: ${reset}`;
+    return `${windowLabel(selected.label, language)} · ${percentage(provider)} · ${statusText(provider, language)} · ${es ? 'observado' : 'observed'} ${observed} · ${es ? 'reinicio' : 'reset'}: ${reset}`;
   }
   function accepts(previous, next) {
     if (!previous || !Number.isFinite(previous.updatedAt)) return true;
@@ -90,7 +107,32 @@
           : appearance.providerColors[provider.id] || appearance.colors.good;
     return readableColor(chosen, appearance.theme === 'light');
   }
+  // A settings change wins over a snapshot collected before a provider was disabled.
+  function visibleProviders(snapshot, settings) {
+    const enabled = new Set(
+      (settings?.providers || [])
+        .filter((provider) => provider.enabled)
+        .map((provider) => provider.id),
+    );
+    return (snapshot?.providers || []).filter(
+      (provider) =>
+        enabled.has(provider.id) &&
+        provider.enabled &&
+        ![
+          'disabled',
+          'noauth',
+          'manual',
+          'unsupported',
+          'missing-cli',
+          'unavailable',
+          'nodata',
+        ].includes(provider.status) &&
+        (provider.metric || provider.id === 'codex'),
+    );
+  }
   const api = {
+    visibleProviders,
+    windowLabel,
     providerColor,
     readableColor,
     accepts,

@@ -1,0 +1,14 @@
+{
+  "synthetic": true,
+  "realModelTurns": 0,
+  "confirmations": 2,
+  "executions": 2,
+  "waitingForQuota": true,
+  "resultsEscaped": true,
+  "cancellation": true,
+  "pausedAfterCompletion": true,
+  "statuses": [
+    "completed",
+    "cancelled"
+  ]
+}

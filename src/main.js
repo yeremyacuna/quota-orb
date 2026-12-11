@@ -6,17 +6,23 @@ const {
   safeStorage,
   Notification,
   shell,
+  dialog,
+  globalShortcut,
 } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { startServer } = require('./server');
+const { createActivationGuard } = require('./activation');
+const { catalog: providerCatalog } = require('./providers');
+const { applicationId } = require('./windows/branding');
+let activationGuard;
 const { createSettingsStore } = require('./settings');
 const { createHistoryStore } = require('./history');
 const { createSecretStore } = require('./secrets');
 const { createWidget } = require('./windows/widget');
-const { createDashboard } = require('./windows/dashboard');
+const { createDashboard, applyTitleBarTheme } = require('./windows/dashboard');
 const { createFlyout } = require('./windows/flyout');
 const { createTray } = require('./tray');
 const { launchMode } = require('./launch');
@@ -28,6 +34,25 @@ function authState() {
 const { watchCodexSessions } = require('./providers/codex');
 const { createAlertTracker } = require('./notifications');
 const { createUpdater } = require('./updates');
+const { createJobQueue } = require('./jobs');
+const { exportPreferences, importPreferences } = require('./preferences');
+let jobQueue;
+let shortcutStatus = {};
+const reviewFolders = new Set();
+function configureShortcuts() {
+  globalShortcut.unregisterAll();
+  shortcutStatus = {};
+  if (!settingsStore.get().behavior.shortcutsEnabled) return;
+  const actions = {
+    'CommandOrControl+Alt+O': () =>
+      widget.win.isVisible() ? widget.hide() : widget.show(),
+    'CommandOrControl+Alt+D': openDashboard,
+    'CommandOrControl+Alt+Q': () =>
+      flyout.showNear(trayController.tray.getBounds()),
+  };
+  for (const [key, action] of Object.entries(actions))
+    shortcutStatus[key] = globalShortcut.register(key, action);
+}
 const codexProvider = require('./providers/codex');
 const antigravityProvider = require('./providers/antigravity');
 const SETUP = Object.freeze({
@@ -114,7 +139,7 @@ app.commandLine.appendSwitch('disable-background-networking');
 if (process.env.QUOTA_ORB_CAPTURE_DIR || process.platform === 'linux')
   app.disableHardwareAcceleration();
 app.enableSandbox();
-app.setAppUserModelId('com.yeremyacuna.quotaorb');
+app.setAppUserModelId(applicationId());
 
 let widget,
   dashboard,
@@ -138,7 +163,10 @@ if (!primary) app.quit();
 
 function openDashboard() {
   if (!dashboard || dashboard.isDestroyed())
-    dashboard = createDashboard(server.address().port);
+    dashboard = createDashboard(
+      server.address().port,
+      settingsStore.get().appAppearance,
+    );
   dashboard.show();
   if (dashboard.isMinimized()) dashboard.restore();
   dashboard.focus();
@@ -193,13 +221,36 @@ function broadcast(channel, value) {
 }
 async function refresh(force = false) {
   const data = await usageService.getAll({ force });
+  jobQueue?.tick(data).catch(() => {});
+  activationGuard.observe(data);
+  const next = settingsStore.get();
+  let invalidActivation = false;
+  for (const configured of next.providers) {
+    const observed = data.providers.find(
+      (provider) => provider.id === configured.id,
+    );
+    if (
+      configured.enabled &&
+      (!activationGuard.supported(configured.id) ||
+        ['noauth', 'missing-cli'].includes(observed?.status))
+    ) {
+      configured.enabled = false;
+      invalidActivation = true;
+    }
+  }
+  if (invalidActivation) {
+    settingsStore.set(next);
+    return refresh(false);
+  }
+  broadcast('providers:state', activationGuard.state());
   const notificationSettings = settingsStore.get().behavior.notifications;
   const enabled = notificationSettings.enabled && Notification.isSupported();
   for (const provider of data.providers || []) {
+    const rule = notificationSettings.providers?.[provider.id];
     const levels = alertTracker.update(
       provider,
-      enabled,
-      notificationSettings.levels,
+      rule ? rule.enabled && Notification.isSupported() : enabled,
+      rule?.levels || notificationSettings.levels,
     );
     for (const level of levels) {
       new Notification({
@@ -320,6 +371,163 @@ async function captureWindow(win, file) {
   }
 }
 function registerIpc() {
+  ipcMain.handle('preferences:action', async (event, action) => {
+    if (senderRole(event) !== 'dashboard') return false;
+    try {
+      if (action === 'export') {
+        const choice = await dialog.showSaveDialog(dashboard, {
+          defaultPath: 'quota-orb-preferences.json',
+          filters: [{ name: 'JSON', extensions: ['json'] }],
+        });
+        if (choice.canceled || !choice.filePath) return false;
+        fs.writeFileSync(
+          choice.filePath,
+          exportPreferences(settingsStore.get()),
+          { mode: 0o600 },
+        );
+        return true;
+      }
+      if (action === 'import') {
+        const choice = await dialog.showOpenDialog(dashboard, {
+          properties: ['openFile'],
+          filters: [{ name: 'JSON', extensions: ['json'] }],
+        });
+        if (choice.canceled || !choice.filePaths[0]) return false;
+        if (fs.statSync(choice.filePaths[0]).size > 262144) return false;
+        const next = importPreferences(
+          fs.readFileSync(choice.filePaths[0], 'utf8'),
+          settingsStore.get(),
+        );
+        const answer = await dialog.showMessageBox(dashboard, {
+          type: 'question',
+          buttons: ['Cancelar', 'Importar'],
+          defaultId: 0,
+          cancelId: 0,
+          message: '¿Importar apariencia, idioma y avisos?',
+          detail:
+            'Se conservarán tus cuentas, permisos de inicio, carpetas y trabajos.',
+        });
+        if (answer.response !== 1) return false;
+        settingsStore.set(next);
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  });
+  ipcMain.handle('jobs:action', async (event, request) => {
+    if (senderRole(event) !== 'dashboard') return null;
+    try {
+      if (request?.action === 'folder') {
+        const choice = await dialog.showOpenDialog(dashboard, {
+          properties: ['openDirectory'],
+        });
+        if (choice.canceled || !choice.filePaths[0]) return null;
+        const folder = fs.realpathSync(choice.filePaths[0]);
+        reviewFolders.add(folder);
+        return folder;
+      }
+      if (request?.action === 'add') {
+        if (
+          !reviewFolders.has(request.job?.folder) ||
+          fs.realpathSync(request.job.folder) !== request.job.folder
+        )
+          return null;
+        return jobQueue.add(request.job);
+      }
+      if (request?.action === 'approve') {
+        const job = jobQueue
+          .state()
+          .jobs.find((item) => item.id === request.id);
+        if (
+          !job ||
+          jobQueue.state().active ||
+          !['queued', 'waiting'].includes(job.status)
+        )
+          return jobQueue.state();
+        if (fs.realpathSync(job.folder) !== job.folder) return null;
+        const answer = await dialog.showMessageBox(dashboard, {
+          type: 'question',
+          buttons: ['Cancelar', 'Autorizar esta revisión'],
+          defaultId: 0,
+          cancelId: 0,
+          message:
+            'Esta revisión enviará tu solicitud y los archivos que Codex consulte a OpenAI, y puede consumir cuota.',
+          detail:
+            job.title +
+            '\nCarpeta: ' +
+            job.folder +
+            '\n\n' +
+            job.prompt +
+            '\n\nSolo lectura. Una tarea a la vez. Esperará una cuota oficial de 5 h de al menos ' +
+            job.minimum +
+            '%. El umbral no limita el coste de una tarea ya iniciada.',
+        });
+        if (
+          answer.response === 1 &&
+          fs.realpathSync(job.folder) === job.folder
+        ) {
+          jobQueue.approve(job.id);
+          refresh(true).catch(() => {});
+        }
+      }
+      if (request?.action === 'batch') {
+        const pending = jobQueue
+          .state()
+          .jobs.filter((job) => ['queued', 'waiting'].includes(job.status));
+        if (!pending.length || jobQueue.state().active) return jobQueue.state();
+        for (const job of pending)
+          if (fs.realpathSync(job.folder) !== job.folder) return null;
+        const answer = await dialog.showMessageBox(dashboard, {
+          type: 'question',
+          buttons: ['Cancelar', 'Autorizar este lote'],
+          defaultId: 0,
+          cancelId: 0,
+          message:
+            '¿Ejecutar automáticamente estas ' +
+            pending.length +
+            ' revisiones con Codex?',
+          detail:
+            'Puede consumir cuota y enviar a OpenAI los archivos consultados. Solo lectura. Se comprobará una cuota oficial reciente entre tareas. El umbral no limita el coste de una tarea ya iniciada. Solo se autoriza esta lista; los trabajos nuevos y el reinicio requieren otra autorización.\n\n' +
+            pending
+              .map(
+                (job) =>
+                  job.title +
+                  ' · mínimo ' +
+                  job.minimum +
+                  '% · ' +
+                  job.folder +
+                  '\n' +
+                  job.prompt,
+              )
+              .join('\n\n'),
+        });
+        if (answer.response === 1) {
+          jobQueue.approveBatch(pending.map((job) => job.id));
+          refresh(true).catch(() => {});
+        }
+        return jobQueue.state();
+      }
+      if (request?.action === 'remove') return jobQueue.remove(request.id);
+      if (request?.action === 'pause') return jobQueue.pause();
+      if (request?.action === 'cancel') return jobQueue.cancel(request.id);
+      return jobQueue.state();
+    } catch {
+      return null;
+    }
+  });
+  ipcMain.handle('providers:state', (event) =>
+    ['dashboard', 'flyout'].includes(senderRole(event))
+      ? activationGuard.state()
+      : [],
+  );
+  ipcMain.handle('providers:check', async (event, id) => {
+    if (senderRole(event) !== 'dashboard') return null;
+    const result = await activationGuard.check(id);
+    broadcast('providers:state', activationGuard.state());
+    return result;
+  });
   ipcMain.handle('setup:state', (event) =>
     senderRole(event) === 'dashboard' ? setupState() : [],
   );
@@ -384,20 +592,41 @@ function registerIpc() {
     }).unref();
     return { launched: true };
   });
+  ipcMain.handle('provider:toggle', async (event, request) => {
+    if (
+      !['dashboard', 'flyout'].includes(senderRole(event)) ||
+      typeof request?.enabled !== 'boolean'
+    )
+      return null;
+    const next = settingsStore.get();
+    const provider = next.providers.find(
+      (provider) => provider.id === request.id,
+    );
+    if (!provider) return null;
+    provider.enabled = request.enabled;
+    const safe = await activationGuard.persist(next);
+    broadcast('providers:state', activationGuard.state());
+    return safe;
+  });
   ipcMain.handle('settings:get', (e) =>
     senderRole(e) ? settingsStore.get() : null,
   );
-  ipcMain.handle('settings:set', (e, value) =>
-    ['dashboard', 'flyout'].includes(senderRole(e))
-      ? settingsStore.set(value)
-      : settingsStore.get(),
-  );
+  ipcMain.handle('settings:set', async (event, value) => {
+    if (!['dashboard', 'flyout'].includes(senderRole(event)))
+      return settingsStore.get();
+    const safe = await activationGuard.persist(
+      require('./settings').validateSettings(value),
+    );
+    broadcast('providers:state', activationGuard.state());
+    return safe;
+  });
   ipcMain.handle('settings:reset', (e) =>
     senderRole(e) === 'dashboard' ? settingsStore.reset() : settingsStore.get(),
   );
   ipcMain.handle('app:info', (e) =>
     senderRole(e)
       ? {
+          shortcuts: shortcutStatus,
           version: app.getVersion(),
           claude: settingsStore
             .get()
@@ -412,7 +641,32 @@ function registerIpc() {
   ipcMain.handle('app:action', async (e, request) => {
     const role = senderRole(e);
     if (!role || !request || typeof request.name !== 'string') return false;
+    if (
+      role === 'flyout' &&
+      ['showWidget', 'hideWidget', 'recoverWidget'].includes(request.name)
+    )
+      flyout.keepOpen();
+    if (request.name === 'toggleFullscreen' && role === 'dashboard') {
+      dashboard.setFullScreen(!dashboard.isFullScreen());
+      return dashboard.isFullScreen();
+    }
     if (request.name === 'refresh') return refresh(true);
+    if (request.name === 'toggleLockPosition' && role === 'flyout') {
+      const next = settingsStore.get();
+      next.behavior.lockPosition = !next.behavior.lockPosition;
+      return settingsStore.set(next);
+    }
+    if (
+      request.name === 'setWidgetOpacity' &&
+      role === 'flyout' &&
+      Number.isFinite(request.value) &&
+      request.value >= 0 &&
+      request.value <= 1
+    ) {
+      const next = settingsStore.get();
+      next.appearance.backgroundOpacity = request.value;
+      return settingsStore.set(next);
+    }
     if (request.name === 'openDashboard') {
       openDashboard();
       return true;
@@ -492,12 +746,30 @@ function registerIpc() {
     )
       return false;
     secretStore.set(request.id, request.value);
+    activationGuard.invalidate(request.id);
+    const next = settingsStore.get();
+    const provider = next.providers.find(
+      (provider) => provider.id === request.id,
+    );
+    if (provider) {
+      provider.enabled = false;
+      settingsStore.set(next);
+    }
+    broadcast('providers:state', activationGuard.state());
     refresh(true).catch(() => {});
     return true;
   });
   ipcMain.handle('provider:secret-forget', (e, id) => {
     if (senderRole(e) !== 'dashboard' || id !== 'openrouter') return false;
     secretStore.forget(id);
+    activationGuard.invalidate(id);
+    const next = settingsStore.get();
+    const provider = next.providers.find((provider) => provider.id === id);
+    if (provider) {
+      provider.enabled = false;
+      settingsStore.set(next);
+    }
+    broadcast('providers:state', activationGuard.state());
     refresh(true).catch(() => {});
     return true;
   });
@@ -542,8 +814,25 @@ if (primary)
     .then(async () => {
       if (process.platform === 'darwin') app.dock?.hide();
       settingsStore = createSettingsStore(stateDir);
+      jobQueue = createJobQueue(stateDir, {
+        execute: (job, signal) =>
+          codexProvider.executeReview(job, signal, stateDir),
+        changed: (state) => {
+          if (dashboard && !dashboard.isDestroyed())
+            dashboard.webContents.send('jobs:changed', state);
+        },
+      });
       historyStore = createHistoryStore(stateDir);
       secretStore = createSecretStore(stateDir, safeStorage);
+      activationGuard = createActivationGuard({
+        catalog: providerCatalog,
+        settingsStore,
+        demo: process.env.QUOTA_ORB_DEMO === '1',
+        readUsage: (id, settings) =>
+          providerCatalog
+            .find((provider) => provider.id === id)
+            .getUsage(settings, { secrets: secretStore }),
+      });
       if (process.env.QUOTA_ORB_CAPTURE_DIR) {
         const captureSettings = settingsStore.get();
         captureSettings.behavior.language = 'es';
@@ -584,8 +873,9 @@ if (primary)
       widget.win.webContents.on('render-process-gone', () => {
         if (!quitting) widget.win.webContents.reload();
       });
-      flyout = createFlyout(started.port);
+      flyout = createFlyout(started.port, { settingsStore });
       trayController = createTray({
+        settingsStore,
         widget,
         dashboard: openDashboard,
         flyout,
@@ -595,11 +885,20 @@ if (primary)
         },
       });
       registerIpc();
+      configureShortcuts();
       scheduleUpdateChecks();
       setAutostart(settingsStore.get());
       resetRefreshTimer(settingsStore.get());
       let previous = settingsStore.get();
       settingsStore.onChanged((settings) => {
+        applyTitleBarTheme(dashboard, settings.appAppearance);
+        if (
+          settings.behavior.shortcutsEnabled !==
+          previous.behavior.shortcutsEnabled
+        )
+          configureShortcuts();
+        if (settings.behavior.language !== previous.behavior.language)
+          trayController.update(usageService.last());
         if (settings.behavior.checkUpdates !== previous.behavior.checkUpdates)
           scheduleUpdateChecks();
         if (settings.behavior.launchAtLogin !== previous.behavior.launchAtLogin)
@@ -610,7 +909,13 @@ if (primary)
           resetRefreshTimer(settings);
         broadcast('settings:changed', settings);
         const needsUsage =
-          ['providers', 'primaryMetric', 'privacy', 'sources'].some(
+          [
+            'providers',
+            'primaryMetric',
+            'providerMetrics',
+            'privacy',
+            'sources',
+          ].some(
             (key) =>
               JSON.stringify(settings[key]) !== JSON.stringify(previous[key]),
           ) ||
@@ -731,6 +1036,8 @@ if (primary)
 
 app.on('before-quit', () => {
   quitting = true;
+  jobQueue?.dispose();
+  globalShortcut.unregisterAll();
   clearInterval(refreshTimer);
   clearInterval(updateTimer);
   clearTimeout(startupUpdateTimer);

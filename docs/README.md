@@ -1,10 +1,15 @@
 # Documentation
 
-Documentation for Quota Orb 2.1.0, reviewed on December 9, 2026 (America/Lima).
+Documentation for the local Quota Orb 3.0.2 implementation, reviewed on December 11, 2026 (America/Lima). Public releases and the installed version can differ.
 
 | Read this | For |
 |---|---|
 | [Configuration](guides/configuration.md) | Dashboard settings, local storage, and development variables. |
+| [Review queue](guides/review-queue.md) | Read-only Codex reviews, approvals, quota gates and data storage. |
+| [3.0.2 release verification](reports/release-v3.0.2.md) | Activation gates, responsive color controls, branding and public update testing. |
+| [Installed 3.0.1](reports/installation-v3.0.1.md) | Authorized upgrade, installed checks and remaining debugger cleanup. |
+| [UI review and screenshots](reports/ui-review-v3.0.1.md) | 3.0.1 provider visibility, colors, title bar, queue tests and complete image gallery. |
+| [Workspace verification](reports/workspace-v3.md) | Local 3.0.0 evidence and limitations. |
 | [Providers](guides/providers.md) | What each adapter implements and which limits remain unknown. |
 | [Architecture](development/architecture.md) | Processes, modules, data flow, and security boundaries. |
 | [Roadmap](development/roadmap.md) | Priorities and acceptance criteria for the next changes. |

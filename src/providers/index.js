@@ -42,6 +42,7 @@ function listProviders() {
     availability: provider.availability,
     hint: provider.hint,
     requiresKey: !!provider.requiresKey,
+    canConnect: typeof provider.getUsage === 'function',
     externalDomains: provider.externalDomains || [],
   }));
 }

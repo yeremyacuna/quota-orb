@@ -1,0 +1,487 @@
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const output = path.join(root, '.local', 'native-field-checks');
+fs.mkdirSync(output, { recursive: true });
+app.getVersion = () => require(path.join(root, 'package.json')).version;
+app.setPath('userData', path.join(output, 'profile'));
+app.disableHardwareAcceleration();
+process.env.QUOTA_ORB_DEMO = '1';
+process.env.QUOTA_ORB_NO_AUTOSTART = '1';
+process.env.QUOTA_ORB_NO_REFRESH = '1';
+const { validateSettings } = require(path.join(root, 'src/settings'));
+fs.mkdirSync(app.getPath('userData'), { recursive: true });
+fs.writeFileSync(
+  path.join(app.getPath('userData'), 'settings.json'),
+  JSON.stringify(
+    validateSettings({
+      behavior: { language: 'es', checkUpdates: false },
+      providers: [
+        { id: 'codex', enabled: true },
+        { id: 'antigravity', enabled: true },
+      ],
+      providerMetrics: { antigravity: 'weekly' },
+    }),
+  ),
+);
+const errors = [];
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('console-message', (event) => {
+    if (event.message?.includes('Uncaught')) errors.push(event.message);
+  });
+});
+require(path.join(root, 'src/main'));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+app.whenReady().then(async () => {
+  try {
+    let dashboard;
+    for (let i = 0; i < 60; i++) {
+      dashboard = BrowserWindow.getAllWindows().find((win) =>
+        win.webContents.getURL().includes('/dashboard/'),
+      );
+      if (dashboard && !dashboard.webContents.isLoading()) break;
+      await wait(250);
+    }
+    assert.ok(dashboard);
+    await wait(1100);
+    const evaluate = async (expression) => {
+      try {
+        return await dashboard.webContents.executeJavaScript(expression);
+      } catch (error) {
+        throw new Error(
+          'Renderer expression failed: ' +
+            expression.slice(0, 260) +
+            '\n' +
+            error.message,
+        );
+      }
+    };
+
+    await wait(100);
+    dashboard.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F12' });
+    await wait(350);
+    assert.equal(dashboard.isFullScreen(), true);
+    fs.writeFileSync(
+      path.join(output, 'fullscreen.png'),
+      (await dashboard.webContents.capturePage()).toPNG(),
+    );
+    dashboard.webContents.sendInputEvent({
+      type: 'keyDown',
+      keyCode: 'Escape',
+    });
+    await wait(350);
+    assert.equal(dashboard.isFullScreen(), false);
+    const initial = await evaluate('quotaOrb.getSettings()');
+    const allIds = [
+      'codex',
+      'claude',
+      'antigravity',
+      'openrouter',
+      'grok',
+      'opencode',
+      'deepseek',
+      'mistral',
+    ];
+    const requested = structuredClone(initial);
+    requested.providers = allIds.map((id) => ({ id, enabled: true }));
+    const guarded = await evaluate(
+      'quotaOrb.saveSettings(' + JSON.stringify(requested) + ')',
+    );
+    for (const id of [
+      'claude',
+      'openrouter',
+      'grok',
+      'opencode',
+      'deepseek',
+      'mistral',
+    ])
+      assert.equal(
+        guarded.providers.find((p) => p.id === id).enabled,
+        false,
+        id + ' must stay off without configuration',
+      );
+    const bypass = await evaluate("quotaOrb.toggleProvider('grok',true)");
+    assert.equal(bypass.providers.find((p) => p.id === 'grok').enabled, false);
+    await wait(180);
+    await evaluate("location.hash='home';true");
+    const metaPositions = await evaluate(
+      "[...document.querySelectorAll('#provider-list .provider-meta')].map(el=>el.getBoundingClientRect().x)",
+    );
+    assert.ok(
+      Math.max(...metaPositions) - Math.min(...metaPositions) < 1,
+      'Provider metadata columns must align',
+    );
+    await evaluate(
+      "document.querySelector('[data-key=openrouter]').click();true",
+    );
+    await wait(60);
+    assert.equal(
+      await evaluate("document.querySelector('dialog.key-dialog')?.open"),
+      true,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('dialog.key-dialog input').type"),
+      'password',
+    );
+    await evaluate(
+      "document.querySelector('dialog.key-dialog [data-cancel]').click();true",
+    );
+    assert.equal(
+      await evaluate("document.querySelector('dialog.key-dialog')"),
+      null,
+    );
+    const layouts = [];
+    for (const width of [480, 640, 1100, 1500]) {
+      dashboard.setSize(width, 820);
+      await evaluate(
+        "location.hash='appearance';scrollTo({top:0,behavior:'instant'});true",
+      );
+      await wait(160);
+      const layout = await evaluate(
+        "(()=>{const cards=[...document.querySelectorAll('.color-card')];return {cards:cards.length,overflow:document.documentElement.scrollWidth>innerWidth,escaped:cards.some(card=>{const box=card.getBoundingClientRect();return [...card.querySelectorAll('input')].some(input=>{const b=input.getBoundingClientRect();return b.left<box.left||b.right>box.right+1||b.bottom>box.bottom+1})})}})()",
+      );
+      assert.equal(layout.cards, 8);
+      assert.equal(layout.overflow, false);
+      assert.equal(layout.escaped, false);
+      layouts.push({ width, ...layout });
+      fs.writeFileSync(
+        path.join(output, 'appearance-' + width + '.png'),
+        (await dashboard.webContents.capturePage()).toPNG(),
+      );
+    }
+    const originalColor = (await evaluate('quotaOrb.getSettings()')).appearance
+      .providerColors.codex;
+    await evaluate(
+      "window.firstPicker=document.querySelector('[data-provider-color=codex]');firstPicker.value='#147abc';firstPicker.dispatchEvent(new Event('input'));const logo=document.querySelector('[data-logo-color=codex]');logo.value='#f59e0b';logo.dispatchEvent(new Event('input'));true",
+    );
+    await wait(300);
+    assert.equal(
+      await evaluate(
+        "firstPicker.isConnected&&firstPicker===document.querySelector('[data-provider-color=codex]')",
+      ),
+      true,
+      'Dragging a color must not recreate its picker',
+    );
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).appearance.providerColors
+        .codex,
+      originalColor,
+      'Colors commit on change',
+    );
+    assert.equal(
+      await evaluate(
+        "document.querySelector('.preview-provider[data-id=codex] .preview-value').style.color",
+      ),
+      'rgb(20, 122, 188)',
+    );
+    assert.equal(
+      await evaluate(
+        "document.querySelector('.preview-provider[data-id=codex] .preview-logo').style.color",
+      ),
+      'rgb(245, 158, 11)',
+    );
+    await evaluate(
+      "firstPicker.dispatchEvent(new Event('change'));document.querySelector('[data-logo-color=codex]').dispatchEvent(new Event('change'));true",
+    );
+    await wait(300);
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).appearance.providerColors
+        .codex,
+      '#147abc',
+    );
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).appearance.providerLogoColors
+        .codex,
+      '#f59e0b',
+    );
+    fs.writeFileSync(
+      path.join(output, 'appearance-live-colors.png'),
+      (await dashboard.webContents.capturePage()).toPNG(),
+    );
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(initial) + ')');
+    dashboard.setSize(1080, 760);
+    await wait(150);
+    const controls = await evaluate(
+      "[...document.querySelectorAll('[data-path]')].map(element=>({path:element.dataset.path,type:element.type,options:element.options?[...element.options].map(option=>option.value):null,min:element.min,max:element.max,step:element.step}))",
+    );
+    const baseline = await evaluate('quotaOrb.getSettings()');
+    const overview = await evaluate(
+      "[...document.querySelectorAll('#overview .quota-card')].map(card=>({id:card.dataset.id,color:getComputedStyle(card.querySelector('.quota-value')).color}))",
+    );
+    assert.equal(
+      overview.some((card) => card.id === 'claude'),
+      false,
+    );
+    assert.equal(
+      overview.find((card) => card.id === 'codex').color,
+      'rgb(52, 211, 153)',
+    );
+    assert.equal(
+      overview.find((card) => card.id === 'antigravity').color,
+      'rgb(138, 180, 248)',
+    );
+    await evaluate(
+      "(async()=>{const s=await quotaOrb.getSettings();s.providers.find(p=>p.id==='antigravity').enabled=false;await quotaOrb.saveSettings(s)})()",
+    );
+    await wait(100);
+    assert.equal(
+      await evaluate(
+        "!!document.querySelector('#overview .quota-card[data-id=antigravity]')",
+      ),
+      false,
+    );
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(100);
+
+    const get = (value, key) =>
+      key.split('.').reduce((result, part) => result?.[part], value);
+    const set = (value, key, next) => {
+      const keys = key.split('.');
+      const last = keys.pop();
+      keys.reduce((result, part) => result[part], value)[last] = next;
+    };
+    const fieldChecks = [];
+    for (const control of controls) {
+      const before = await evaluate('quotaOrb.getSettings()');
+      const current = get(before, control.path);
+      let value;
+      if (control.type === 'checkbox') value = !current;
+      else if (control.options)
+        value = control.options.find((option) => option !== current);
+      else if (control.type === 'color') value = '#345678';
+      else
+        value =
+          Number(current) +
+          (control.step && control.step !== 'any' ? Number(control.step) : 1);
+      const expected = structuredClone(before);
+      set(expected, control.path, value);
+      const validated = require(
+        path.join(root, 'src/settings'),
+      ).validateSettings(expected);
+      await evaluate(
+        '(()=>{const element=document.querySelector(' +
+          JSON.stringify('[data-path="' + control.path + '"]') +
+          ');' +
+          (control.type === 'checkbox'
+            ? 'element.checked='
+            : 'element.value=') +
+          JSON.stringify(value) +
+          ';element.dispatchEvent(new Event("input",{bubbles:true}));' +
+          (control.type === 'color'
+            ? 'element.dispatchEvent(new Event("change",{bubbles:true}));'
+            : '') +
+          'return true})()',
+      );
+      await wait(320);
+      const actual = await evaluate('quotaOrb.getSettings()');
+      assert.deepEqual(
+        get(actual, control.path),
+        get(validated, control.path),
+        control.path,
+      );
+      fieldChecks.push(control.path);
+    }
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(120);
+    await evaluate(
+      "document.getElementById('profile-name').value='Synthetic profile';document.getElementById('profile-save').click();true",
+    );
+    await wait(120);
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).appearanceProfiles.length,
+      1,
+    );
+    await evaluate("document.getElementById('profile-delete').click();true");
+    await wait(100);
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).appearanceProfiles.length,
+      0,
+    );
+    await evaluate(
+      "document.getElementById('dismiss-seconds').value='0';document.getElementById('dismiss-seconds').dispatchEvent(new Event('change'));true",
+    );
+    await wait(120);
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).behavior.flyoutCloseSeconds,
+      1,
+    );
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(120);
+    const advancedChecks = [];
+    await evaluate(
+      "document.getElementById('auto-dismiss').checked=false;document.getElementById('auto-dismiss').dispatchEvent(new Event('change'));true",
+    );
+    await wait(120);
+    assert.equal(
+      (await evaluate('quotaOrb.getSettings()')).behavior.flyoutAutoDismiss,
+      false,
+    );
+    advancedChecks.push('flyoutAutoDismiss');
+    for (const key of ['background', 'surface', 'text', 'accent']) {
+      const selector = '[data-app-color="' + key + '"]';
+      await evaluate(
+        '(()=>{const element=document.querySelector(' +
+          JSON.stringify(selector) +
+          ');element.value="#456789";element.dispatchEvent(new Event("change"));return true})()',
+      );
+      await wait(120);
+      assert.equal(
+        (await evaluate('quotaOrb.getSettings()')).appAppearance[key],
+        '#456789',
+      );
+      advancedChecks.push('appAppearance.' + key);
+    }
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(100);
+    await evaluate(
+      "document.querySelector('[data-alert=codex]').checked=true;document.querySelector('[data-levels=codex]').value='80,20,20,-1,101,wrong';document.querySelector('[data-levels=codex]').dispatchEvent(new Event('change'));true",
+    );
+    await wait(120);
+    assert.deepEqual(
+      (await evaluate('quotaOrb.getSettings()')).behavior.notifications
+        .providers.codex,
+      { enabled: true, levels: [80, 20] },
+    );
+    advancedChecks.push('providerAlerts');
+    await evaluate(
+      "document.getElementById('shortcuts-enabled').checked=true;document.getElementById('shortcuts-enabled').dispatchEvent(new Event('change'));true",
+    );
+    await wait(120);
+    const shortcutInfo = await evaluate('quotaOrb.getAppInfo()');
+    assert.equal(Object.keys(shortcutInfo.shortcuts).length, 3);
+    assert.ok(
+      Object.values(shortcutInfo.shortcuts).every(
+        (value) => typeof value === 'boolean',
+      ),
+    );
+    advancedChecks.push('shortcutRegistration');
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(100);
+    await evaluate(
+      "document.getElementById('job-title').value='Borrador';document.getElementById('job-prompt').value='Solicitud sin enviar';document.getElementById('app-theme').value='light';document.getElementById('app-theme').dispatchEvent(new Event('change'));true",
+    );
+    await wait(150);
+    const draftPreserved = await evaluate(
+      "document.getElementById('job-title').value==='Borrador'&&document.getElementById('job-prompt').value==='Solicitud sin enviar'",
+    );
+    assert.equal(
+      draftPreserved,
+      true,
+      'Changing settings must preserve an unsent review',
+    );
+    console.log(JSON.stringify({ fieldChecks, draftPreserved }));
+    fs.writeFileSync(
+      path.join(output, 'fields.json'),
+      JSON.stringify({ fieldChecks, draftPreserved }, null, 2),
+    );
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
+    await wait(100);
+    const report = { pages: [], native: true, synthetic: true };
+    for (const page of [
+      'home',
+      'setup',
+      'appearance',
+      'behavior',
+      'jobs',
+      'about',
+    ]) {
+      await evaluate('location.hash=' + JSON.stringify(page));
+      await wait(100);
+      const visible = await evaluate(
+        "[...document.querySelectorAll('main > section')].filter(el=>!el.hidden).map(el=>el.id)",
+      );
+      report.pages.push({ page, visible });
+      assert.ok(visible.length <= 2);
+      const image = await dashboard.webContents.capturePage();
+      fs.writeFileSync(path.join(output, page + '.png'), image.toPNG());
+    }
+    await evaluate(
+      "location.hash='setup'; document.getElementById('setup-provider').value='antigravity';document.getElementById('setup-provider').dispatchEvent(new Event('change'));",
+    );
+    assert.equal(
+      await evaluate(
+        "document.querySelectorAll('#setup-cards .setup-card').length",
+      ),
+      1,
+    );
+    report.selectedAccount = await evaluate(
+      "[...document.querySelectorAll('#accounts .account')].filter(el=>!el.hidden).map(el=>el.querySelector('[data-account-logo]').dataset.accountLogo)",
+    );
+    assert.deepEqual(report.selectedAccount, ['antigravity']);
+    await evaluate(
+      "(async()=>{location.hash='appearance';let s=await quotaOrb.getSettings();s.appAppearance.theme='light';await quotaOrb.saveSettings(s);})()",
+    );
+    await wait(200);
+    report.light = await evaluate(
+      '({theme:document.body.dataset.appTheme,color:getComputedStyle(document.body).color,background:getComputedStyle(document.body).backgroundColor})',
+    );
+    fs.writeFileSync(
+      path.join(output, 'light.png'),
+      (await dashboard.webContents.capturePage()).toPNG(),
+    );
+    assert.equal(report.light.theme, 'light');
+    dashboard.setSize(640, 700);
+    await wait(200);
+    report.narrowOverflow = await evaluate(
+      'document.documentElement.scrollWidth > innerWidth',
+    );
+    assert.equal(report.narrowOverflow, false);
+    fs.writeFileSync(
+      path.join(output, 'narrow.png'),
+      (await dashboard.webContents.capturePage()).toPNG(),
+    );
+    const widget = BrowserWindow.getAllWindows().find((win) =>
+      win.webContents.getURL().endsWith('/widget/'),
+    );
+    const forbidden = await widget.webContents.executeJavaScript(
+      "quotaOrb.jobsAction('add',{job:{folder:'x',prompt:'x'}})",
+    );
+    assert.equal(forbidden, null);
+    report.widgetCannotAccessJobs = true;
+    assert.equal(
+      await evaluate(
+        "quotaOrb.jobsAction('add',{job:{folder:'C:/not-picked',prompt:'x'}})",
+      ),
+      null,
+    );
+    report.unpickedFolderRejected = true;
+    report.fullscreenKeys = true;
+    report.disabledProvidersOmitted = true;
+    report.providerColorsMatch = true;
+    report.appearanceLayouts = layouts;
+    report.unconfiguredActivationRejected = true;
+    report.nativeColorPickerPreserved = true;
+    report.previewColorsVerified = true;
+    report.metadataColumnsAligned = true;
+    report.keyDialogVerified = true;
+    report.fieldChecks = fieldChecks;
+    report.advancedChecks = advancedChecks;
+    report.draftPreserved = draftPreserved;
+    await evaluate(
+      "(async()=>{const snapshot=await(await fetch('/api/usage')).json();snapshot.updatedAt=Date.now();snapshot.providers.find(provider=>provider.id==='codex').metric.remaining=null;window.dispatchEvent(new CustomEvent('quota:usage',{detail:snapshot}));return true})()",
+    );
+    assert.equal(
+      await evaluate(
+        "document.querySelector('#overview .quota-card[data-id=codex] .quota-value').textContent",
+      ),
+      '\u2014',
+    );
+    report.missingPercentageStaysUnknown = true;
+    report.errors = errors;
+    assert.deepEqual(errors, []);
+    fs.writeFileSync(
+      path.join(output, 'verification.json'),
+      JSON.stringify(report, null, 2),
+    );
+    console.log(JSON.stringify(report));
+  } catch (error) {
+    console.error(error.stack);
+    fs.writeFileSync(path.join(output, 'failure.txt'), error.stack);
+    process.exitCode = 1;
+  } finally {
+    if (process.exitCode) app.exit(process.exitCode);
+    else app.quit();
+  }
+});

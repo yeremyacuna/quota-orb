@@ -1,0 +1,99 @@
+{
+  "pages": [
+    {
+      "page": "home",
+      "visible": [
+        "overview",
+        "providers"
+      ]
+    },
+    {
+      "page": "setup",
+      "visible": [
+        "setup",
+        "accounts"
+      ]
+    },
+    {
+      "page": "appearance",
+      "visible": [
+        "appearance",
+        "personalization"
+      ]
+    },
+    {
+      "page": "behavior",
+      "visible": [
+        "behavior",
+        "application"
+      ]
+    },
+    {
+      "page": "jobs",
+      "visible": [
+        "jobs"
+      ]
+    },
+    {
+      "page": "about",
+      "visible": [
+        "updates",
+        "about"
+      ]
+    }
+  ],
+  "native": true,
+  "synthetic": true,
+  "selectedAccount": [
+    "antigravity"
+  ],
+  "light": {
+    "theme": "light",
+    "color": "rgb(23, 33, 50)",
+    "background": "rgb(238, 242, 247)"
+  },
+  "narrowOverflow": false,
+  "widgetCannotAccessJobs": true,
+  "unpickedFolderRejected": true,
+  "fullscreenKeys": true,
+  "disabledProvidersOmitted": true,
+  "providerColorsMatch": true,
+  "fieldChecks": [
+    "behavior.checkUpdates",
+    "appearance.theme",
+    "appearance.colors.warning",
+    "appearance.colors.critical",
+    "appearance.thresholds.warning",
+    "appearance.thresholds.critical",
+    "appearance.backgroundOpacity",
+    "appearance.radius",
+    "appearance.widgetScale",
+    "appearance.fontScale",
+    "appearance.orientation",
+    "appearance.borderVisible",
+    "behavior.refreshSeconds",
+    "behavior.staleMinutes",
+    "behavior.language",
+    "behavior.anchor",
+    "behavior.alwaysOnTop",
+    "behavior.lockPosition",
+    "behavior.clickThrough",
+    "behavior.rememberPosition",
+    "behavior.launchAtLogin",
+    "behavior.notifications.enabled",
+    "sources.codex",
+    "privacy.claudeAutoRefresh"
+  ],
+  "advancedChecks": [
+    "flyoutAutoDismiss",
+    "appAppearance.background",
+    "appAppearance.surface",
+    "appAppearance.text",
+    "appAppearance.accent",
+    "providerAlerts",
+    "shortcutRegistration"
+  ],
+  "draftPreserved": true,
+  "missingPercentageStaysUnknown": true,
+  "errors": []
+}

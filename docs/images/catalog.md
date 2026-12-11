@@ -1,5 +1,11 @@
 # Image catalog
 
+`review-3.0.2/` contains synthetic native Electron screenshots for eight-provider layout, independent color editing and simulated queue states. See the release verification report for scope and limits.
+
+## Local 3.0.0 native previews
+
+`current/dashboard.png`, `current/dashboard-connections.png`, and `current/dashboard-review-queue.png` were captured on December 11, 2026 in isolated native Electron windows with synthetic quotas and no credentials. The harness displays Electron’s version in its footer; the packaged app version is 3.0.0. Other images below retain their earlier provenance and may show the previous dashboard arrangement.
+
 Reviewed December 9, 2026 (America/Lima).
 
 ## Current previews
@@ -51,3 +57,7 @@ The ambiguous `screenshot.png` and the archived max-scale image remain historica
 ### 2.1 connection guide and updater
 
 Current previews were regenerated with synthetic data and no provider calls. `dashboard.png` includes the connection guide; `dashboard-updates.png` shows a fictitious 2.2.0 update for UI inspection, not a published release. `widget-hover.png` and `edge-bottom.png` now show the independent details panel (the compact orb window remains separate). Native placement evidence is in `../reports/widget-motion-v21.json`; the first transparent native capture exposed a stalled CSS fade. After the native-fade fix, widget-details-native.png contains a successfully rendered native crop with synthetic quota; the other previews use the browser fixture.
+
+### 2.2 compact controls and Spanish examples
+
+Current browser fixtures include `flyout.png` (compact), `flyout-expanded.png`, `dashboard-spanish.png`, and `widget-mixed-windows.png`. They use fictitious quota and a mocked bridge; interaction checks exercise provider switches and widget activation. The future-update example is fictitious version 2.3.0. `flyout-native.png` is a native Electron crop with synthetic data. The real user’s account captures are not published here. Native geometry/lifecycle evidence is in `../reports/widget-motion-v22.json`.

@@ -1,6 +1,6 @@
 {
   "name": "quota-orb",
-  "version": "2.1.0",
+  "version": "3.0.2",
   "description": "Floating desktop widget showing your remaining weekly usage for AI Agents.",
   "main": "src/main.js",
   "scripts": {
@@ -9,7 +9,9 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
     "dist": "electron-builder",
-    "security:check": "node tools/check-secrets.js"
+    "security:check": "node tools/check-secrets.js",
+    "test:desktop": "electron test/dashboard-fields.cjs",
+    "test:queue-desktop": "electron test/queue-desktop.cjs"
   },
   "author": "yeremyacuna",
   "license": "MIT",
@@ -36,7 +38,7 @@
           ]
         }
       ],
-      "icon": "assets/app.png",
+      "icon": "assets/app.ico",
       "artifactName": "QuotaOrb-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
@@ -45,8 +47,16 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Quota Orb",
-      "deleteAppDataOnUninstall": false
-    }
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/app.ico",
+      "uninstallerIcon": "assets/app.ico"
+    },
+    "extraResources": [
+      {
+        "from": "assets/app.ico",
+        "to": "app.ico"
+      }
+    ]
   },
   "allowScripts": {
     "electron": true

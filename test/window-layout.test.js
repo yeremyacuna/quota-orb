@@ -277,3 +277,26 @@ test('observed fractional quota remains visible and shares the same threshold co
   );
   assert.equal(statusText({ status: 'noauth', stale: true }), 'Not connected');
 });
+
+test('Spanish window labels distinguish weekly quota from an unreported five-hour window', () => {
+  const { windowLabel, statusText } = require('../src/ui/shared/usage-state');
+  assert.equal(windowLabel('week', 'es'), 'Semanal');
+  assert.equal(windowLabel('5 h', 'es'), '5 h');
+  assert.equal(windowLabel('fiveHour', 'es'), '5 h');
+  assert.equal(windowLabel('weekly', 'es'), 'Semanal');
+  assert.equal(
+    statusText(
+      {
+        status: 'ok',
+        metric: { status: 'nodata', label: '5 h' },
+        weekly: { status: 'ok', remaining: 98 },
+      },
+      'es',
+    ),
+    'Ventana de 5 h no informada',
+  );
+  assert.equal(
+    statusText({ status: 'missing-cli' }, 'es'),
+    'Falta instalar el CLI',
+  );
+});

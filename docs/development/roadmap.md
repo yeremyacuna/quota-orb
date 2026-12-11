@@ -1,6 +1,6 @@
 # Roadmap
 
-Current baseline: source version 2.1.0. Reviewed December 10, 2026 (America/Lima). See the [verification record](../reports/verification.md) for dated evidence and limitations.
+Current local baseline: source version 3.0.0. Reviewed December 11, 2026 (America/Lima). See [workspace verification](../reports/workspace-v3.md) for the new dashboard, preferences, and optional review queue. A paid queue review and a published update remain untested. See the [verification record](../reports/verification.md) for dated evidence and limitations.
 
 ## Completed baseline
 
@@ -8,10 +8,11 @@ Current baseline: source version 2.1.0. Reviewed December 10, 2026 (America/Lima
 - Explicit official-account or offline-local Codex source; official Antigravity quota query without generation.
 - Missing, stale, expired, observed zero, and observed 100% remain distinct. Source times and reset cycles are preserved.
 - Shared main-process snapshots, observation-deduplicated history, seven actual days on the tray chart, and no selectable derived estimates or projections.
+- Explicit per-provider window selection, weekly-only Antigravity handling, coalesced failure recovery, and stale selection protection.
 - Fixed compact widget bounds during hover, a separate fading details window, small edge margins, manual-placement recovery, and automatic flyout dismissal.
 - In-app provider setup guide, opt-in defaults for fresh profiles, and preservation of existing explicit preferences.
 - GitHub stable-release checks, verified downloads, cancellation, explicit installer opening, and release tag/version/checksum validation.
-- Local Windows upgrade to 2.1.0, installed-source hash comparison, live Codex/Antigravity observations, native corner/visibility checks, and 59 automated tests.
+- Local Windows upgrade to 2.1.0, installed-source hash comparison, live Codex/Antigravity observations, native corner/visibility checks, and 68 automated tests.
 
 ## Remaining verification
 

@@ -30,9 +30,9 @@ module.exports = {
         };
       if (!res.ok) throw new Error('unavailable');
       const data = (await res.json())?.data,
-        total = Number(data?.total_credits),
-        used = Number(data?.total_usage);
-      if (!(total > 0) || !Number.isFinite(used))
+        total = data?.total_credits,
+        used = data?.total_usage;
+      if (!Number.isFinite(total) || !(total > 0) || !Number.isFinite(used))
         return {
           id: 'openrouter',
           name: 'OpenRouter',
@@ -47,6 +47,7 @@ module.exports = {
         id: 'openrouter',
         name: 'OpenRouter',
         status: 'ok',
+        source: 'OpenRouter management API · credits',
         metric: { status: 'ok', remaining, resetsAt: null, label: 'credits' },
         weekly: { status: 'nodata' },
         fiveHour: { status: 'nodata' },

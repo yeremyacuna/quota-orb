@@ -38,7 +38,23 @@
       raw = value == null ? 0 : value,
       off = C * (1 - raw / 100),
       stroke = QuotaUsage.providerColor(p, settings);
-    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="rotate(-90 26 26)" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${u.label || 'quota'}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${p.weekly?.status === 'ok' ? pct(p.weekly.remaining) + '% ' + (es() ? 'sem' : 'wk') + ' · ' + fmt(p.weekly.resetsAt) : es() ? 'sin datos' : 'no data'}</div></article>`;
+    const secondary =
+      u.label === 'week'
+        ? p.weekly?.status === 'ok'
+          ? (es() ? 'Reinicio · ' : 'Reset · ') + fmt(p.weekly.resetsAt)
+          : es()
+            ? 'Esperando dato'
+            : 'Waiting for data'
+        : p.weekly?.status === 'ok'
+          ? pct(p.weekly.remaining) +
+            '% ' +
+            (es() ? 'sem' : 'wk') +
+            ' · ' +
+            fmt(p.weekly.resetsAt)
+          : es()
+            ? 'sin datos'
+            : 'no data';
+    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="rotate(-90 26 26)" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${QuotaUsage.windowLabel(u.label, settings.behavior.language)}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${secondary}</div></article>`;
   }
   function detailCard(provider) {
     const short = provider.fiveHour;
@@ -81,13 +97,7 @@
     if (!QuotaUsage.accepts(last, data)) return;
     last = data;
     if (!settings) return;
-    const active = data.providers.filter(
-      (p) =>
-        p.enabled &&
-        p.status !== 'disabled' &&
-        p.status !== 'noauth' &&
-        (p.metric || p.id === 'codex'),
-    );
+    const active = QuotaUsage.visibleProviders(data, settings);
     widget.classList.toggle('single-provider', active.length === 1);
     if (!detailsOnly) quotaOrb.widgetLayout(active.length || 1);
     document.getElementById('providers').innerHTML =

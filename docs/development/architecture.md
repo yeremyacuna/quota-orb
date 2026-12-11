@@ -1,5 +1,7 @@
 # Architecture
 
+Local 3.0.0 adds `jobs.js` (persistent, explicitly approved review queue), `preferences.js` (portable preference allowlist), and `ui/dashboard/workspace.js` (page navigation and workspace controls). Jobs are dashboard-only IPC, never HTTP. The Codex executor stays in `providers/codex.js`; it uses the official CLI in an isolated read-only working directory. See [queue boundaries](../guides/review-queue.md).
+
 ## Provider organization
 
 Each implemented provider has one JavaScript module in src/providers/. Codex combines local snapshot parsing, the official account protocol, and its getUsage adapter in providers/codex.js. Claude combines its reader, cache, parsing, and adapter in providers/claude.js. The former src/codex.js, src/codex-live.js, and src/claude.js have been removed; imports and tests now point to the provider modules. The registry exposes only provider metadata to the UI, not test helpers.
@@ -9,7 +11,7 @@ Window geometry stays in windows/, presentation in ui/, and shared formatting in
 `providers/antigravity.js` handles the official `agy usage --json` query, Gemini-group normalization, timeout, and cache. The duplicate Gemini CLI adapter has been removed. Codex source selection lives in `settings.sources.codex` and is applied inside its existing provider module.
 
 
-Reviewed against source version 2.1.0 on December 9, 2026 (America/Lima).
+Reviewed against source version 2.2.0 on December 9, 2026 (America/Lima).
 
 ## Runtime
 
@@ -89,3 +91,11 @@ The UI loads no remote scripts, fonts, images, analytics, or telemetry.
 Electron bounds use device-independent pixels. The widget restores a position only when a meaningful part remains inside a current display work area. Hover expansion chooses the direction that fits the matched display. Flyout placement uses the tray bounds and nearest work area, so taskbars on different edges remain supported by the same calculation.
 
 Exclusive fullscreen games can cover the widget. Borderless/windowed fullscreen is required; Quota Orb does not attempt to bypass this platform boundary.
+
+## Window choices and quick controls
+
+The usage service resolves `providerMetrics[id]` before the global `primaryMetric`. All renderers consume that same selected metric; a settings change during an in-flight collection discards the obsolete selection before publishing. The Antigravity module exports an injectable reader factory for synthetic cache/failure tests while retaining one production provider file.
+
+Flyout provider switches use a sender-checked `provider:toggle` request. The main process reads current settings and changes only the selected provider, avoiding stale whole-settings writes. Lock and opacity quick actions similarly update their own fields. Window placement remembers the tray-side edge while content grows or shrinks. The collapsed UI releases the same renderer on blur/timeout as before.
+
+The 3.0.2 activation guard validates both provider toggles and settings writes in the main process. It delegates to the existing reader for each supported provider, always with Claude renewal disabled for readiness checks. Native Windows branding uses an ICO copied outside the ASAR archive and explicit relaunch/taskbar properties; development windows use a distinct application ID.

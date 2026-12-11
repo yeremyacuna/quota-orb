@@ -4,6 +4,11 @@
     catalog = [],
     usage = null,
     saveTimer;
+  let providerStates = [];
+  const canConnect = (provider) =>
+    provider?.canConnect ??
+    ['supported', 'experimental'].includes(provider?.availability);
+  const providerState = (id) => providerStates.find((state) => state.id === id);
   let setupTools = [],
     updateState = { phase: 'idle' };
   const T = {
@@ -128,7 +133,8 @@
         'Cuota oficial del grupo Gemini, sin iniciar un turno del modelo.',
       sourceLive: 'Cuenta actual · CLI oficial',
       sourceLocal: 'Última observación local · sin conexión',
-      providersIntro: 'Elige las fuentes de cuota, su orden y cuáles aparecen.',
+      providersIntro:
+        'Activa, ordena y elige la ventana de cada proveedor. Configuración general usa la métrica principal.',
       mainMetric: 'Métrica principal',
       metricFive: 'Ventana de 5 h (real)',
       metricToday: 'Consumo de hoy (derivado)',
@@ -181,7 +187,7 @@
       accountsIntro: 'Quota Orb nunca muestra ni copia tus tokens.',
       checkNow: 'Comprobar ahora',
       codexConnection:
-        'Conexión local automática mediante registros de límites.',
+        'Consulta la cuenta oficial para la cuota actual, o elige observación local sin conexión.',
       claudeConnection:
         'Conecta el CLI oficial de Claude Code para consultar su uso.',
       claudeRefresh:
@@ -264,9 +270,10 @@
           renderProviderColors();
           statuses();
         }
-        scheduleSave();
+        if (el.type !== 'color') scheduleSave();
         preview();
       };
+      if (el.type === 'color') el.onchange = scheduleSave;
     });
     document.getElementById('metric').value = settings.primaryMetric;
     document.getElementById('metric').onchange = (e) => {
@@ -292,7 +299,8 @@
       return QuotaUsage.statusText(p, settings.behavior.language);
     if (status === 'expired')
       return QuotaUsage.statusText(p, settings.behavior.language);
-    if (status === 'ok' || status === 'supported') return tr('connected');
+    if (status === 'ok') return tr('connected');
+    if (status === 'supported') return words('Not checked', 'Sin comprobar');
     if (status === 'noauth') return tr('disconnected');
     if (status === 'missing-cli') return tr('missingCli');
     if (status === 'manual' && p.connected) return tr('manual');
@@ -302,6 +310,20 @@
   }
   function localizedHint(p) {
     const es = settings.behavior.language === 'es';
+    if (!canConnect(p))
+      return words(
+        'Quota Orb does not implement quota reading for this provider yet. Tracking cannot be enabled.',
+        'Quota Orb aún no implementa la lectura de cuota de este proveedor. No se puede activar el seguimiento.',
+      );
+    const current = usage?.providers.find((provider) => provider.id === p.id);
+    if (
+      p.id === 'antigravity' &&
+      current?.weekly?.status === 'ok' &&
+      current?.fiveHour?.status !== 'ok'
+    )
+      return es
+        ? 'El CLI informa cuota semanal. La ventana de 5 h no está disponible en esta observación; puedes elegir Semanal abajo.'
+        : 'The CLI reports weekly quota. No 5 h window is available in this observation; you can select Weekly below.';
     const hints = {
       codex: es
         ? 'Elige cuenta oficial para la cuota actual, o la última observación local sin conexión.'
@@ -330,13 +352,70 @@
     };
     return hints[p.id] || p.hint || '';
   }
+  function requestProviderKey() {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'key-dialog';
+      dialog.innerHTML =
+        '<form><h2>OpenRouter</h2><p>' +
+        words(
+          'Enter a management key. It will be encrypted on this computer.',
+          'Introduce una clave de administración. Se cifrará en este equipo.',
+        ) +
+        '</p><label>' +
+        words('Key', 'Clave') +
+        '<input type="password" autocomplete="off" minlength="8" maxlength="4096" required></label><div class="actions"><button type="button" data-cancel>' +
+        words('Cancel', 'Cancelar') +
+        '</button><button type="submit">' +
+        words('Save and check', 'Guardar y comprobar') +
+        '</button></div></form>';
+      const finish = (value) => {
+        dialog.querySelector('input').value = '';
+        dialog.close();
+        dialog.remove();
+        resolve(value);
+      };
+      dialog.querySelector('form').onsubmit = (event) => {
+        event.preventDefault();
+        finish(dialog.querySelector('input').value);
+      };
+      dialog.querySelector('[data-cancel]').onclick = () => finish(null);
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      dialog.querySelector('input').focus();
+    });
+  }
   function providerRow(p, configured) {
     const current = usage?.providers?.find((x) => x.id === p.id),
       status = current?.status || p.availability,
       key = p.requiresKey
         ? `<button class="secondary" data-key="${p.id}">${settings.behavior.language === 'es' ? 'Configurar clave' : 'Set key'}</button><button class="icon-btn" data-forget="${p.id}" title="Forget">×</button>`
         : '';
-    return `<article class="provider-row" data-id="${p.id}"><label class="switch"><input type="checkbox" data-provider="${p.id}" ${configured?.enabled ? 'checked' : ''} aria-label="Enable ${p.name}"><span></span></label><div class="provider-name"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><strong>${p.name}</strong></div><div class="provider-meta"><span class="status ${status}">${friendlyStatus(current || p, status)}</span><p>${localizedHint(p)}${current?.metric ? '<br>' + QuotaUsage.summary(current, settings.behavior.language) : ''}</p></div><div class="actions">${key}<button class="icon-btn move" data-move="up" aria-label="${tr('up')}" title="${tr('up')}">${arrow('up')}</button><button class="icon-btn move" data-move="down" aria-label="${tr('down')}" title="${tr('down')}">${arrow('down')}</button></div></article>`;
+    const state = providerState(p.id);
+    const supported = canConnect(p);
+    const checked =
+      configured?.enabled &&
+      supported &&
+      !['noauth', 'missing-cli', 'unchecked'].includes(
+        state?.reason || 'unchecked',
+      );
+    const blocked = !supported || (!checked && !state?.ready);
+    const check =
+      supported && !state?.ready
+        ? '<button data-check-provider="' +
+          p.id +
+          '">' +
+          words('Check connection', 'Comprobar conexión') +
+          '</button>'
+        : '';
+    const metricControl = ['codex', 'claude', 'antigravity'].includes(p.id)
+      ? `<label class="provider-metric"><span>${settings.behavior.language === 'es' ? 'Ventana' : 'Window'}</span><select data-provider-metric="${p.id}" aria-label="${p.name} quota window"><option value="default">${settings.behavior.language === 'es' ? 'Configuración general' : 'Global setting'}</option><option value="fiveHour">5 h</option><option value="weekly">${settings.behavior.language === 'es' ? 'Semanal' : 'Weekly'}</option></select></label>`
+      : '';
+    return `<article class="provider-row" data-id="${p.id}"><label class="switch"><input type="checkbox" data-provider="${p.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} title="${!supported ? words('Integration unavailable', 'Integración no disponible') : words('Configure and check the connection first', 'Configura y comprueba la conexión primero')}" aria-label="Enable ${p.name}"><span></span></label><div class="provider-name"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><strong>${p.name}</strong></div><div class="provider-meta"><span class="status ${status}">${friendlyStatus(current || p, status)}</span><p>${localizedHint(p)}${supported && configured?.enabled && current?.metric ? '<br>' + QuotaUsage.summary(current, settings.behavior.language) : ''}</p>${metricControl}</div><div class="actions">${key}${check}<button class="icon-btn move" data-move="up" aria-label="${tr('up')}" title="${tr('up')}">${arrow('up')}</button><button class="icon-btn move" data-move="down" aria-label="${tr('down')}" title="${tr('down')}">${arrow('down')}</button></div></article>`;
   }
   function paintProviderLogos() {
     document.querySelectorAll('[data-id]').forEach((row) => {
@@ -359,7 +438,7 @@
         .filter((p) => !existing.has(p.id))
         .map(
           (p) =>
-            `<article class="catalog-card" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><span class="status ${p.availability}">${friendlyStatus(p, p.availability)}</span><p>${localizedHint(p)}</p></div><button class="primary add" data-add="${p.id}">${tr('add')}</button></article>`,
+            `<article class="catalog-card" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><span class="status ${p.availability}">${friendlyStatus(p, p.availability)}</span><p>${localizedHint(p)}</p></div><button class="primary add" data-add="${p.id}" ${canConnect(p) ? '' : 'disabled'}>${canConnect(p) ? tr('add') : words('No integration', 'Sin integración')}</button></article>`,
         )
         .join('') ||
       `<p>${settings.behavior.language === 'es' ? 'Todos los proveedores ya están en la lista.' : 'All providers are already listed.'}</p>`;
@@ -371,14 +450,45 @@
           scheduleSave();
         }),
     );
+    document.querySelectorAll('[data-check-provider]').forEach(
+      (button) =>
+        (button.onclick = async () => {
+          button.disabled = true;
+          const result = await quotaOrb.checkProvider(
+            button.dataset.checkProvider,
+          );
+          providerStates = await quotaOrb.getProviderState();
+          renderProviders();
+          toast(
+            result?.ready
+              ? words(
+                  'Connection verified. You can enable tracking.',
+                  'Conexión verificada. Ya puedes activar el seguimiento.',
+                )
+              : words(
+                  'Configure the official client or key, then retry.',
+                  'Configura el cliente oficial o la clave y vuelve a comprobar.',
+                ),
+          );
+        }),
+    );
+    document.querySelectorAll('[data-provider-metric]').forEach((control) => {
+      control.value =
+        settings.providerMetrics?.[control.dataset.providerMetric] || 'default';
+      control.onchange = () => {
+        settings.providerMetrics = settings.providerMetrics || {};
+        if (control.value === 'default')
+          delete settings.providerMetrics[control.dataset.providerMetric];
+        else
+          settings.providerMetrics[control.dataset.providerMetric] =
+            control.value;
+        scheduleSave();
+      };
+    });
     document.querySelectorAll('[data-key]').forEach(
       (el) =>
         (el.onclick = async () => {
-          const value = window.prompt(
-            settings.behavior.language === 'es'
-              ? 'Pega la clave. Windows la cifrará y no se guardará en settings.json.'
-              : 'Paste the key. Windows will encrypt it outside settings.json.',
-          );
+          const value = await requestProviderKey();
           if (
             value &&
             (await quotaOrb.saveProviderSecret(el.dataset.key, value))
@@ -388,6 +498,9 @@
                 ? 'Clave cifrada'
                 : 'Key encrypted',
             );
+            await quotaOrb.checkProvider(el.dataset.key);
+            providerStates = await quotaOrb.getProviderState();
+            renderProviders();
             refresh();
           }
         }),
@@ -424,35 +537,62 @@
   }
   function renderProviderColors() {
     const configured = settings.providers
-      .map((c) => catalog.find((p) => p.id === c.id))
+      .map((item) => catalog.find((provider) => provider.id === item.id))
       .filter(Boolean);
     const root = document.getElementById('provider-colors');
-    root.innerHTML = `<strong>${tr('providerColors')}</strong><div class="color-grid">${configured.map((p) => `<article class="color-card" data-id="${p.id}"><span class="color-logo">${QuotaLogos.svg(p.id, p.name)}</span><strong>${p.name}</strong><label><span>${tr('ringColor')}</span><input type="color" data-provider-color="${p.id}" value="${settings.appearance.providerColors[p.id]}"></label><label><span>${tr('logoColor')}</span><input type="color" data-logo-color="${p.id}" value="${settings.appearance.providerLogoColors[p.id]}"></label></article>`).join('')}</div>`;
-    root.querySelectorAll('[data-provider-color]').forEach(
-      (el) =>
-        (el.oninput = () => {
-          settings.appearance.providerColors[el.dataset.providerColor] =
-            el.value;
-          scheduleSave();
-          preview();
-        }),
-    );
-    root.querySelectorAll('[data-logo-color]').forEach(
-      (el) =>
-        (el.oninput = () => {
-          settings.appearance.providerLogoColors[el.dataset.logoColor] =
-            el.value;
-          scheduleSave();
-          renderProviderColors();
-        }),
-    );
-    root
-      .querySelectorAll('.color-card')
-      .forEach(
-        (card) =>
-          (card.querySelector('.color-logo').style.color =
-            settings.appearance.providerLogoColors[card.dataset.id]),
-      );
+    root.innerHTML =
+      '<strong>' +
+      tr('providerColors') +
+      '</strong><p class="color-help">' +
+      words(
+        'Ring is the normal color; warning and critical thresholds override it. Logo color is independent.',
+        'Aro es el color normal; los umbrales de aviso y crítico lo sustituyen. El color del logotipo es independiente.',
+      ) +
+      '</p><div class="color-grid">' +
+      configured
+        .map(
+          (provider) =>
+            '<article class="color-card" data-id="' +
+            provider.id +
+            '"><div class="color-card-heading"><span class="color-logo">' +
+            QuotaLogos.svg(provider.id, provider.name) +
+            '</span><strong>' +
+            provider.name +
+            '</strong></div><div class="color-card-controls"><label><span>' +
+            tr('ringColor') +
+            '</span><input type="color" data-provider-color="' +
+            provider.id +
+            '" value="' +
+            settings.appearance.providerColors[provider.id] +
+            '"></label><label><span>' +
+            tr('logoColor') +
+            '</span><input type="color" data-logo-color="' +
+            provider.id +
+            '" value="' +
+            settings.appearance.providerLogoColors[provider.id] +
+            '"></label></div></article>',
+        )
+        .join('') +
+      '</div>';
+    for (const input of root.querySelectorAll('input[type=color]')) {
+      input.oninput = () => {
+        const id = input.dataset.providerColor || input.dataset.logoColor;
+        const colors = input.dataset.providerColor
+          ? settings.appearance.providerColors
+          : settings.appearance.providerLogoColors;
+        colors[id] = input.value;
+        const card = input.closest('.color-card');
+        card.querySelector('.color-logo').style.color =
+          settings.appearance.providerLogoColors[id];
+        paintProviderLogos();
+        preview();
+      };
+      // Persist when the native picker commits; rebuilding it during input closes the picker.
+      input.onchange = scheduleSave;
+    }
+    for (const card of root.querySelectorAll('.color-card'))
+      card.querySelector('.color-logo').style.color =
+        settings.appearance.providerLogoColors[card.dataset.id];
   }
   function preview() {
     const appearance = settings.appearance;
@@ -468,19 +608,7 @@
     sample.style.fontSize = appearance.fontScale * 14 + 'px';
     sample.style.zoom = Math.min(1.35, appearance.widgetScale);
     sample.classList.toggle('vertical', appearance.orientation === 'vertical');
-    const providers = settings.providers
-      .filter((item) => item.enabled)
-      .map(
-        (item) =>
-          usage?.providers.find((provider) => provider.id === item.id) || {
-            id: item.id,
-            name:
-              catalog.find((provider) => provider.id === item.id)?.name ||
-              item.id,
-            metric: { status: 'nodata' },
-          },
-      )
-      .filter((provider) => provider.status !== 'noauth');
+    const providers = QuotaUsage.visibleProviders(usage, settings);
     const circumference = 2 * Math.PI * 23;
     sample.innerHTML =
       providers
@@ -488,15 +616,13 @@
           const metric = QuotaUsage.metric(provider);
           const value = metric.status === 'ok' ? metric.remaining : 0;
           const color = QuotaUsage.providerColor(provider, settings);
-          const logo = QuotaUsage.readableColor(
-            appearance.providerLogoColors[provider.id] || '#fff',
-            light,
-          );
           const weekly = provider.weekly
             ? QuotaUsage.percentage({ metric: provider.weekly })
             : '-';
           return (
-            '<article class="preview-provider"><div class="preview-orb"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="' +
+            '<article class="preview-provider" data-id="' +
+            provider.id +
+            '"><div class="preview-orb"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="' +
             (light ? '#18313b25' : '#ffffff20') +
             '" stroke-width="5"/><circle cx="26" cy="26" r="23" fill="none" stroke="' +
             color +
@@ -504,16 +630,12 @@
             circumference +
             '" stroke-dashoffset="' +
             circumference * (1 - value / 100) +
-            '"/></svg><span class="preview-logo" style="color:' +
-            logo +
-            '">' +
+            '"/></svg><span class="preview-logo">' +
             QuotaLogos.svg(provider.id, provider.name) +
-            '</span></div><strong class="preview-value" style="color:' +
-            color +
-            '">' +
+            '</span></div><strong class="preview-value">' +
             QuotaUsage.percentage(provider) +
             '</strong><small>' +
-            (metric.label || 'quota') +
+            QuotaUsage.windowLabel(metric.label, settings.behavior.language) +
             '</small><span class="preview-name">' +
             provider.name +
             '</span><small>' +
@@ -529,6 +651,18 @@
           ? 'Sin proveedores activos'
           : 'No active providers') +
         '</small>';
+    for (const card of sample.querySelectorAll('.preview-provider')) {
+      const provider = providers.find(
+        (provider) => provider.id === card.dataset.id,
+      );
+      card.querySelector('.preview-logo').style.color =
+        QuotaUsage.readableColor(
+          appearance.providerLogoColors[provider.id] || '#ffffff',
+          light,
+        );
+      card.querySelector('.preview-value').style.color =
+        QuotaUsage.providerColor(provider, settings);
+    }
     sample.style.color = light ? '#18313b' : '#deebf5';
   }
   function setState(id, p) {
@@ -553,13 +687,21 @@
     setState('antigravity', antigravity);
     if (antigravity?.hint)
       document.getElementById('antigravity-hint').textContent =
-        antigravity.hint;
+        settings.behavior.language === 'es'
+          ? antigravity.status === 'missing-cli'
+            ? 'Instala el CLI oficial agy desde la guía de conexión.'
+            : 'Abre el CLI oficial de Antigravity, comprueba su sesión y vuelve a consultar.'
+          : antigravity.hint;
     if (cl?.hint)
       document.getElementById('claude-hint').textContent =
         settings.behavior.language === 'es'
           ? cl.status === 'noauth'
             ? 'Abre el inicio de sesión oficial de Claude Code y completa el navegador.'
-            : 'Claude está conectado mediante su CLI oficial.'
+            : cl.status === 'ok'
+              ? 'Claude está conectado mediante su CLI oficial.'
+              : cl.status === 'disabled'
+                ? 'Seguimiento desactivado.'
+                : 'No se pudo consultar Claude. Comprueba el CLI oficial y su sesión.'
           : cl.hint;
   }
   function accountLogos() {
@@ -591,6 +733,9 @@
     preview();
     statuses();
     accountLogos();
+    window.dispatchEvent(
+      new CustomEvent('quota:settings', { detail: settings }),
+    );
     renderGuide();
     renderUpdates();
   }
@@ -645,6 +790,7 @@
   quotaOrb.onUsage((d) => {
     if (!QuotaUsage.accepts(usage, d)) return;
     usage = d;
+    window.dispatchEvent(new CustomEvent('quota:usage', { detail: usage }));
     if (!settings) return;
     renderProviders();
     statuses();
@@ -706,6 +852,10 @@
       ),
     };
     document.getElementById('setup-cards').innerHTML = Object.keys(names)
+      .filter(
+        (id) =>
+          id === (document.getElementById('setup-provider').value || 'codex'),
+      )
       .map((id) => {
         const enabled = settings.providers.some(
           (provider) => provider.id === id && provider.enabled,
@@ -738,13 +888,33 @@
           status +
           '</small><ol><li>' +
           words(
-            'Install from the official instructions.',
-            'Instala siguiendo las instrucciones oficiales.',
+            {
+              codex: 'Install Codex CLI or the Codex desktop app.',
+              claude:
+                'Install Claude Code CLI; Claude desktop alone cannot provide this quota.',
+              antigravity: 'Install the official agy CLI and open Antigravity.',
+            }[id],
+            {
+              codex: 'Instala el CLI de Codex o la app oficial de Codex.',
+              claude:
+                'Instala Claude Code CLI; la app de chat por sí sola no proporciona esta cuota.',
+              antigravity: 'Instala el CLI oficial agy y abre Antigravity.',
+            }[id],
           ) +
           '</li><li>' +
           words(
-            'Sign in using the official app/CLI.',
-            'Inicia sesión en la app/CLI oficial.',
+            {
+              codex: 'Run codex login and select your ChatGPT account.',
+              claude: 'Run claude auth login and finish the browser sign-in.',
+              antigravity: 'Run agy and finish the official sign-in.',
+            }[id],
+            {
+              codex: 'Ejecuta codex login y elige tu cuenta de ChatGPT.',
+              claude:
+                'Ejecuta claude auth login y completa el acceso en el navegador.',
+              antigravity:
+                'Ejecuta agy y completa su inicio de sesión oficial.',
+            }[id],
           ) +
           '</li><li>' +
           words(
@@ -808,6 +978,20 @@
         if (!provider) {
           provider = { id, enabled: false };
           settings.providers.push(provider);
+        }
+        if (!provider.enabled) {
+          const result = await quotaOrb.checkProvider(id);
+          providerStates = await quotaOrb.getProviderState();
+          if (!result?.ready) {
+            toast(
+              words(
+                'Configure the official client first.',
+                'Configura primero el cliente oficial.',
+              ),
+            );
+            render();
+            return;
+          }
         }
         provider.enabled = !provider.enabled;
         settings = await quotaOrb.saveSettings(settings);
@@ -996,11 +1180,19 @@
       }
     };
   }
+  document.getElementById('setup-provider').onchange = () => {
+    renderGuide();
+    window.dispatchEvent(new Event('quota:connection'));
+  };
   document.getElementById('setup-recheck').onclick = detectTools;
   document.getElementById('copy-diagnostic').onclick = async () => {
     await quotaOrb.action('copyDiagnostic');
     toast(words('Safe diagnostic copied.', 'Diagnóstico seguro copiado.'));
   };
+  quotaOrb.onProviderState?.((states) => {
+    providerStates = states;
+    if (settings && catalog.length) renderProviders();
+  });
   quotaOrb.onUpdate?.((state) => {
     updateState = state;
     if (settings) renderUpdates();
@@ -1010,7 +1202,9 @@
     quotaOrb.getSettings(),
     fetch('/api/providers').then((r) => r.json()),
     quotaOrb.getAppInfo(),
-  ]).then(([s, c, info]) => {
+    quotaOrb.getProviderState(),
+  ]).then(([s, c, info, states]) => {
+    providerStates = states;
     settings = s;
     catalog = c;
     visibility(!!info.widgetVisible);
@@ -1027,6 +1221,6 @@
       renderUpdates();
     });
     if (!settings.providers.some((provider) => provider.enabled))
-      document.getElementById('setup').scrollIntoView();
+      location.hash = 'setup';
   });
 })();

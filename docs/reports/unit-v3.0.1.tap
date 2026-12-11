@@ -1,0 +1,478 @@
+TAP version 13
+# Subtest: expired windows never manufacture 100 percent or a future reset
+ok 1 - expired windows never manufacture 100 percent or a future reset
+  ---
+  duration_ms: 5.0261
+  type: 'test'
+  ...
+# Subtest: observed zero and 100 remain valid while missing numbers display a dash
+ok 2 - observed zero and 100 remain valid while missing numbers display a dash
+  ---
+  duration_ms: 0.493
+  type: 'test'
+  ...
+# Subtest: history records source time once per provider, not poll time
+ok 3 - history records source time once per provider, not poll time
+  ---
+  duration_ms: 7.037
+  type: 'test'
+  ...
+# Subtest: missing, legacy, single-sample, and reset-mixed daily baselines are unavailable
+ok 4 - missing, legacy, single-sample, and reset-mixed daily baselines are unavailable
+  ---
+  duration_ms: 1.7557
+  type: 'test'
+  ...
+# Subtest: projections require fresh, monotonic observations and remain inside the cycle
+ok 5 - projections require fresh, monotonic observations and remain inside the cycle
+  ---
+  duration_ms: 0.5567
+  type: 'test'
+  ...
+# Subtest: concurrent refreshes share an observation and the graph excludes older than seven days
+ok 6 - concurrent refreshes share an observation and the graph excludes older than seven days
+  ---
+  duration_ms: 11.8469
+  type: 'test'
+  ...
+# Subtest: a fresh five-hour-only Codex event is not discarded for missing weekly quota
+ok 7 - a fresh five-hour-only Codex event is not discarded for missing weekly quota
+  ---
+  duration_ms: 14.6533
+  type: 'test'
+  ...
+# Subtest: Claude cache preserves observation time and opt-out never launches the CLI
+ok 8 - Claude cache preserves observation time and opt-out never launches the CLI
+  ---
+  duration_ms: 3.6397
+  type: 'test'
+  ...
+# Subtest: alerts deduplicate thresholds within a cycle and do not reuse stale baselines
+ok 9 - alerts deduplicate thresholds within a cycle and do not reuse stale baselines
+  ---
+  duration_ms: 2.3897
+  type: 'test'
+  ...
+# Subtest: views reject older responses and renewal defaults preserve an explicit preference
+ok 10 - views reject older responses and renewal defaults preserve an explicit preference
+  ---
+  duration_ms: 2.643
+  type: 'test'
+  ...
+# Subtest: a provider can explicitly select weekly quota while Codex retains five hours
+ok 11 - a provider can explicitly select weekly quota while Codex retains five hours
+  ---
+  duration_ms: 0.4711
+  type: 'test'
+  ...
+# Subtest: a settings change during a query cannot publish the obsolete window selection
+ok 12 - a settings change during a query cannot publish the obsolete window selection
+  ---
+  duration_ms: 0.3877
+  type: 'test'
+  ...
+# Subtest: Antigravity selects Gemini windows and preserves real zero and 100
+ok 13 - Antigravity selects Gemini windows and preserves real zero and 100
+  ---
+  duration_ms: 1.4203
+  type: 'test'
+  ...
+# Subtest: Antigravity rejects missing, count-only, invalid and expired quotas
+ok 14 - Antigravity rejects missing, count-only, invalid and expired quotas
+  ---
+  duration_ms: 0.5103
+  type: 'test'
+  ...
+# Subtest: Antigravity only executes the usage subcommand and sanitizes errors
+ok 15 - Antigravity only executes the usage subcommand and sanitizes errors
+  ---
+  duration_ms: 4.2548
+  type: 'test'
+  ...
+# Subtest: Antigravity keeps weekly-only quota and never invents a five-hour window
+ok 16 - Antigravity keeps weekly-only quota and never invents a five-hour window
+  ---
+  duration_ms: 0.4293
+  type: 'test'
+  ...
+# Subtest: Antigravity coalesces failed reads and preserves the failure during cooldown
+ok 17 - Antigravity coalesces failed reads and preserves the failure during cooldown
+  ---
+  duration_ms: 0.7578
+  type: 'test'
+  ...
+# Subtest: Antigravity retains a real observation as stale on failure and recovers with a new source time
+ok 18 - Antigravity retains a real observation as stale on failure and recovers with a new source time
+  ---
+  duration_ms: 0.5937
+  type: 'test'
+  ...
+# Subtest: parseWeekly picks kind=weekly_all and converts used → remaining
+ok 19 - parseWeekly picks kind=weekly_all and converts used → remaining
+  ---
+  duration_ms: 10.2605
+  type: 'test'
+  ...
+# Subtest: parseWeekly tolerates missing data
+ok 20 - parseWeekly tolerates missing data
+  ---
+  duration_ms: 0.2525
+  type: 'test'
+  ...
+# Subtest: percent mode can be flipped to "remaining"
+ok 21 - percent mode can be flipped to "remaining"
+  ---
+  duration_ms: 0.3015
+  type: 'test'
+  ...
+# Subtest: local source never starts an account process and official-only refuses fallback
+ok 22 - local source never starts an account process and official-only refuses fallback
+  ---
+  duration_ms: 11.0172
+  type: 'test'
+  ...
+# Subtest: official account limits normalize 100/80 without interpreting credits as quota
+ok 23 - official account limits normalize 100/80 without interpreting credits as quota
+  ---
+  duration_ms: 0.9079
+  type: 'test'
+  ...
+# Subtest: official quota handshake only initializes and reads limits, never starts a turn
+ok 24 - official quota handshake only initializes and reads limits, never starts a turn
+  ---
+  duration_ms: 9.0852
+  type: 'test'
+  ...
+# Subtest: official quota failure has bounded timeout and sanitized errors
+ok 25 - official quota failure has bounded timeout and sanitized errors
+  ---
+  duration_ms: 20.4968
+  type: 'test'
+  ...
+# Subtest: lastRateLimits takes the LAST line and ignores junk
+ok 26 - lastRateLimits takes the LAST line and ignores junk
+  ---
+  duration_ms: 1.9563
+  type: 'test'
+  ...
+# Subtest: lastRateLimitEvent retains the event timestamp
+ok 27 - lastRateLimitEvent retains the event timestamp
+  ---
+  duration_ms: 0.3554
+  type: 'test'
+  ...
+# Subtest: weekly window is found by window_minutes, whichever slot holds it
+ok 28 - weekly window is found by window_minutes, whichever slot holds it
+  ---
+  duration_ms: 2.783
+  type: 'test'
+  ...
+# Subtest: expired reset waits for a fresh observation
+ok 29 - expired reset waits for a fresh observation
+  ---
+  duration_ms: 0.598
+  type: 'test'
+  ...
+# Subtest: no weekly window → noweekly
+ok 30 - no weekly window → noweekly
+  ---
+  duration_ms: 0.3166
+  type: 'test'
+  ...
+# Subtest: getCodexUsage reads the newest session file under CODEX_HOME
+ok 31 - getCodexUsage reads the newest session file under CODEX_HOME
+  ---
+  duration_ms: 10.7043
+  type: 'test'
+  ...
+# Subtest: electron doctor contains actionable recovery guidance
+ok 32 - electron doctor contains actionable recovery guidance
+  ---
+  duration_ms: 4.1743
+  type: 'test'
+  ...
+# Subtest: flyout respects two seconds outside, ignores focus changes, and cancels its fade on reopen
+ok 33 - flyout respects two seconds outside, ignores focus changes, and cancels its fade on reopen
+  ---
+  duration_ms: 3.9383
+  type: 'test'
+  ...
+# Subtest: colorFor thresholds (remaining %)
+ok 34 - colorFor thresholds (remaining %)
+  ---
+  duration_ms: 1.1489
+  type: 'test'
+  ...
+# Subtest: formatReset
+ok 35 - formatReset
+  ---
+  duration_ms: 0.4285
+  type: 'test'
+  ...
+# Subtest: clampPct / toEpochSeconds
+ok 36 - clampPct / toEpochSeconds
+  ---
+  duration_ms: 0.3704
+  type: 'test'
+  ...
+# Subtest: normal launch opens dashboard and --hidden stays silent
+ok 37 - normal launch opens dashboard and --hidden stays silent
+  ---
+  duration_ms: 1.0886
+  type: 'test'
+  ...
+# Subtest: selectable metrics preserve real 5 h and weekly windows
+ok 38 - selectable metrics preserve real 5 h and weekly windows
+  ---
+  duration_ms: 1.8335
+  type: 'test'
+  ...
+# Subtest: today and daily budget are explicitly derived
+ok 39 - today and daily budget are explicitly derived
+  ---
+  duration_ms: 0.4869
+  type: 'test'
+  ...
+# Subtest: projection stays unavailable with only two observations
+ok 40 - projection stays unavailable with only two observations
+  ---
+  duration_ms: 0.3109
+  type: 'test'
+  ...
+# Subtest: notifications fire only when remaining quota crosses a threshold
+ok 41 - notifications fire only when remaining quota crosses a threshold
+  ---
+  duration_ms: 2.2039
+  type: 'test'
+  ...
+# Subtest: OpenRouter requires an encrypted key and converts credits to remaining percent
+ok 42 - OpenRouter requires an encrypted key and converts credits to remaining percent
+  ---
+  duration_ms: 3.5988
+  type: 'test'
+  ...
+# Subtest: package metadata and lockfile describe the same application
+ok 43 - package metadata and lockfile describe the same application
+  ---
+  duration_ms: 2.2683
+  type: 'test'
+  ...
+# Subtest: registry dependency versions match their resolved tarballs
+ok 44 - registry dependency versions match their resolved tarballs
+  ---
+  duration_ms: 2.4161
+  type: 'test'
+  ...
+# Subtest: provider catalog has unique ids and explicit availability
+ok 45 - provider catalog has unique ids and explicit availability
+  ---
+  duration_ms: 1.3588
+  type: 'test'
+  ...
+# Subtest: unknown values cannot become 100 percent remaining
+ok 46 - unknown values cannot become 100 percent remaining
+  ---
+  duration_ms: 1.0887
+  type: 'test'
+  ...
+# Subtest: Claude seven_day and past reset
+ok 47 - Claude seven_day and past reset
+  ---
+  duration_ms: 0.5518
+  type: 'test'
+  ...
+# Subtest: HTTP server rejects foreign hosts, origins and mutations
+ok 48 - HTTP server rejects foreign hosts, origins and mutations
+  ---
+  duration_ms: 82.2686
+  type: 'test'
+  ...
+# Subtest: settings validation clamps values and rejects unknown providers
+ok 49 - settings validation clamps values and rejects unknown providers
+  ---
+  duration_ms: 2.7434
+  type: 'test'
+  ...
+# Subtest: provider colors are validated independently and preserve the legacy good color
+ok 50 - provider colors are validated independently and preserve the legacy good color
+  ---
+  duration_ms: 0.5651
+  type: 'test'
+  ...
+# Subtest: settings migrate and persist atomically
+ok 51 - settings migrate and persist atomically
+  ---
+  duration_ms: 8.3481
+  type: 'test'
+  ...
+# Subtest: v2 removes duplicate Gemini, derived main metrics, and ambiguous source modes
+ok 52 - v2 removes duplicate Gemini, derived main metrics, and ambiguous source modes
+  ---
+  duration_ms: 0.4534
+  type: 'test'
+  ...
+# Subtest: fresh installs are opt-in; existing explicit provider preferences survive
+ok 53 - fresh installs are opt-in; existing explicit provider preferences survive
+  ---
+  duration_ms: 0.4421
+  type: 'test'
+  ...
+# Subtest: per-provider window preferences are explicit, validated, and independent of the global metric
+ok 54 - per-provider window preferences are explicit, validated, and independent of the global metric
+  ---
+  duration_ms: 0.321
+  type: 'test'
+  ...
+# Subtest: stable versions compare numerically; wrong release origins and asset shapes are rejected
+ok 55 - stable versions compare numerically; wrong release origins and asset shapes are rejected
+  ---
+  duration_ms: 2.0963
+  type: 'test'
+  ...
+# Subtest: a newer verified update downloads with progress and opens only after an explicit install
+ok 56 - a newer verified update downloads with progress and opens only after an explicit install
+  ---
+  duration_ms: 46.9388
+  type: 'test'
+  ...
+# Subtest: checksum fallback accepts the release exact filename and refuses missing integrity data
+ok 57 - checksum fallback accepts the release exact filename and refuses missing integrity data
+  ---
+  duration_ms: 2.6188
+  type: 'test'
+  ...
+# Subtest: truncated, oversized and corrupt downloads never become installable
+ok 58 - truncated, oversized and corrupt downloads never become installable
+  ---
+  duration_ms: 13.2925
+  type: 'test'
+  ...
+# Subtest: tampering after verification blocks the installer and retains Windows intervention errors
+ok 59 - tampering after verification blocks the installer and retains Windows intervention errors
+  ---
+  duration_ms: 15.874
+  type: 'test'
+  ...
+# Subtest: redirects to another origin and API failures are handled without installing
+ok 60 - redirects to another origin and API failures are handled without installing
+  ---
+  duration_ms: 4.4116
+  type: 'test'
+  ...
+# Subtest: cancellation stops a download; equal or older releases never trigger a downgrade
+ok 61 - cancellation stops a download; equal or older releases never trigger a downgrade
+  ---
+  duration_ms: 48.2012
+  type: 'test'
+  ...
+# Subtest: window clamps keep every edge inside work area including negative monitor origins
+ok 62 - window clamps keep every edge inside work area including negative monitor origins
+  ---
+  duration_ms: 1.5586
+  type: 'test'
+  ...
+# Subtest: widget dimensions account for provider count, scale, and small displays
+ok 63 - widget dimensions account for provider count, scale, and small displays
+  ---
+  duration_ms: 2.2724
+  type: 'test'
+  ...
+# Subtest: details preserve compact width and orb screen position at every screen corner
+ok 64 - details preserve compact width and orb screen position at every screen corner
+  ---
+  duration_ms: 2.5375
+  type: 'test'
+  ...
+# Subtest: dragging detaches an anchor only after actual movement and preserves lock
+ok 65 - dragging detaches an anchor only after actual movement and preserves lock
+  ---
+  duration_ms: 248.513
+  type: 'test'
+  ...
+# Subtest: light theme keeps a white logo readable and compact scales remain available
+ok 66 - light theme keeps a white logo readable and compact scales remain available
+  ---
+  duration_ms: 1.798
+  type: 'test'
+  ...
+# Subtest: observed fractional quota remains visible and shares the same threshold color
+ok 67 - observed fractional quota remains visible and shares the same threshold color
+  ---
+  duration_ms: 0.383
+  type: 'test'
+  ...
+# Subtest: Spanish window labels distinguish weekly quota from an unreported five-hour window
+ok 68 - Spanish window labels distinguish weekly quota from an unreported five-hour window
+  ---
+  duration_ms: 0.2641
+  type: 'test'
+  ...
+# Subtest: the shared snapshot records history when only a five-hour observation is available
+ok 69 - the shared snapshot records history when only a five-hour observation is available
+  ---
+  duration_ms: 2.3671
+  type: 'test'
+  ...
+# Subtest: overview and widget omit disabled and unauthenticated providers even with an older enabled snapshot
+ok 70 - overview and widget omit disabled and unauthenticated providers even with an older enabled snapshot
+  ---
+  duration_ms: 0.7605
+  type: 'test'
+  ...
+# Subtest: review gates reject local, stale, expired, future and missing observations
+ok 71 - review gates reject local, stale, expired, future and missing observations
+  ---
+  duration_ms: 0.3001
+  type: 'test'
+  ...
+# Subtest: queue requires approval, serializes work, waits for quota and pauses after a review
+ok 72 - queue requires approval, serializes work, waits for quota and pauses after a review
+  ---
+  duration_ms: 9.4357
+  type: 'test'
+  ...
+# Subtest: cancel aborts the owned job and restart never resumes an approval
+ok 73 - cancel aborts the owned job and restart never resumes an approval
+  ---
+  duration_ms: 8.6142
+  type: 'test'
+  ...
+# Subtest: preferences exclude accounts, paths, prompts, startup and renewal permissions
+ok 74 - preferences exclude accounts, paths, prompts, startup and renewal permissions
+  ---
+  duration_ms: 1.6908
+  type: 'test'
+  ...
+# Subtest: history accepts five-hour-only observations and retains independent reset cycles
+ok 75 - history accepts five-hour-only observations and retains independent reset cycles
+  ---
+  duration_ms: 3.9193
+  type: 'test'
+  ...
+# Subtest: appearance profiles and notification rules are bounded and sanitized
+ok 76 - appearance profiles and notification rules are bounded and sanitized
+  ---
+  duration_ms: 0.8816
+  type: 'test'
+  ...
+# Subtest: automatic batches require a newer observation between tasks and exclude new jobs
+ok 77 - automatic batches require a newer observation between tasks and exclude new jobs
+  ---
+  duration_ms: 12.7409
+  type: 'test'
+  ...
+# Subtest: review executor passes restrictive CLI flags and sends the prompt through stdin
+ok 78 - review executor passes restrictive CLI flags and sends the prompt through stdin
+  ---
+  duration_ms: 6.089
+  type: 'test'
+  ...
+1..78
+# tests 78
+# suites 0
+# pass 78
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 578.8798

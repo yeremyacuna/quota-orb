@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const { clampBounds } = require('../src/windows/common');
 
-test('flyout closes outside or on blur, stays while hovered, and can reopen during its fade', async () => {
+test('flyout respects two seconds outside, ignores focus changes, and cancels its fade on reopen', async () => {
   let clock = 1,
     cursor = { x: 0, y: 0 },
     nextId = 0;
@@ -84,13 +84,19 @@ test('flyout closes outside or on blur, stays while hovered, and can reopen duri
       bounds.x + bounds.width <= 1278 &&
       bounds.y + bounds.height <= 718,
   );
-  cursor = { x: bounds.x + 1, y: bounds.y + 1 };
+  const bottom = bounds.y + bounds.height;
+  assert.equal(bounds.width, 320);
+  flyout.fitHeight(620);
+  assert.equal(win.getBounds().y + win.getBounds().height, bottom);
+  flyout.fitHeight(260);
+  assert.equal(win.getBounds().y + win.getBounds().height, bottom);
+  cursor = { x: win.getBounds().x + 1, y: win.getBounds().y + 1 };
   clock += 2000;
   for (const tick of intervals.values()) tick();
   assert.equal(timeouts.size, 0);
   cursor = { x: -100, y: -100 };
   for (const tick of intervals.values()) tick();
-  clock += 999;
+  clock += 1999;
   for (const tick of intervals.values()) tick();
   assert.equal(timeouts.size, 0);
   clock += 2;
@@ -101,6 +107,14 @@ test('flyout closes outside or on blur, stays while hovered, and can reopen duri
   assert.equal(timeouts.size, 0);
   assert.ok(win.messages.includes('flyout:opened'));
   win.emit('blur');
+  assert.equal(timeouts.size, 0);
+  flyout.keepOpen();
+  for (const tick of intervals.values()) tick();
+  clock += 1999;
+  for (const tick of intervals.values()) tick();
+  assert.equal(timeouts.size, 0);
+  clock += 2;
+  for (const tick of [...intervals.values()]) tick();
   assert.equal(timeouts.size, 1);
   for (const close of [...timeouts.values()]) close();
   assert.equal(flyout.win, null);

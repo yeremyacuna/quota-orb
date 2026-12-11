@@ -1,6 +1,10 @@
 # Configuration
 
-Reviewed against the 2.1.0 source on December 9, 2026 (America/Lima).
+The local 3.0.0 dashboard uses separate pages. Connections contains a provider selector and its account controls. Appearance contains independent application colors and widget settings, plus up to eight named profiles. App settings contains the configurable quick-panel timeout, per-provider alerts, portable preferences and optional Ctrl+Alt+O/D/Q shortcuts. The sidebar footer displays the version. See [Review queue](review-queue.md) for optional Codex execution.
+
+Preference export includes appearance, language, refresh/stale thresholds, window selection and notification rules. It excludes secrets, accounts/provider activation, paths, prompts, startup and shortcut permissions, and Claude renewal permission. Import uses a native file picker and explicit confirmation; existing excluded settings are preserved.
+
+Reviewed against the 2.2.0 source on December 9, 2026 (America/Lima).
 
 ## Dashboard
 
@@ -8,7 +12,7 @@ Open the desktop or Start-menu shortcut to show Dashboard. A normal second launc
 
 | Setting | Default and behavior |
 |---|---|
-| Main metric | Observed five-hour or weekly quota only. Derived daily metrics are no longer selectable. |
+| Main metric | Observed five-hour or weekly quota only. Each provider can use the global choice or an explicit window in its Window selector. Missing windows stay unavailable; no silent fallback. |
 | Providers | Codex, Claude, and Antigravity disabled initially. The in-app connection guide explains installation, sign-in, enabling, and checking. Existing explicit preferences survive upgrades. |
 | Refresh | 30 seconds, validated between 15 and 3,600 seconds. This checks quota, not application updates. Official Codex and Antigravity queries cache repeated reads for 30 seconds; local observations are a separate offline mode. No Codex model turn is started. |
 | Stale threshold | 30 minutes, configurable from 1 to 1,440 minutes. |
@@ -27,6 +31,8 @@ Quota checks run continuously. The validator clears the legacy paused flag; do n
 ## Hover, placement, and history
 
 Hover opens after 900 ms. Details use a separate, lazily created transparent window with the compact widget’s width, above or below as space permits. The original orb window never resizes or moves during opening/closing, preventing its old surface from flashing at the wrong position. Details fade for 220 ms and are destroyed after closing. The pointer can cross the small gap between windows; leaving both dismisses details after a short delay. Corner placement leaves two logical pixels at each edge, excluding the taskbar.
+
+The tray flyout is 320 logical pixels wide. Provider switches enable/disable tracking directly, the refresh button checks quota, and the prominent button shows/hides the widget. Position/appearance and history are collapsed initially; expanding them preserves the tray-side edge. An example with three providers measures 320 × 378 pixels at standard text scale.
 
 The tray flyout fades and closes on focus loss/outside click or after the pointer stays outside for one second. **Free** (Spanish: **Libre**) means no corner anchor: retain a manually chosen position. It does not mean screen center.
 
@@ -64,3 +70,11 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 Demo mode skips Claude account-state reads and the Codex session watcher. Combine it with capture mode, `QUOTA_ORB_NO_AUTOSTART=1`, and `QUOTA_ORB_NO_REFRESH=1` for isolated native visual checks. See the [image catalog](../images/catalog.md) for the isolated browser preview method.
 
 See [provider limitations](providers.md) for observation freshness and source availability.
+
+## Per-provider window preference
+
+`providerMetrics` stores optional `fiveHour` or `weekly` overrides keyed by provider ID. An absent key follows `primaryMetric`. For example, Antigravity can explicitly show Weekly when its current response contains no five-hour bucket; this never changes Codex’s selected window or invents a percentage. Window labels are localized consistently in Dashboard, widget, flyout, and tray tooltip. The user can change these choices independently of the app language.
+
+Windows 3.0.1 source uses a compact native-caption overlay without a visible window title. F11/F12 or the fullscreen button enter/leave fullscreen; Escape exits. The sidebar branding and bottom version remain. Overview follows the latest tracking settings and excludes unauthenticated providers. Connection errors remain in the provider configuration.
+
+In 3.0.2, ring/logo pickers preview while dragging and save when the color is committed. The normal ring color is overridden by warning and critical thresholds. Eight-provider cards reflow instead of sharing overflowing controls. Unsupported or unconfigured tracking switches remain disabled until connection verification.

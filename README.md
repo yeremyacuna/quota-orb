@@ -19,16 +19,21 @@ A private floating widget, configuration dashboard, and tray flyout for Windows 
 
 ---
 
+Local source version: **3.0.2**. See the [release verification](docs/reports/release-v3.0.2.md) for guarded provider activation, consistent Windows icons and responsive color controls. The test installation remains 3.0.1 for the in-app update test.
+
 ## What it does
 
-Quota Orb displays the usage that each provider actually exposes. For Codex, the main ring defaults to the real **five-hour** window and the smaller line shows the remaining weekly quota and reset time. The Dashboard selects observed five-hour or weekly quota. Estimates and projections are not displayed.
+Quota Orb displays the usage that each provider actually exposes. For Codex, the main ring defaults to the real **five-hour** window and the smaller line shows the remaining weekly quota and reset time. The Dashboard selects observed five-hour or weekly quota globally or explicitly per provider. A provider that reports only weekly quota can show that window without changing Codex’s five-hour selection. Estimates and projections are not displayed.
 
 - Opening the desktop or Start-menu shortcut opens the **Dashboard** and ensures the widget is running.
 - Windows login starts `--hidden`: widget and tray only, without opening the Dashboard.
 - Dashboard provides explicit Show, Hide, and Recover position controls. Closing widget details keeps the widget visible. Dashboard and tray windows release their renderers when closed.
-- Left-clicking the tray icon opens a compact **flyout** with refresh, visibility, position, opacity, local weekly history, and per-provider selection.
+- Left-clicking the tray icon opens a compact **flyout** with per-provider tracking switches, quota refresh and widget visibility. Position/opacity and seven-day history expand when needed. History selects weekly or five-hour observations. The flyout waits two seconds after pointer departure by default and remains open during Show/Hide actions.
 - Right-clicking the tray icon opens Show/Hide widget, Open Dashboard, and Quit.
 - Hovering for 900 ms opens a separate quota-details panel at the same width. The orb window never resizes; both remain within a two-logical-pixel edge margin.
+- Dashboard separates Overview, Connections, Appearance, App settings, Review queue, and Help. The connection dropdown shows one provider at a time. Application themes are independent from widget colors; profiles, per-provider alerts, optional shortcuts and safe preference import/export are available.
+- Provider tracking requires a supported reader and a verified connection. Unimplemented entries stay disabled; connection checks do not trigger Claude renewal.
+- The optional [Codex review queue](docs/guides/review-queue.md) runs explicitly approved read-only reviews when a fresh official five-hour quota meets the chosen threshold. A threshold cannot cap a running review’s consumption.
 - The in-app connection guide covers Codex, Claude, and Antigravity. Fresh profiles start with all providers and login startup disabled; upgrades preserve explicit choices.
 - App updates are checked on startup and every six hours (optional). The app offers download progress, verifies the release SHA-256, then opens the installer only on request.
 
@@ -36,7 +41,7 @@ The widget does not appear on the taskbar. It remembers its position, stays insi
 
 ## Preview
 
-The previews below render the current UI with fictitious data in a browser and a mocked Electron bridge. They do not verify native window or account behavior. See the [image catalog](docs/images/catalog.md) for provenance and archived captures.
+The dashboard overview preview uses the real Electron views with fictitious data. Other previews retain the earlier browser/mocked-bridge scenarios; they do not verify account behavior. See the [image catalog](docs/images/catalog.md) for provenance and archived captures.
 
 <div align="center">
 
@@ -88,7 +93,7 @@ The Anthropic OAuth usage endpoint is undocumented and may change. Claude is the
 
 ### Other providers
 
-Antigravity's official `agy usage --json` command supplies Gemini-group five-hour and weekly quotas without a model turn. Install and authenticate the official CLI separately, then enable **Antigravity** in Dashboard. Quota Orb discovers its standard per-user installation or `QUOTA_ORB_ANTIGRAVITY_EXECUTABLE`. The desktop application alone is not the CLI. See [Google's quota command documentation](https://antigravity.google/docs/cli/commands/usage/).
+Antigravity's official `agy usage --json` command supplies the Gemini-group quota windows currently reported by the CLI without a model turn. A missing five-hour bucket remains unavailable; select Weekly explicitly for that provider when weekly data is available. Install and authenticate the official CLI separately, then enable **Antigravity** in Dashboard. Quota Orb discovers its standard per-user installation or `QUOTA_ORB_ANTIGRAVITY_EXECUTABLE`. The desktop application alone is not the CLI. See [Google's quota command documentation](https://antigravity.google/docs/cli/commands/usage/).
 
 | Provider | Classification | Current behavior |
 |---|---|---|
@@ -149,6 +154,8 @@ Report vulnerabilities through [private vulnerability reporting](https://github.
 | `tools/` | Development utilities for secret checking, Electron diagnostics, and icon/logo generation. |
 
 ## Development
+For a native Windows UI regression pass with synthetic quotas, run `npm run test:desktop`. It uses an isolated profile, exercises dashboard fields and checks that unsent review drafts survive settings changes. It does not sign in or send model requests.
+
 
 Use Node.js **22 LTS** for the supported development path.
 

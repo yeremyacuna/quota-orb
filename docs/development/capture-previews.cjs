@@ -85,10 +85,23 @@ function usage() {
       weekly: { ...weekly, remaining: 90 },
       fiveHour: { ...fiveHour, remaining: 65 },
     });
+  if (scenario.weeklyOnly) {
+    const provider = result.providers.find(
+      (provider) => provider.id === 'antigravity',
+    );
+    if (provider) {
+      provider.fiveHour = { status: 'nodata' };
+      provider.weekly = { ...weekly, remaining: 98.2 };
+      provider.metric = { ...provider.weekly, label: 'week' };
+    }
+  }
   return result;
 }
 function bridge() {
   const previewSettings = structuredClone(settings);
+  if (scenario.language) previewSettings.behavior.language = scenario.language;
+  if (scenario.weeklyOnly)
+    previewSettings.providerMetrics.antigravity = 'weekly';
   if (scenario.theme) previewSettings.appearance.theme = scenario.theme;
   if (scenario.scale)
     previewSettings.appearance.widgetScale = Number(scenario.scale);
@@ -101,21 +114,24 @@ function bridge() {
   if (scenario.second)
     previewSettings.providers.push({ id: 'antigravity', enabled: true });
   return `const demoSettings=${JSON.stringify(previewSettings)};
-  const callbacks={};
+  const callbacks={};let mockVisible=false;
   window.quotaOrb={
+    jobsAction:async()=>({paused:true,automatic:false,jobs:[]}),onJobs:()=>()=>{},preferencesAction:async()=>false,
+    getProviderState:async()=>['codex','claude','antigravity','openrouter','grok','opencode','deepseek','mistral'].map(id=>({id,supported:['codex','claude','antigravity','openrouter'].includes(id),ready:['codex','antigravity'].includes(id),reason:['codex','antigravity'].includes(id)?'ok':'unsupported'})),checkProvider:async()=>({ready:false}),onProviderState:()=>()=>{},
     getSettings:async()=>demoSettings,saveSettings:async s=>s,resetSettings:async()=>demoSettings,
     getAppInfo:async()=>({version:${JSON.stringify(version)},encryptionAvailable:false}),
     getSetupState:async()=>[{id:'codex',installed:true},{id:'claude',installed:false},{id:'antigravity',installed:true}],setupAction:async()=>false,
-    getUpdateState:async()=>({phase:'available',currentVersion:'2.1.0',version:'2.2.0'}),updateAction:async()=>({phase:'disabled'}),onUpdate:()=>{},
+    getUpdateState:async()=>({phase:'available',currentVersion:'${version}',version:'3.1.0'}),updateAction:async()=>({phase:'disabled'}),onUpdate:()=>{},
     onWidgetVisibilityAnimation:fn=>{callbacks.visibility=fn},detailsReady:()=>callbacks.visibility?.(true),closeDetails:()=>{},
-    action:async()=>false,connectClaude:async()=>({launched:false}),connectGemini:async()=>({launched:false}),openAntigravity:async()=>({launched:false}),
+    toggleProvider:async(id,enabled)=>{demoSettings.providers.find(p=>p.id===id).enabled=enabled;return demoSettings},
+    action:async(name,value)=>{if(name==='showWidget')return mockVisible=true;if(name==='hideWidget')return mockVisible=false;if(name==='widgetState')return mockVisible;if(name==='refresh')return await(await fetch('/api/usage')).json();if(name==='toggleLockPosition'){demoSettings.behavior.lockPosition=!demoSettings.behavior.lockPosition;return demoSettings;}if(name==='setWidgetOpacity'){demoSettings.appearance.backgroundOpacity=value;return demoSettings;}return false;},connectClaude:async()=>({launched:false}),connectGemini:async()=>({launched:false}),openAntigravity:async()=>({launched:false}),
     saveProviderSecret:async()=>false,forgetProviderSecret:async()=>false,
     onSettings:()=>()=>{},onUsageRefresh:()=>()=>{},onUsage:()=>()=>{},
     onExpanded:fn=>{callbacks.expanded=fn},widgetHover:()=>{},widgetLayout:()=>{},dragStart:()=>{},dragMove:()=>{},dragEnd:()=>{}
   };
   window.addEventListener('load',()=>setTimeout(()=>{
     const p=new URLSearchParams(location.search);
-    if(p.get('section')) document.getElementById(p.get('section'))?.scrollIntoView();
+    if(p.get('section')) location.hash=p.get('section');
     if(p.has('expanded')) callbacks.expanded?.({phase:'open',expanded:true,compactHeight:128,alignBottom:p.has('up')});
     document.getElementById('widget')?.classList.add('close-visible');
     document.title='Quota Orb synthetic UI preview';
@@ -247,9 +263,65 @@ async function capture(name, route, width, height) {
     );
     if (section)
       await send('Runtime.evaluate', {
-        expression: `document.getElementById(${JSON.stringify(section)}).scrollIntoView({behavior:'instant',block:'start'})`,
+        expression: `location.hash=${JSON.stringify(section)}`,
       });
     await new Promise((r) => setTimeout(r, 400));
+    if (name.startsWith('flyout')) {
+      const measured = await send('Runtime.evaluate', {
+        expression:
+          "Math.ceil(document.querySelector('main').getBoundingClientRect().height)",
+        returnByValue: true,
+      });
+      const compactHeight = measured.result.value;
+      if (compactHeight > 430)
+        throw new Error('Flyout is unexpectedly tall: ' + compactHeight);
+      await send('Runtime.evaluate', {
+        expression:
+          "document.querySelector('[data-provider=codex]').click();true",
+      });
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const toggled = await send('Runtime.evaluate', {
+        expression:
+          "quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)",
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      if (toggled.result.value !== false)
+        throw new Error('Provider switch failed');
+      await send('Runtime.evaluate', {
+        expression:
+          "document.querySelector('[data-provider=codex]').click();document.getElementById('toggle').click();true",
+      });
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const visible = await send('Runtime.evaluate', {
+        expression:
+          "document.getElementById('toggle').getAttribute('aria-pressed')",
+        returnByValue: true,
+      });
+      if (visible.result.value !== 'true')
+        throw new Error('Quick widget visibility failed');
+      if (name === 'flyout-expanded')
+        await send('Runtime.evaluate', {
+          expression:
+            "document.getElementById('history-panel').open=true;document.getElementById('placement').open=true;true",
+        });
+      const heightResult = await send('Runtime.evaluate', {
+        expression:
+          "Math.ceil(document.querySelector('main').getBoundingClientRect().height)",
+        returnByValue: true,
+      });
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: heightResult.result.value,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      console.log(
+        'Verified compact height, provider switch and widget activation: ' +
+          compactHeight +
+          ' px',
+      );
+    }
     if (name.startsWith('single-')) {
       const geometry = await send('Runtime.evaluate', {
         expression: `JSON.stringify((()=>{const w=document.getElementById('widget').getBoundingClientRect();const r=document.querySelector('.ring').getBoundingClientRect();const b=document.getElementById('widget-close').getBoundingClientRect();const icon=document.querySelector('#widget-close svg').getBoundingClientRect();return {center:Math.abs(r.x+r.width/2-w.x-w.width/2),closeCenter:Math.abs(b.x+b.width/2-icon.x-icon.width/2),tooltip:!!document.querySelector('.provider[title]')}})())`,
@@ -304,7 +376,30 @@ server.listen(0, '127.0.0.1', async () => {
     await capture('dashboard-narrow', '/dashboard/?second=1', 640, 850);
     await capture('widget', '/widget/?second=1', 256, 128);
     await capture('widget-hover', '/widget/?details=1&second=1', 256, 380);
-    await capture('flyout', '/flyout/?second=1', 360, 660);
+    await capture(
+      'flyout',
+      '/flyout/?second=1&weeklyOnly=1&language=es',
+      320,
+      430,
+    );
+    await capture(
+      'flyout-expanded',
+      '/flyout/?second=1&weeklyOnly=1&language=es',
+      320,
+      650,
+    );
+    await capture(
+      'dashboard-spanish',
+      '/dashboard/?second=1&weeklyOnly=1&language=es&section=providers',
+      1100,
+      850,
+    );
+    await capture(
+      'widget-mixed-windows',
+      '/widget/?second=1&weeklyOnly=1&language=es',
+      256,
+      128,
+    );
     await capture('single-light', '/widget/?theme=light&radius=0', 128, 128);
     await capture('single-large', '/widget/?scale=2&radius=32', 256, 256);
     await capture('two-horizontal', '/widget/?second=1', 256, 128);

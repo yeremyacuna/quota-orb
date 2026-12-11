@@ -71,3 +71,62 @@ test('Antigravity only executes the usage subcommand and sanitizes errors', asyn
     (error) => !error.message.includes('sensitive'),
   );
 });
+
+test('Antigravity keeps weekly-only quota and never invents a five-hour window', () => {
+  const payload = fixture(0.9825);
+  payload.command.data.groups[1].buckets =
+    payload.command.data.groups[1].buckets.filter(
+      (bucket) => bucket.window === 'weekly',
+    );
+  const value = normalizeUsage(payload, 123, 1000);
+  assert.equal(value.status, 'ok');
+  assert.equal(value.fiveHour.status, 'nodata');
+  assert.equal(value.weekly.remaining, 98.25);
+});
+
+test('Antigravity coalesces failed reads and preserves the failure during cooldown', async () => {
+  const { createUsageReader } = require('../src/providers/antigravity');
+  let calls = 0;
+  const reader = createUsageReader({
+    clock: () => 1000,
+    resolve: () => '/test/agy',
+    read: async () => {
+      calls++;
+      throw new Error('private upstream detail');
+    },
+  });
+  const settings = { behavior: { staleMinutes: 30 } };
+  const results = await Promise.all([reader(settings), reader(settings)]);
+  assert.equal(calls, 1);
+  assert.equal(results[0].status, 'unavailable');
+  assert.equal(results[1].status, 'unavailable');
+  assert.equal((await reader(settings)).hint, results[0].hint);
+  assert.equal(calls, 1);
+});
+
+test('Antigravity retains a real observation as stale on failure and recovers with a new source time', async () => {
+  const { createUsageReader } = require('../src/providers/antigravity');
+  let clock = 1000,
+    fail = false;
+  const reader = createUsageReader({
+    clock: () => clock,
+    resolve: () => '/test/agy',
+    read: async () => {
+      if (fail) throw new Error('offline');
+      return fixture(0.72);
+    },
+  });
+  const settings = { behavior: { staleMinutes: 30 } };
+  const first = await reader(settings);
+  fail = true;
+  clock += 31000;
+  const stale = await reader(settings);
+  assert.equal(stale.weekly.remaining, 72);
+  assert.equal(stale.updatedAt, first.updatedAt);
+  assert.equal(stale.stale, true);
+  fail = false;
+  clock += 31000;
+  const fresh = await reader(settings);
+  assert.equal(fresh.stale, false);
+  assert.equal(fresh.updatedAt, clock);
+});

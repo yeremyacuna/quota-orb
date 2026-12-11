@@ -1,7 +1,10 @@
 'use strict';
 const path = require('node:path');
 const { Tray, Menu, nativeImage } = require('electron');
-function createTray({ widget, dashboard, flyout, onQuit }) {
+const usageText = require('./ui/shared/usage-state');
+function createTray({ widget, dashboard, flyout, onQuit, settingsStore }) {
+  const language = () => settingsStore?.get().behavior.language || 'en';
+  const words = (english, spanish) => (language() === 'es' ? spanish : english);
   const tray = new Tray(
     nativeImage.createFromPath(
       path.join(__dirname, '..', 'assets', 'tray.png'),
@@ -10,13 +13,21 @@ function createTray({ widget, dashboard, flyout, onQuit }) {
   const menu = () =>
     Menu.buildFromTemplate([
       {
-        label: widget.win.isVisible() ? 'Hide widget' : 'Show widget',
+        label: widget.win.isVisible()
+          ? words('Hide widget', 'Ocultar widget')
+          : words('Show widget', 'Mostrar widget'),
         click: () => (widget.win.isVisible() ? widget.hide() : widget.show()),
       },
-      { label: 'Recover widget position', click: () => widget.recover() },
-      { label: 'Open Dashboard', click: dashboard },
+      {
+        label: words('Recover widget position', 'Recuperar posición'),
+        click: () => widget.recover(),
+      },
+      {
+        label: words('Open dashboard', 'Abrir configuración'),
+        click: dashboard,
+      },
       { type: 'separator' },
-      { label: 'Quit', click: onQuit },
+      { label: words('Quit', 'Salir'), click: onQuit },
     ]);
   tray.on('click', () => flyout.showNear(tray.getBounds()));
   if (process.platform === 'linux') tray.setContextMenu(menu());
@@ -25,14 +36,26 @@ function createTray({ widget, dashboard, flyout, onQuit }) {
   return {
     tray,
     update(data) {
-      const value = data.providers
-        ?.filter((p) => p.enabled && p.metric?.status === 'ok')
-        .map(
-          (p) =>
-            `${p.name}: ${p.stale ? 'stale ' : ''}${Math.floor(p.metric.remaining)}%`,
-        )
+      const value = data?.providers
+        ?.filter((provider) => provider.enabled && provider.status !== 'noauth')
+        .map((provider) => {
+          const metric = usageText.metric(provider);
+          const label = usageText.windowLabel(metric.label, language());
+          const value =
+            metric.status === 'ok'
+              ? usageText.percentage(provider)
+              : usageText.statusText(provider, language());
+          return (
+            provider.name +
+            ' (' +
+            label +
+            '): ' +
+            (provider.stale ? words('stale ', 'obsoleto ') : '') +
+            value
+          );
+        })
         .join(' · ');
-      tray.setToolTip(value || 'Quota Orb');
+      tray.setToolTip((value || 'Quota Orb').slice(0, 127));
     },
   };
 }

@@ -95,3 +95,17 @@ test('fresh installs are opt-in; existing explicit provider preferences survive'
   assert.equal(existing.behavior.launchAtLogin, true);
   assert.equal(existing.behavior.checkUpdates, false);
 });
+
+test('per-provider window preferences are explicit, validated, and independent of the global metric', () => {
+  const settings = validateSettings({
+    primaryMetric: 'fiveHour',
+    providerMetrics: {
+      antigravity: 'weekly',
+      codex: 'automatic',
+      evil: 'weekly',
+    },
+  });
+  assert.equal(settings.primaryMetric, 'fiveHour');
+  assert.deepEqual(settings.providerMetrics, { antigravity: 'weekly' });
+  assert.deepEqual(validateSettings().providerMetrics, {});
+});

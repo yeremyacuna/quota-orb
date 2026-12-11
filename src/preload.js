@@ -6,6 +6,17 @@ const on = (channel, fn) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 contextBridge.exposeInMainWorld('quotaOrb', {
+  preferencesAction: (action) =>
+    ipcRenderer.invoke('preferences:action', action),
+  jobsAction: (action, value = {}) =>
+    ipcRenderer.invoke('jobs:action', { ...value, action }),
+  onJobs: (fn) => on('jobs:changed', fn),
+  onDashboardFullscreen: (fn) => on('dashboard:fullscreen', fn),
+  getProviderState: () => ipcRenderer.invoke('providers:state'),
+  checkProvider: (id) => ipcRenderer.invoke('providers:check', id),
+  onProviderState: (fn) => on('providers:state', fn),
+  toggleProvider: (id, enabled) =>
+    ipcRenderer.invoke('provider:toggle', { id, enabled: !!enabled }),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (value) => ipcRenderer.invoke('settings:set', value),
   resetSettings: () => ipcRenderer.invoke('settings:reset'),

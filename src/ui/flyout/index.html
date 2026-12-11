@@ -13,76 +13,73 @@
         <img
           class="brand-icon"
           src="/assets/app.png"
-          alt="Quota Orb"
-          width="30"
-          height="30"
+          alt=""
+          width="24"
+          height="24"
         />
-        <div>
-          <strong>Quota Orb</strong><span id="state">Live · automatic</span>
-        </div>
-        <button id="close" aria-label="Close">
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="m6 6 8 8M14 6l-8 8" />
-          </svg>
+        <div><strong>Quota Orb</strong><span id="state"></span></div>
+        <button id="refresh" class="icon-button" aria-label="Refresh quota">
+          <svg viewBox="0 0 20 20">
+            <path d="M16 7a6 6 0 1 0 .2 5M16 3v4h-4" />
+          </svg></button
+        ><button id="close" class="icon-button" aria-label="Close">
+          <svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8" /></svg>
         </button>
       </header>
-      <section id="summaries"></section>
-      <div class="quick">
-        <button id="toggle">Show / hide widget</button
-        ><button id="lock">Lock position</button>
-        <button id="recover">Recover position</button>
-      </div>
-      <label class="opacity"
-        ><span id="opacity-label">Widget opacity</span
-        ><input id="opacity" type="range" min="0" max="1" step=".05"
-      /></label>
-      <div class="anchor">
-        <span id="anchor-label">Anchor</span
-        ><button data-anchor="top-left" aria-label="Top left">
-          <svg viewBox="0 0 20 20">
-            <path d="M4 10V4h6M4 4l11 11" />
-          </svg></button
-        ><button data-anchor="top-right" aria-label="Top right">
-          <svg viewBox="0 0 20 20">
-            <path d="M16 10V4h-6M16 4L5 15" />
-          </svg></button
-        ><button data-anchor="none" aria-label="No anchor">
-          <svg viewBox="0 0 20 20">
-            <rect x="5" y="5" width="10" height="10" rx="2" />
-          </svg></button
-        ><button data-anchor="bottom-left" aria-label="Bottom left">
-          <svg viewBox="0 0 20 20">
-            <path d="M4 10v6h6M4 16L15 5" />
-          </svg></button
-        ><button data-anchor="bottom-right" aria-label="Bottom right">
-          <svg viewBox="0 0 20 20"><path d="M16 10v6h-6M16 16L5 5" /></svg>
-        </button>
-      </div>
-      <section>
-        <div class="section-head">
-          <strong id="history-title">Last 7 days</strong
-          ><span id="history-source">Local snapshots</span>
+      <p id="message" role="status" hidden></p>
+      <section id="summaries" aria-label="Providers"></section>
+      <button id="toggle" class="widget-toggle" aria-pressed="false"></button>
+      <details id="placement">
+        <summary id="placement-label">Position and appearance</summary>
+        <div class="placement-content">
+          <div class="quick">
+            <button id="lock"></button><button id="recover"></button>
+          </div>
+          <label class="opacity"
+            ><span id="opacity-label"></span
+            ><input id="opacity" type="range" min="0" max="1" step=".05"
+          /></label>
+          <div class="anchor">
+            <span id="anchor-label"></span
+            ><button data-anchor="top-left" aria-label="Top left">
+              <svg viewBox="0 0 20 20">
+                <path d="M4 10V4h6M4 4l11 11" />
+              </svg></button
+            ><button data-anchor="top-right" aria-label="Top right">
+              <svg viewBox="0 0 20 20">
+                <path d="M16 10V4h-6M16 4L5 15" />
+              </svg></button
+            ><button data-anchor="none" aria-label="No anchor"></button
+            ><button data-anchor="bottom-left" aria-label="Bottom left">
+              <svg viewBox="0 0 20 20">
+                <path d="M4 10v6h6M4 16L15 5" />
+              </svg></button
+            ><button data-anchor="bottom-right" aria-label="Bottom right">
+              <svg viewBox="0 0 20 20"><path d="M16 10v6h-6M16 16L5 5" /></svg>
+            </button>
+          </div>
         </div>
+      </details>
+      <details id="history-panel">
+        <summary id="history-title">Last 7 days</summary>
         <label class="history-provider"
-          ><span id="history-label">Weekly remaining</span
-          ><select id="history-provider" aria-label="History provider"></select
-        ></label>
-        <svg
+          ><span id="history-label"></span
+          ><select
+            id="history-provider"
+            aria-label="History provider"
+          ></select></label
+        ><select id="history-window" aria-label="Quota window">
+          <option value="weekly">Semanal / Weekly</option>
+          <option value="fiveHour">5 h</option></select
+        ><svg
           id="history"
           viewBox="0 0 320 100"
           role="img"
           aria-label="Seven day quota history"
         ></svg>
-        <p id="history-note">Actual local observations, not a forecast.</p>
-      </section>
-      <button id="dashboard" class="dashboard">Open Dashboard</button>
+        <p id="history-note"></p>
+      </details>
+      <button id="dashboard" class="dashboard"></button>
     </main>
     <script src="/shared/usage-state.js"></script>
     <script src="/shared/logos.js"></script>
