@@ -94,13 +94,18 @@ app.whenReady().then(async () => {
     await wait(450);
     assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)"), true);
     await capture('connection-verified.png');
+    // Logo controls follow the selected provider under Connections.
+    assert.equal(await evaluate("!!document.querySelector('#appearance [data-logo-variant]')"), false);
+    await evaluate("document.getElementById('setup-provider').value='antigravity';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
+    assert.equal(await evaluate("document.querySelectorAll('#connection-logo [data-logo-variant]').length"), 3);
+    assert.equal(await evaluate("!!document.querySelector('#open-support svg path')"), true);
     // Logo selection persists without enabling another provider or changing its quota window.
     await evaluate("document.querySelector('[data-logo-provider=antigravity][data-logo-variant=antigravity]').click();true");
     await wait(650);
     const logoSettings = await evaluate('quotaOrb.getSettings()');
     assert.equal(logoSettings.appearance.providerLogos.antigravity, 'antigravity');
     assert.equal(logoSettings.providerMetrics.antigravity, 'weekly');
-    await evaluate("document.querySelector('[data-logo-provider=claude][data-logo-variant=claudecode]').click();true");
+    await evaluate("document.getElementById('setup-provider').value='claude';document.getElementById('setup-provider').dispatchEvent(new Event('change'));document.querySelector('[data-logo-provider=claude][data-logo-variant=claudecode]').click();true");
     await wait(650);
     assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.appearance.providerLogos.claude)"), 'claudecode');
     assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);

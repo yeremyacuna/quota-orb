@@ -1430,23 +1430,6 @@ button:disabled {
 #support-project { margin-top: 18px; }
 
 /* Provider marks keep a fixed drawing box even when their shapes differ. */
-.logo-variants
-{
-  margin-top: 24px;
-}
-.logo-variant-grid
-{
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 12px;
-}
-.logo-variant-card
-{
-  min-width: 0;
-  border: 1px solid var(--qo-line, #44505c);
-  border-radius: 12px;
-  padding: 14px;
-}
 .logo-variant-options
 {
   display: grid;
@@ -1479,4 +1462,63 @@ button:disabled {
 {
   border-color: var(--app-accent, #34d399);
   background: #148f8022;
+}
+
+/* Connection-specific identity stays beside the selected provider. */
+#connection-logo
+{
+  margin: 18px 0;
+}
+.connection-logo-picker
+{
+  max-width: 560px;
+  padding: 14px;
+  border: 1px solid var(--qo-border);
+  border-radius: 12px;
+}
+.connection-logo-picker > summary
+{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.connection-logo-picker > summary::after
+{
+  content: '⌄';
+  margin-left: auto;
+}
+.connection-logo-picker small
+{
+  display: block;
+  color: var(--qo-muted);
+  margin-top: 5px;
+}
+.connection-logo-mark svg,
+#support-logo svg
+{
+  width: 26px;
+  height: 26px;
+  display: block;
+  flex-shrink: 0;
+}
+.connection-logo-picker > p
+{
+  margin-top: 14px;
+  line-height: 1.65;
+}
+#support-project
+{
+  margin-block: 20px;
+}
+#support-logo
+{
+  color: #ff6433;
+  flex-shrink: 0;
+}
+#support-project > p
+{
+  margin-top: 12px;
+  max-width: 65ch;
 }

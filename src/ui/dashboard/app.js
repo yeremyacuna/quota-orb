@@ -564,29 +564,43 @@
     );
     paintProviderLogos();
   }
-  function logoVariantControls()
+  function renderConnectionLogo()
   {
+    const root = document.getElementById('connection-logo');
+    const id = document.getElementById('setup-provider').value || 'codex';
     const names = { codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity' };
-    const cards = Object.entries(names).map(([id, name]) =>
+    const options = QuotaLogos.options(id);
+    const current = options.find((option) => option.id === settings.appearance.providerLogos[id]) || options[0];
+    const expanded = root.querySelector('details')?.open;
+    const buttons = options.map((option) =>
     {
-      const options = QuotaLogos.options(id);
-      if (options.length < 2) return '';
-      const current = settings.appearance.providerLogos[id];
-      const buttons = options.map((option) =>
-      {
-        const active = option.id === current;
-        return '<button type="button" data-logo-provider="' + id +
-          '" data-logo-variant="' + option.id + '" aria-pressed="' + active + '">' +
-          QuotaLogos.svg(id, option.label, option.id) + '<span>' + option.label + '</span></button>';
-      }).join('');
-      return '<article class="logo-variant-card" data-id="' + id + '"><strong>' + name +
-        '</strong><div class="logo-variant-options">' + buttons + '</div></article>';
+      const active = option.id === current.id;
+      return '<button type="button" data-logo-provider="' + id +
+        '" data-logo-variant="' + option.id + '" aria-pressed="' + active + '">' +
+        QuotaLogos.svg(id, option.label, option.id) + '<span>' + option.label + '</span></button>';
     }).join('');
 
-    return '<div class="logo-variants"><strong>' + words('Choose provider logos', 'Elegir logos por proveedor') +
-      '</strong><p>' + words('Visual identity only. Your connection and quota source stay the same.',
+    root.innerHTML = '<details class="connection-logo-picker"' + (expanded ? ' open' : '') +
+      '><summary><span class="connection-logo-mark">' + QuotaLogos.svg(id, names[id]) +
+      '</span><span>' + words('Logo for ', 'Logo de ') + names[id] +
+      '<small>' + current.label + ' · ' + words('Choose drawing', 'Elegir dibujo') +
+      '</small></span></summary><p>' + words('Visual identity only. Your connection and quota source stay the same.',
       'Solo cambia el dibujo. La conexión y la fuente de cuota se mantienen.') +
-      '</p><div class="logo-variant-grid">' + cards + '</div></div>';
+      '</p><div class="logo-variant-options">' + buttons + '</div>' +
+      (options.length === 1 ? '<p>' + words('This provider currently has one bundled drawing.',
+      'Este proveedor tiene un solo dibujo disponible actualmente.') + '</p>' : '') + '</details>';
+
+    root.querySelector('.connection-logo-mark').style.color = settings.appearance.providerLogoColors[id];
+    for (const button of root.querySelectorAll('[data-logo-variant]'))
+    {
+      button.onclick = () =>
+      {
+        settings.appearance.providerLogos[id] = button.dataset.logoVariant;
+        root.querySelector('details').open = false;
+        render();
+        scheduleSave();
+      };
+    }
   }
 
   function renderProviderColors()
@@ -628,17 +642,7 @@
             '"></label></div></article>',
         )
         .join('') +
-      '</div>' + logoVariantControls();
-    for (const button of root.querySelectorAll('[data-logo-variant]'))
-    {
-      button.onclick = () =>
-      {
-        settings.appearance.providerLogos[button.dataset.logoProvider] = button.dataset.logoVariant;
-        render();
-        scheduleSave();
-      };
-    }
-
+      '</div>';
     for (const input of root.querySelectorAll('input[type=color]')) {
       input.oninput = () => {
         const id = input.dataset.providerColor || input.dataset.logoColor;
@@ -792,6 +796,7 @@
   function render()
   {
     QuotaLogos.setVariants(settings?.appearance.providerLogos);
+    document.getElementById('support-logo').innerHTML = QuotaLogos.svg('kofi', 'Ko-fi');
     explainTheme();
     translate();
     bind();
@@ -871,7 +876,9 @@
   function label(id, english, spanish) {
     document.getElementById(id).textContent = words(english, spanish);
   }
-  function renderGuide() {
+  function renderGuide()
+  {
+    renderConnectionLogo();
     label('setup-nav', 'Connection guide', 'Guía de conexión');
     label('setup-title', 'Connect your providers', 'Conecta tus proveedores');
     label(

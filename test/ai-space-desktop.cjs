@@ -108,6 +108,11 @@ app.whenReady().then(async () => {
         "document.documentElement.scrollWidth>innerWidth || document.querySelector('main').scrollWidth>document.querySelector('main').clientWidth",
       );
       assert.equal(overflow, false, 'overflow ' + width);
+      const spacing = await evaluate("(()=>{const note=document.querySelector('.ai-storage-note');const layout=document.querySelector('.ai-layout');const heading=document.querySelector('.ai-heading');const badge=document.querySelector('.ai-private');return {gap:layout.getBoundingClientRect().top-note.getBoundingClientRect().bottom,headingGap:parseFloat(getComputedStyle(heading).gap),lineHeight:parseFloat(getComputedStyle(note).lineHeight)/parseFloat(getComputedStyle(note).fontSize),badgeInside:badge.getBoundingClientRect().right<=heading.getBoundingClientRect().right+1}})()");
+      assert.ok(spacing.gap >= 16, 'storage note needs breathing room at ' + width);
+      assert.ok(spacing.headingGap >= 16, 'heading spacing at ' + width);
+      assert.ok(spacing.lineHeight >= 1.6, 'readable note at ' + width);
+      assert.equal(spacing.badgeInside, true, 'history badge fits at ' + width);
       layouts.push(width);
     }
     dashboard.setSize(1400, 900);

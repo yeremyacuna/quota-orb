@@ -1,6 +1,6 @@
 # Provider logo variants
 
-Version 3.2.1 adds visual choices under Customize > Choose provider logos.
+Version 3.2.2 places visual choices under Connections. Select a provider and expand its current logo to choose a bundled drawing. These controls are no longer under Customize.
 
 | Tracked provider | Available drawings | Existing default |
 |---|---|---|

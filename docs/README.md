@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for the local Quota Orb 3.2.1 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
+Documentation for the local Quota Orb 3.2.2 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
 
 | Read this | For |
 |---|---|
@@ -12,6 +12,7 @@ Documentation for the local Quota Orb 3.2.1 implementation, reviewed on December
 | [Privacy and security](guides/privacy-and-security.md) | Data-flow diagrams, local storage, permissions, updates and private reports. |
 | [AI Space](guides/ai-space.md) | Ask, review, generate files, permissions, provider clients and observed limits. |
 | [Review queue, legacy](guides/review-queue.md) | Historical 3.1.x Codex workflow and limitations. |
+| [3.2.2 connections and spacing](reports/verification-3.2.2.md) | Relocated logo picker, local Ko-fi mark and measured AI Space spacing. |
 | [3.2.1 logo choices verification](reports/verification-3.2.1.md) | Shared logo selection, preserved learning tools and native tests. |
 | [3.2.0 AI Space verification](reports/verification-3.2.0.md) | Real Codex generation, Antigravity responses, permission tests and limits. |
 | [3.0.3 responsive review](reports/responsive-v3.0.3.md) | Compact six-tile navigation, logo, keyboard access and native screenshots at seven widths. |

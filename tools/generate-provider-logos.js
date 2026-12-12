@@ -23,6 +23,7 @@ const providerPaths = {
   claudecode: icons.siClaudecode.path,
   anthropic: icons.siAnthropic.path,
   google: icons.siGoogle.path,
+  kofi: icons.siKofi.path,
   antigravity: antigravityPath,
   openrouter: icons.siOpenrouter.path,
   opencode: icons.siOpencode.path,

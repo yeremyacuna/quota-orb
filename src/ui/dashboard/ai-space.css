@@ -283,3 +283,66 @@
   font-size: 10px;
   color: var(--qo-muted);
 }
+
+/* Give explanations their own space before the task composer. */
+.ai-heading
+{
+  align-items: flex-start;
+  gap: 24px;
+}
+.ai-heading > div
+{
+  min-width: 0;
+  flex: 1;
+}
+.ai-heading p
+{
+  margin-top: 12px;
+  max-width: 66ch;
+  line-height: 1.7;
+}
+.ai-private
+{
+  flex-shrink: 0;
+  line-height: 1.6;
+}
+.ai-storage-note
+{
+  margin: 24px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid #40505e;
+  border-radius: 12px;
+  background: var(--app-surface, #111c29);
+  line-height: 1.75;
+}
+.ai-compose > label
+{
+  margin-block: 20px;
+}
+.ai-compose details > summary
+{
+  padding-block: 8px;
+}
+.ai-history-heading h3
+{
+  margin: 0 0 12px;
+}
+.ai-history-heading p,
+.ai-task > p
+{
+  margin-top: 12px;
+  line-height: 1.7;
+}
+.ai-task pre
+{
+  margin-top: 10px;
+  line-height: 1.65;
+}
+@media (max-width: 800px)
+{
+  .ai-heading
+  {
+    flex-direction: column;
+    gap: 16px;
+  }
+}
