@@ -61,3 +61,7 @@ Current previews were regenerated with synthetic data and no provider calls. `da
 ### 2.2 compact controls and Spanish examples
 
 Current browser fixtures include `flyout.png` (compact), `flyout-expanded.png`, `dashboard-spanish.png`, and `widget-mixed-windows.png`. They use fictitious quota and a mocked bridge; interaction checks exercise provider switches and widget activation. The future-update example is fictitious version 2.3.0. `flyout-native.png` is a native Electron crop with synthetic data. The real user’s account captures are not published here. Native geometry/lifecycle evidence is in `../reports/widget-motion-v22.json`.
+
+## README provider marks
+
+`providers/` contains eight local SVG marks used only by the root README. Codex, Claude, Antigravity, OpenRouter, OpenCode, DeepSeek and Mistral reuse the existing shared logo paths; Antigravity uses the existing Gemini mark. The Grok/xAI row uses the Simple Icons X mark. Each mark has the same 40-by-40 frame, a dark contrast background and a 24-by-24 drawing area. These files do not change the application's icons or imply an implemented quota integration. Provider trademarks remain with their owners.
