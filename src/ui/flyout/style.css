@@ -353,3 +353,6 @@ body[data-app-theme='light'] button {
   background: #e5ebf3;
   color: #172132;
 }
+
+/* Keep a saved tracking preference operable while its connection recovers. */
+.provider-switch.waiting input:checked + span { background: #64748b; }

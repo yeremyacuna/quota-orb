@@ -116,18 +116,13 @@
       : { id: configured.id, status: 'disabled' };
     const name = current?.name || configured.id;
     const state = providerStates.find((item) => item.id === configured.id);
-    const blocked = !state?.supported || (!configured.enabled && !state?.ready);
-    const checked =
-      configured.enabled &&
-      state?.supported &&
-      !['unchecked', 'noauth', 'missing-cli', 'unsupported'].includes(
-        state.reason,
-      );
+    const blocked = !state?.supported;
+    const checked = configured.enabled && state?.supported;
     return `<article class="summary ${configured.enabled ? '' : 'disabled'}" data-id="${configured.id}">
       <span class="logo">${QuotaLogos.svg(configured.id, name)}</span>
       <div><strong>${name}</strong><small>${summaryText(provider)}</small></div>
       <b>${configured.enabled ? QuotaUsage.percentage(provider) : '-'}</b>
-      <label class="provider-switch"><input type="checkbox" role="switch" data-provider="${configured.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} aria-label="${words('Enable ', 'Activar ') + name}"><span></span></label>
+      <label class="provider-switch ${checked && !state?.ready ? 'waiting' : ''}"><input type="checkbox" role="switch" data-provider="${configured.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} aria-label="${words('Enable ', 'Activar ') + name}"><span></span></label>
     </article>`;
   }
   function render() {
@@ -169,21 +164,29 @@
     });
     document.querySelectorAll('[data-provider]').forEach((control) => {
       control.onchange = async () => {
+        const requested = control.checked;
+        // Keep the switch off until the main process verifies the connection.
+        control.checked = settings.providers.find(
+          (provider) => provider.id === control.dataset.provider,
+        )?.enabled || false;
         control.disabled = true;
         try {
           const next = await quotaOrb.toggleProvider(
             control.dataset.provider,
-            control.checked,
+            requested,
           );
           if (!next) throw new Error('Toggle rejected');
           settings = next;
           render();
+          if (requested && !next.providers.find(
+            (provider) => provider.id === control.dataset.provider,
+          )?.enabled)
+            message('Connect the provider in Connections first.', 'Conecta primero el proveedor en Conexiones.');
         } catch {
           message(
             'Could not change provider. Try again.',
             'No se pudo cambiar el proveedor. Inténtalo de nuevo.',
           );
-          control.checked = !control.checked;
           control.disabled = false;
         }
       };

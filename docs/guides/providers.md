@@ -38,3 +38,9 @@ Before adding a live adapter, verify its supported source, authorization model, 
 ## Activation guard (3.0.2)
 
 Only implemented readers can be activated. Use Check connection after completing official sign-in or entering an OpenRouter management key. A successful read-only probe unlocks the tracking switch. Unsupported providers cannot be activated through the dashboard, flyout or a full settings write. Missing credentials/CLI disable tracking; network failures preserve a previously configured selection. Readiness probes never opt into Claude renewal. OpenRouter credits remain separate from five-hour and weekly quotas.
+
+## Codex refresh while working
+
+Account mode normally caches a successful query for 30 seconds. Session-file change notifications now request a fresh official query during activity, with a minimum five-second interval. The watcher uses file-change metadata only and does not read message content. Continuous writes no longer postpone refresh indefinitely. Failed account requests retain their 30-second backoff. Local mode still shows only recorded observations and cannot poll the account.
+
+Only percentages actually returned by Codex are displayed. If the service publishes the same value during a turn, the widget retains that value until a newer one is available; it never interpolates consumption. Codex quota is distinct from ordinary ChatGPT chat usage. The official protocol documents account/rateLimits/read and account/rateLimits/updated; it does not guarantee an account percentage update for each streamed token. See [Codex App Server](https://developers.openai.com/codex/app-server/).

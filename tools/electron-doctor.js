@@ -1,47 +1,54 @@
 'use strict';
 
 // Node.js modules for checking files and building paths.
-const fs = require('node:fs');
-const path = require('node:path');
+const fs = require('node:fs');  // files
+const path = require('node:path'); 
 
 const electronDirectory = path.join(__dirname, '..', 'node_modules', 'electron');
 const pathFile = path.join(electronDirectory, 'path.txt');
 
-// Electron uses a different executable path inside its macOS application bundle.
-let executableName = 'electron';
-if (process.platform === 'win32') {
-  executableName = 'electron.exe';
-} else if (process.platform === 'darwin') {
-  executableName = path.join('Electron.app', 'Contents', 'MacOS', 'Electron');
+// Electron uses a different executable path to application bundle.
+let executableName = 'electron';  /* LINUX */
+if (process.platform === 'win32') 
+{
+  executableName = 'electron.exe';  /* WINDOWS */
+} 
+else if (process.platform === 'darwin') 
+{
+  executableName = path.join('Electron.app', 'Contents', 'MacOS', 'Electron');  /* MACOS */
 }
 
-const executable = path.join(electronDirectory, 'dist', executableName);
-const pathFileExists = fs.existsSync(pathFile);
-const executableExists = fs.existsSync(executable);
-const installationIsComplete = pathFileExists && executableExists;
+const executable = path.join(electronDirectory, 'dist', executableName);  // set the path for the directory of executable
+const pathFileExists = fs.existsSync(pathFile); // exist?
+const executableExists = fs.existsSync(executable); // exist?
+const installationIsComplete = pathFileExists && executableExists; // correct installation
 
-if (installationIsComplete) {
+// Check in real time
+if (installationIsComplete) 
+{
   console.log(`Electron runtime OK (${process.version}).`);
   process.exit(0);
 }
 
 // Build the same message in separate, readable steps.
 let missingFiles = 'Missing: ';
-if (!pathFileExists) {
+if (!pathFileExists) 
+{
   missingFiles += 'node_modules/electron/path.txt ';
 }
-if (!executableExists) {
+if (!executableExists)
+{
   missingFiles += 'node_modules/electron/dist/electron executable';
 }
 
-const recoveryMessages = [
+// Information backup message
+const recoveryMessages = 
+[
   `Electron runtime is incomplete (${process.version}).`,
   missingFiles.trim(),
   'Recommended recovery:',
   '  1. Use Node.js 22 LTS.',
-  process.platform === 'win32'
-    ? '  2. Delete %LOCALAPPDATA%\\electron\\Cache if it contains a partial download.'
-    : '  2. Check the Electron download cache if a previous download was interrupted.',
+  process.platform === 'win32' ? '  2. Delete %LOCALAPPDATA%\\electron\\Cache if it contains a partial download.' : '  2. Check the Electron download cache if a previous download was interrupted.',
   '  3. Remove node_modules and run npm ci again.',
   '  4. If needed, run: node node_modules/electron/install.js',
 ];

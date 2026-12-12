@@ -51,7 +51,9 @@ function createActivationGuard({
         checks.set(id, result);
         return result;
       } catch {
-        return { ready: false, reason: 'unavailable' };
+        const result = { ready: false, reason: 'unavailable' };
+        if (generation === (generations.get(id) || 0)) checks.set(id, result);
+        return result;
       }
     })().finally(() => {
       if (pending.get(id) === request) pending.delete(id);
@@ -83,23 +85,22 @@ function createActivationGuard({
   }
   async function sanitize(candidate) {
     const previous = settingsStore.get();
+    const accepted = [];
     for (const provider of candidate.providers || []) {
+      const existing = previous.providers.find((item) => item.id === provider.id);
+      // Membership requires the same verified connection as activation, even when off.
+      if (!existing && !(await check(provider.id)).ready) continue;
+      accepted.push(provider);
       if (!provider.enabled) continue;
       if (!supported(provider.id)) {
         provider.enabled = false;
         continue;
       }
-      const known = checks.get(provider.id);
-      const wasEnabled = previous.providers.find(
-        (item) => item.id === provider.id,
-      )?.enabled;
-      if (
-        wasEnabled &&
-        !['noauth', 'missing-cli', 'unsupported'].includes(known?.reason)
-      )
-        continue;
+      // Preserve tracking across temporary auth/network failures; views show the failure.
+      if (existing?.enabled) continue;
       provider.enabled = (await check(provider.id)).ready;
     }
+    candidate.providers = accepted;
     return candidate;
   }
   async function persist(candidate) {

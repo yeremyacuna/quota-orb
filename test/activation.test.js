@@ -25,6 +25,15 @@ function usage() {
     fiveHour: { status: 'ok', remaining: 0, resetsAt: Date.now() / 1000 + 600 },
   };
 }
+
+test('unverified disabled additions are rejected; verified membership can be added while off', async () => {
+  const missing = fixture(async () => ({ status: 'noauth' }));
+  const rejected = await missing.sanitize({ providers: [{ id: 'claude', enabled: false }] });
+  assert.deepEqual(rejected.providers, []);
+  const connected = fixture(async () => usage());
+  const accepted = await connected.sanitize({ providers: [{ id: 'claude', enabled: false }] });
+  assert.deepEqual(accepted.providers, [{ id: 'claude', enabled: false }]);
+});
 test('unsupported and unconfigured providers cannot be enabled through a settings write', async () => {
   let calls = 0;
   const guard = fixture(async () => {
@@ -39,7 +48,7 @@ test('unsupported and unconfigured providers cannot be enabled through a setting
   });
   assert.deepEqual(
     settings.providers.map((provider) => provider.enabled),
-    [false, false],
+    [],
   );
   assert.equal(calls, 1);
   assert.equal(
@@ -57,7 +66,7 @@ test('activation probes never opt into Claude renewal and accept a genuine zero 
   });
   assert.equal(result.providers[0].enabled, true);
 });
-test('a lost credential is rechecked and failed activation stays off', async () => {
+test('a lost credential preserves tracking but cannot report a ready connection', async () => {
   const guard = fixture(async () => ({ status: 'noauth' }), {
     providers: [{ id: 'claude', enabled: true }],
     privacy: {},
@@ -66,7 +75,8 @@ test('a lost credential is rechecked and failed activation stays off', async () 
   const result = await guard.sanitize({
     providers: [{ id: 'claude', enabled: true }],
   });
-  assert.equal(result.providers[0].enabled, false);
+  assert.equal(result.providers[0].enabled, true);
+  assert.equal(guard.state().find((p) => p.id === 'claude').ready, false);
 });
 test('temporary network loss preserves a previously configured tracking preference', async () => {
   const guard = fixture(
@@ -133,4 +143,16 @@ test('replacing a key invalidates a pending old connection result', async () => 
     guard.state().find((provider) => provider.id === 'openrouter').ready,
     false,
   );
+});
+
+test('a failed verification clears an earlier ready state', async () => {
+  let fail = false;
+  const guard = fixture(async () => {
+    if (fail) throw new Error('offline');
+    return usage();
+  });
+  assert.equal((await guard.check('claude')).ready, true);
+  fail = true;
+  assert.equal((await guard.check('claude')).ready, false);
+  assert.equal(guard.state().find((p) => p.id === 'claude').ready, false);
 });

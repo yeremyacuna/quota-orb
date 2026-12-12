@@ -397,12 +397,7 @@
         : '';
     const state = providerState(p.id);
     const supported = canConnect(p);
-    const checked =
-      configured?.enabled &&
-      supported &&
-      !['noauth', 'missing-cli', 'unchecked'].includes(
-        state?.reason || 'unchecked',
-      );
+    const checked = configured?.enabled && supported;
     const blocked = !supported || (!checked && !state?.ready);
     const check =
       supported && !state?.ready
@@ -415,7 +410,7 @@
     const metricControl = ['codex', 'claude', 'antigravity'].includes(p.id)
       ? `<label class="provider-metric"><span>${settings.behavior.language === 'es' ? 'Ventana' : 'Window'}</span><select data-provider-metric="${p.id}" aria-label="${p.name} quota window"><option value="default">${settings.behavior.language === 'es' ? 'Configuración general' : 'Global setting'}</option><option value="fiveHour">5 h</option><option value="weekly">${settings.behavior.language === 'es' ? 'Semanal' : 'Weekly'}</option></select></label>`
       : '';
-    return `<article class="provider-row" data-id="${p.id}"><label class="switch"><input type="checkbox" data-provider="${p.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} title="${!supported ? words('Integration unavailable', 'Integración no disponible') : words('Configure and check the connection first', 'Configura y comprueba la conexión primero')}" aria-label="Enable ${p.name}"><span></span></label><div class="provider-name"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><strong>${p.name}</strong></div><div class="provider-meta"><span class="status ${status}">${friendlyStatus(current || p, status)}</span><p>${localizedHint(p)}${supported && configured?.enabled && current?.metric ? '<br>' + QuotaUsage.summary(current, settings.behavior.language) : ''}</p>${metricControl}</div><div class="actions">${key}${check}<button class="icon-btn move" data-move="up" aria-label="${tr('up')}" title="${tr('up')}">${arrow('up')}</button><button class="icon-btn move" data-move="down" aria-label="${tr('down')}" title="${tr('down')}">${arrow('down')}</button></div></article>`;
+    return `<article class="provider-row" data-id="${p.id}"><label class="switch ${checked && !state?.ready ? 'waiting' : ''}"><input type="checkbox" data-provider="${p.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} title="${!supported ? words('Integration unavailable', 'Integración no disponible') : words('Configure and check the connection first', 'Configura y comprueba la conexión primero')}" aria-label="Enable ${p.name}"><span></span></label><div class="provider-name"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><strong>${p.name}</strong></div><div class="provider-meta"><span class="status ${status}">${friendlyStatus(current || p, status)}</span><p>${localizedHint(p)}${supported && configured?.enabled && current?.metric ? '<br>' + QuotaUsage.summary(current, settings.behavior.language) : ''}</p>${metricControl}</div><div class="actions">${key}${check}<button class="icon-btn move" data-move="up" aria-label="${tr('up')}" title="${tr('up')}">${arrow('up')}</button><button class="icon-btn move" data-move="down" aria-label="${tr('down')}" title="${tr('down')}">${arrow('down')}</button></div></article>`;
   }
   function paintProviderLogos() {
     document.querySelectorAll('[data-id]').forEach((row) => {
@@ -436,10 +431,17 @@
     document.getElementById('catalog').innerHTML =
       catalog
         .filter((p) => !existing.has(p.id))
-        .map(
-          (p) =>
-            `<article class="catalog-card" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><span class="status ${p.availability}">${friendlyStatus(p, p.availability)}</span><p>${localizedHint(p)}</p></div><button class="primary add" data-add="${p.id}" ${canConnect(p) ? '' : 'disabled'}>${canConnect(p) ? tr('add') : words('No integration', 'Sin integración')}</button></article>`,
-        )
+        .map((p) => {
+          const supported = canConnect(p);
+          const ready = supported && providerState(p.id)?.ready;
+          const check = supported
+            ? `<button data-check-provider="${p.id}">${words('Check connection', 'Comprobar conexión')}</button>`
+            : '';
+          const key = p.requiresKey
+            ? `<button data-key="${p.id}">${words('Set key', 'Configurar clave')}</button>`
+            : '';
+          return `<article class="catalog-card" data-id="${p.id}"><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span><div><strong>${p.name}</strong><span class="status ${ready ? 'ok' : p.availability}">${ready ? tr('connected') : friendlyStatus(p, p.availability)}</span><p>${localizedHint(p)}</p></div><div class="actions">${key}${check}<button class="primary add" data-add="${p.id}" ${ready ? '' : 'disabled'} title="${words('Verify the connection before adding', 'Verifica la conexión antes de añadir')}">${supported ? tr('add') : words('No integration', 'Sin integración')}</button></div></article>`;
+        })
         .join('') ||
       `<p>${settings.behavior.language === 'es' ? 'Todos los proveedores ya están en la lista.' : 'All providers are already listed.'}</p>`;
     document.querySelectorAll('[data-provider]').forEach(
@@ -514,9 +516,19 @@
     );
     document.querySelectorAll('[data-add]').forEach(
       (el) =>
-        (el.onclick = () => {
-          settings.providers.push({ id: el.dataset.add, enabled: false });
-          scheduleSave();
+        (el.onclick = async () => {
+          el.disabled = true;
+          const result = await quotaOrb.checkProvider(el.dataset.add);
+          if (!result?.ready) {
+            toast(words('Connect the provider first.', 'Conecta primero el proveedor.'));
+            providerStates = await quotaOrb.getProviderState();
+            renderProviders();
+            return;
+          }
+          if (!settings.providers.some((p) => p.id === el.dataset.add))
+            settings.providers.push({ id: el.dataset.add, enabled: false });
+          settings = await quotaOrb.saveSettings(settings);
+          render();
         }),
     );
     document.querySelectorAll('[data-move]').forEach(
@@ -939,9 +951,7 @@
             : words('3. Enable', '3. Activar')) +
           '</button><button data-guide-check="' +
           id +
-          '" ' +
-          (enabled ? '' : 'disabled') +
-          '>' +
+          '">' +
           words('4. Check quota', '4. Comprobar cuota') +
           '</button></div></article>'
         );
@@ -1001,11 +1011,17 @@
       button.onclick = async () => {
         button.disabled = true;
         try {
+          // Disabled providers are excluded from refresh; probe this connection first.
+          const result = await quotaOrb.checkProvider(button.dataset.guideCheck);
+          providerStates = await quotaOrb.getProviderState();
           usage = await quotaOrb.action('refresh');
           renderProviders();
           statuses();
           preview();
           renderGuide();
+          toast(result?.ready
+            ? words('Connection verified. You can enable tracking.', 'Conexión verificada. Ya puedes activar el seguimiento.')
+            : words('Configure the official client or key, then retry.', 'Configura el cliente oficial o la clave y vuelve a comprobar.'));
         } catch {
           button.disabled = false;
           toast(

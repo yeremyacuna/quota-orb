@@ -226,13 +226,9 @@ async function refresh(force = false) {
   const next = settingsStore.get();
   let invalidActivation = false;
   for (const configured of next.providers) {
-    const observed = data.providers.find(
-      (provider) => provider.id === configured.id,
-    );
     if (
       configured.enabled &&
-      (!activationGuard.supported(configured.id) ||
-        ['noauth', 'missing-cli'].includes(observed?.status))
+      !activationGuard.supported(configured.id)
     ) {
       configured.enabled = false;
       invalidActivation = true;
@@ -927,7 +923,11 @@ if (primary)
       stopCodexWatch =
         process.env.QUOTA_ORB_DEMO === '1'
           ? () => {}
-          : watchCodexSessions(() => refresh(true).catch(() => {}));
+          : watchCodexSessions(() => {
+              if (settingsStore.get().providers.some(
+                (provider) => provider.id === 'codex' && provider.enabled,
+              )) refresh(true).catch(() => {});
+            });
       if (launchMode(process.argv) === 'dashboard') openDashboard();
       refresh(true).catch(() => {});
       if (process.env.QUOTA_ORB_CAPTURE_DIR)

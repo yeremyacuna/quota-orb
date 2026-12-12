@@ -27,7 +27,8 @@
     const selected = metric(provider);
     if (selected.status === 'expired')
       return es ? 'Esperando dato nuevo' : 'Waiting for new data';
-    if (provider.stale) return es ? 'Dato obsoleto' : 'Stale observation';
+    if (provider.stale)
+      return es ? 'Último dato; actualización pendiente' : 'Last quota; refresh pending';
     if (selected.status === 'ok')
       return es ? 'Dato observado' : 'Observed quota';
     if (

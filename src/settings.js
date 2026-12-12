@@ -3,12 +3,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 const DEFAULTS = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
   providers: [
     { id: 'codex', enabled: false },
-    { id: 'claude', enabled: false },
     { id: 'antigravity', enabled: false },
   ],
   primaryMetric: 'fiveHour',
@@ -234,6 +233,12 @@ function validateSettings(input = {}) {
 function migrateSettings(input) {
   if (!input || typeof input !== 'object') return clone(DEFAULTS);
   if (!input.schemaVersion) input = { ...input, schemaVersion: 1 };
+  // Older versions inserted Claude even when the user had never added it.
+  // Keep active connections; an inactive legacy entry remains available in the catalog.
+  if (input.schemaVersion < 4 && Array.isArray(input.providers))
+    input = { ...input, providers: input.providers.filter(
+      (provider) => provider.id !== 'claude' || provider.enabled,
+    ) };
   return validateSettings(input);
 }
 

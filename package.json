@@ -1,9 +1,10 @@
 {
   "name": "quota-orb",
-  "version": "3.0.3",
+  "version": "3.0.5",
   "description": "Desktop widget for observed AI account quotas and credits.",
   "homepage": "https://github.com/yeremyacuna/quota-orb",
   "main": "src/main.js",
+
   "scripts": {
     "postinstall": "node node_modules/electron/install.js && node tools/electron-doctor.js --postinstall",
     "doctor": "node tools/electron-doctor.js",
@@ -18,13 +19,16 @@
     "test:queue-desktop": "electron test/queue-desktop.cjs",
     "test:responsive": "electron test/dashboard-responsive.cjs"
   },
+
   "author": "yeremyacuna",
   "license": "MIT",
+  
   "devDependencies": {
     "electron": "^44.7.0",
     "electron-builder": "26.15.3",
     "simple-icons": "^16.34.0"
   },
+
   "build": {
     "appId": "com.yeremyacuna.quotaorb",
     "productName": "Quota Orb",
@@ -76,9 +80,11 @@
       }
     ]
   },
+
   "allowScripts": {
     "electron": true
   },
+
   "overrides": {
     "app-builder-lib": {
       "@electron/get": "5.1.0"

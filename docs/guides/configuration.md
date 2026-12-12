@@ -48,7 +48,9 @@ The tray graph selects a provider and shows only weekly observations from the la
 
 ## Local files
 
-Electron's `userData` directory contains `settings.json` (schema version 2), `history.json`, and separate encrypted `provider-secrets.json`. Settings writes use a temporary file and rename. History retains provider identifiers, timestamps, and remaining percentages for up to 30 days. Do not put keys in settings, `.env` files, or documentation.
+Electron's `userData` directory contains `settings.json` (schema version 4), `history.json`, and separate encrypted `provider-secrets.json`. Settings writes use a temporary file and rename. History retains provider identifiers, timestamps, and remaining percentages for up to 30 days. Do not put keys in settings, `.env` files, or documentation.
+
+Claude is available under **Add another provider**. Migration from older settings removes its inactive automatically inserted entry, while retaining active Claude connections. Adding any new provider requires a fresh successful quota check, including an addition with tracking disabled. The main-process guard also rejects unverified additions sent directly through IPC. Connection checks work while tracking is disabled; a quick-panel activation is verified before the switch turns on.
 
 Optional keys are entered in Dashboard and passed to the main process for `safeStorage` encryption. Saving fails when OS encryption is unavailable. Quota Orb reads Claude credentials from the official location but does not directly rewrite them; the official CLI may update its own storage during renewal.
 
@@ -78,3 +80,5 @@ See [provider limitations](providers.md) for observation freshness and source av
 Windows 3.0.1 source uses a compact native-caption overlay without a visible window title. F11/F12 or the fullscreen button enter/leave fullscreen; Escape exits. The sidebar branding and bottom version remain. Overview follows the latest tracking settings and excludes unauthenticated providers. Connection errors remain in the provider configuration.
 
 In 3.0.2, ring/logo pickers preview while dragging and save when the color is committed. The normal ring color is overridden by warning and critical thresholds. Eight-provider cards reflow instead of sharing overflowing controls. Unsupported or unconfigured tracking switches remain disabled until connection verification.
+
+A saved tracking preference is retained during a connection failure so recovery can happen automatically. Its switch is gray until verified again, and it can still be turned off. Green indicates a verified connection. An observed percentage is a provider snapshot; “Last quota; refresh pending” means refresh failed, while “Waiting for new data” means the quota window expired. These states do not themselves mean that the account was logged out.

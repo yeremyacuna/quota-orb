@@ -25,7 +25,7 @@ test('settings validation clamps values and rejects unknown providers', () => {
   assert.equal(value.appearance.providerColors.codex, '#34d399');
   assert.deepEqual(
     value.providers.map((p) => p.id),
-    ['codex', 'claude', 'antigravity'],
+    ['codex', 'antigravity'],
   );
 });
 
@@ -45,7 +45,7 @@ test('provider colors are validated independently and preserve the legacy good c
 test('settings migrate and persist atomically', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quota-orb-settings-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  assert.equal(migrateSettings({ primaryMetric: 'weekly' }).schemaVersion, 2);
+  assert.equal(migrateSettings({ primaryMetric: 'weekly' }).schemaVersion, 4);
   const store = createSettingsStore(dir);
   store.set({ ...store.get(), primaryMetric: 'weekly' });
   assert.equal(createSettingsStore(dir).get().primaryMetric, 'weekly');
@@ -89,11 +89,19 @@ test('fresh installs are opt-in; existing explicit provider preferences survive'
   });
   assert.equal(existing.providers.find((p) => p.id === 'codex').enabled, true);
   assert.equal(
-    existing.providers.find((p) => p.id === 'claude').enabled,
+    existing.providers.some((p) => p.id === 'claude'),
     false,
   );
   assert.equal(existing.behavior.launchAtLogin, true);
   assert.equal(existing.behavior.checkUpdates, false);
+});
+
+test('legacy inactive Claude returns to the catalog; active and newly added entries survive', () => {
+  const providers = [{ id: 'claude', enabled: true }];
+  assert.equal(migrateSettings({ schemaVersion: 2, providers }).providers[0].enabled, true);
+  assert.equal(validateSettings().providers.some((p) => p.id === 'claude'), false);
+  const added = validateSettings({ providers: [{ id: 'claude', enabled: false }] });
+  assert.equal(migrateSettings(added).providers.some((p) => p.id === 'claude'), true);
 });
 
 test('per-provider window preferences are explicit, validated, and independent of the global metric', () => {

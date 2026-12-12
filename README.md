@@ -103,16 +103,16 @@ macOS DMG/ZIP and Linux AppImage/DEB targets are experimental. The packages work
 
 ## 🤖 Providers
 
-| Provider | Integration | Data |
-|---|---|---|
-| <img src="docs/images/providers/codex.svg" alt="Codex logo" width="26" height="26" /> **Codex** | Implemented | Official account rate limits or separately selected local observations. |
-| <img src="docs/images/providers/antigravity.svg" alt="Antigravity logo" width="26" height="26" /> **Antigravity** | Implemented | Gemini-group quota reported by the official CLI. |
-| <img src="docs/images/providers/claude.svg" alt="Claude logo" width="26" height="26" /> **Claude** | Experimental | Usage from an authenticated official CLI session. |
-| <img src="docs/images/providers/openrouter.svg" alt="OpenRouter logo" width="26" height="26" /> **OpenRouter** | Experimental | Account credits with a configured encrypted management key. |
-| <img src="docs/images/providers/grok.svg" alt="Grok / xAI logo" width="26" height="26" /> **Grok / xAI** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/opencode.svg" alt="OpenCode logo" width="26" height="26" /> **OpenCode** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/deepseek.svg" alt="DeepSeek logo" width="26" height="26" /> **DeepSeek** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/mistral.svg" alt="Mistral logo" width="26" height="26" /> **Mistral** | Catalog only | Tracking integration is not implemented. |
+| Logo | Provider | Integration | Data |
+|:---:|---|---|---|
+| <img src="docs/images/providers/codex.svg" alt="Codex logo" width="26" height="26" /> | **Codex** | Implemented | Official account rate limits or separately selected local observations. |
+| <img src="docs/images/providers/antigravity.svg" alt="Antigravity logo" width="26" height="26" /> | **Antigravity** | Implemented | Gemini-group quota reported by the official CLI. |
+| <img src="docs/images/providers/claude.svg" alt="Claude logo" width="26" height="26" /> | **Claude** | Experimental | Usage from an authenticated official CLI session. |
+| <img src="docs/images/providers/openrouter.svg" alt="OpenRouter logo" width="26" height="26" /> | **OpenRouter** | Experimental | Account credits with a configured encrypted management key. |
+| <img src="docs/images/providers/grok.svg" alt="Grok / xAI logo" width="26" height="26" /> | **Grok / xAI** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/providers/opencode.svg" alt="OpenCode logo" width="26" height="26" /> | **OpenCode** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/providers/deepseek.svg" alt="DeepSeek logo" width="26" height="26" /> | **DeepSeek** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/providers/mistral.svg" alt="Mistral logo" width="26" height="26" /> | **Mistral** | Catalog only | Tracking integration is not implemented. |
 
 Unsupported or unconfigured tracking stays disabled. [Provider details and limitations](docs/guides/providers.md)
 

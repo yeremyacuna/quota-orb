@@ -45,6 +45,7 @@ app.whenReady().then(async () => {
       await wait(250);
     }
     assert.ok(dashboard);
+    dashboard.webContents.setBackgroundThrottling(false);
     await wait(1100);
     const evaluate = async (expression) => {
       try {
@@ -59,20 +60,40 @@ app.whenReady().then(async () => {
       }
     };
 
+    const screenshots = process.env.QUOTA_ORB_TEST_SCREENSHOTS !== '0';
+    async function capture(name) {
+      if (!screenshots) return;
+      fs.writeFileSync(path.join(output, name), (await dashboard.webContents.capturePage()).toPNG());
+    }
     await wait(100);
     dashboard.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F12' });
     await wait(350);
     assert.equal(dashboard.isFullScreen(), true);
-    fs.writeFileSync(
-      path.join(output, 'fullscreen.png'),
-      (await dashboard.webContents.capturePage()).toPNG(),
-    );
+    await capture('fullscreen.png');
     dashboard.webContents.sendInputEvent({
       type: 'keyDown',
       keyCode: 'Escape',
     });
     await wait(350);
     assert.equal(dashboard.isFullScreen(), false);
+    assert.equal(await evaluate("!!document.querySelector('#catalog [data-add=claude]')"), true);
+    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    await evaluate("document.querySelector('[data-add=claude]').click();true");
+    await wait(450);
+    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    assert.equal(await evaluate("document.querySelector('[data-add=claude]').disabled"), true);
+
+    // Reproduce the disabled-provider path instead of starting with a verified connection.
+    await evaluate("quotaOrb.toggleProvider('codex',false)");
+    await evaluate("location.hash='setup';document.getElementById('setup-provider').value='codex';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
+    assert.equal(await evaluate("document.querySelector('[data-guide-check=codex]').disabled"), false);
+    await evaluate("document.querySelector('[data-guide-check=codex]').click();true");
+    await wait(450);
+    assert.equal(await evaluate("quotaOrb.getProviderState().then(states=>states.find(p=>p.id==='codex').ready)"), true);
+    await evaluate("document.querySelector('[data-guide-enable=codex]').click();true");
+    await wait(450);
+    assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)"), true);
+    await capture('connection-verified.png');
     const initial = await evaluate('quotaOrb.getSettings()');
     const allIds = [
       'codex',
@@ -98,12 +119,12 @@ app.whenReady().then(async () => {
       'mistral',
     ])
       assert.equal(
-        guarded.providers.find((p) => p.id === id).enabled,
+        guarded.providers.some((p) => p.id === id),
         false,
         id + ' must stay off without configuration',
       );
     const bypass = await evaluate("quotaOrb.toggleProvider('grok',true)");
-    assert.equal(bypass.providers.find((p) => p.id === 'grok').enabled, false);
+    assert.equal(bypass, null);
     await wait(180);
     await evaluate("location.hash='home';true");
     const metaPositions = await evaluate(
@@ -142,14 +163,11 @@ app.whenReady().then(async () => {
       const layout = await evaluate(
         "(()=>{const cards=[...document.querySelectorAll('.color-card')];return {cards:cards.length,overflow:document.documentElement.scrollWidth>innerWidth,escaped:cards.some(card=>{const box=card.getBoundingClientRect();return [...card.querySelectorAll('input')].some(input=>{const b=input.getBoundingClientRect();return b.left<box.left||b.right>box.right+1||b.bottom>box.bottom+1})})}})()",
       );
-      assert.equal(layout.cards, 8);
+      assert.equal(layout.cards, 2);
       assert.equal(layout.overflow, false);
       assert.equal(layout.escaped, false);
       layouts.push({ width, ...layout });
-      fs.writeFileSync(
-        path.join(output, 'appearance-' + width + '.png'),
-        (await dashboard.webContents.capturePage()).toPNG(),
-      );
+      await capture('appearance-' + width + '.png');
     }
     const originalColor = (await evaluate('quotaOrb.getSettings()')).appearance
       .providerColors.codex;
@@ -196,10 +214,7 @@ app.whenReady().then(async () => {
         .codex,
       '#f59e0b',
     );
-    fs.writeFileSync(
-      path.join(output, 'appearance-live-colors.png'),
-      (await dashboard.webContents.capturePage()).toPNG(),
-    );
+    await capture('appearance-live-colors.png');
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(initial) + ')');
     dashboard.setSize(1080, 760);
     await wait(150);
@@ -378,7 +393,7 @@ app.whenReady().then(async () => {
     );
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
     await wait(100);
-    const report = { pages: [], native: true, synthetic: true };
+    const report = { pages: [], native: true, synthetic: true, screenshots };
     for (const page of [
       'home',
       'setup',
@@ -394,8 +409,7 @@ app.whenReady().then(async () => {
       );
       report.pages.push({ page, visible });
       assert.ok(visible.length <= 2);
-      const image = await dashboard.webContents.capturePage();
-      fs.writeFileSync(path.join(output, page + '.png'), image.toPNG());
+      await capture(page + '.png');
     }
     await evaluate(
       "location.hash='setup'; document.getElementById('setup-provider').value='antigravity';document.getElementById('setup-provider').dispatchEvent(new Event('change'));",
@@ -417,10 +431,7 @@ app.whenReady().then(async () => {
     report.light = await evaluate(
       '({theme:document.body.dataset.appTheme,color:getComputedStyle(document.body).color,background:getComputedStyle(document.body).backgroundColor})',
     );
-    fs.writeFileSync(
-      path.join(output, 'light.png'),
-      (await dashboard.webContents.capturePage()).toPNG(),
-    );
+    await capture('light.png');
     assert.equal(report.light.theme, 'light');
     dashboard.setSize(640, 700);
     await wait(200);
@@ -428,10 +439,7 @@ app.whenReady().then(async () => {
       'document.documentElement.scrollWidth > innerWidth',
     );
     assert.equal(report.narrowOverflow, false);
-    fs.writeFileSync(
-      path.join(output, 'narrow.png'),
-      (await dashboard.webContents.capturePage()).toPNG(),
-    );
+    await capture('narrow.png');
     const widget = BrowserWindow.getAllWindows().find((win) =>
       win.webContents.getURL().endsWith('/widget/'),
     );

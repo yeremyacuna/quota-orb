@@ -14,25 +14,37 @@ const MAX_FILES = 24;
 function codexHome() {
   return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 }
-function watchCodexSessions(onChange) {
+function watchCodexSessions(onChange, {
+  watch = fs.watch,
+  schedule = setTimeout,
+  cancel = clearTimeout,
+  now = Date.now,
+} = {}) {
   const dir = path.join(codexHome(), 'sessions');
   let timer = null;
   try {
-    const watcher = fs.watch(
+    const watcher = watch(
       dir,
       { recursive: process.platform === 'win32' },
       (_event, file) => {
         if (file && !String(file).endsWith('.jsonl')) return;
-        clearTimeout(timer);
-        timer = setTimeout(onChange, 250);
+        // Throttle rather than debounce: continuous streaming must not postpone every read.
+        if (timer !== null) return;
+        const delay = Math.max(750, lastLiveCheck + 5000 - now());
+        timer = schedule(() => {
+          timer = null;
+          // Shorten successful-cache latency during activity; retain error backoff.
+          if (!liveFailed) nextCheck = 0;
+          onChange();
+        }, delay);
       },
     );
     watcher.on('error', () => {
-      clearTimeout(timer);
+      cancel(timer);
       watcher.close();
     });
     return () => {
-      clearTimeout(timer);
+      cancel(timer);
       watcher.close();
     };
   } catch {
@@ -209,6 +221,8 @@ let executablePromise;
 let pending;
 let cached;
 let nextCheck = 0;
+let lastLiveCheck = 0;
+let liveFailed = false;
 
 function resolveExecutable() {
   if (process.env.QUOTA_ORB_CODEX_EXECUTABLE)
@@ -372,6 +386,7 @@ async function getLiveCodexUsage() {
       ? { ...normalizeLimits(cached.result, cached.at), stale: cached.failed }
       : null;
   pending = (async () => {
+    lastLiveCheck = Date.now();
     try {
       const executable = await resolveExecutable();
       if (!executable) throw new Error('No official Codex runtime');
@@ -379,9 +394,11 @@ async function getLiveCodexUsage() {
       const value = normalizeLimits(result);
       if (!value) throw new Error('No supported Codex quota bucket');
       cached = { result, at: value.updatedAt, failed: false };
+      liveFailed = false;
       nextCheck = Date.now() + 30000;
       return value;
     } catch {
+      liveFailed = true;
       nextCheck = Date.now() + 30000;
       if (!cached) return null;
       cached.failed = true;
