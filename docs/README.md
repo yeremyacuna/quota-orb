@@ -1,14 +1,18 @@
 # Documentation
 
-Documentation for the local Quota Orb 3.2.0 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
+Documentation for the local Quota Orb 3.2.1 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
 
 | Read this | For |
 |---|---|
+| [Development tools](guides/tools.md) | What each tool produces, its runtime boundary and the moved capture script. |
+| [Provider logo variants](guides/logo-variants.md) | Visual choices, bundled sources and unchanged quota readers. |
+| [Learning code style](development/code-style.md) | Gradual Allman braces, readable steps and preserved user comments. |
 | [Configuration](guides/configuration.md) | Dashboard settings, local storage, and development variables. |
 | [Development and packaging](guides/development.md) | npm commands, package files, platform formats and build verification limits. |
 | [Privacy and security](guides/privacy-and-security.md) | Data-flow diagrams, local storage, permissions, updates and private reports. |
 | [AI Space](guides/ai-space.md) | Ask, review, generate files, permissions, provider clients and observed limits. |
 | [Review queue, legacy](guides/review-queue.md) | Historical 3.1.x Codex workflow and limitations. |
+| [3.2.1 logo choices verification](reports/verification-3.2.1.md) | Shared logo selection, preserved learning tools and native tests. |
 | [3.2.0 AI Space verification](reports/verification-3.2.0.md) | Real Codex generation, Antigravity responses, permission tests and limits. |
 | [3.0.3 responsive review](reports/responsive-v3.0.3.md) | Compact six-tile navigation, logo, keyboard access and native screenshots at seven widths. |
 | [3.0.2 release verification](reports/release-v3.0.2.md) | Activation gates, responsive color controls, branding and public update testing. |

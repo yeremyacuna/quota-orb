@@ -94,6 +94,21 @@ app.whenReady().then(async () => {
     await wait(450);
     assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)"), true);
     await capture('connection-verified.png');
+    // Logo selection persists without enabling another provider or changing its quota window.
+    await evaluate("document.querySelector('[data-logo-provider=antigravity][data-logo-variant=antigravity]').click();true");
+    await wait(650);
+    const logoSettings = await evaluate('quotaOrb.getSettings()');
+    assert.equal(logoSettings.appearance.providerLogos.antigravity, 'antigravity');
+    assert.equal(logoSettings.providerMetrics.antigravity, 'weekly');
+    await evaluate("document.querySelector('[data-logo-provider=claude][data-logo-variant=claudecode]').click();true");
+    await wait(650);
+    assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.appearance.providerLogos.claude)"), 'claudecode');
+    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    const logoWidget = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('/widget/') && !win.webContents.getURL().includes('details'));
+    assert.ok(logoWidget);
+    assert.match(await logoWidget.webContents.executeJavaScript("document.querySelector('[data-id=antigravity] .logo').innerHTML"), /m19\.94/);
+    const persisted = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8'));
+    assert.equal(persisted.appearance.providerLogos.antigravity, 'antigravity');
     const initial = await evaluate('quotaOrb.getSettings()');
     const allIds = [
       'codex',

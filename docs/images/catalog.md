@@ -33,7 +33,7 @@ These images verify browser rendering only. They are not evidence of native Elec
 Regenerate on Windows with Node.js and Microsoft Edge:
 
 ```powershell
-node docs/development/capture-previews.cjs
+node tools/capture-previews.cjs
 ```
 
 Run from the repository root. No npm packages are needed. `QUOTA_ORB_PREVIEW_BROWSER` can select another compatible Chromium executable. The helper creates separate disposable browser profiles under ignored `.local/docs-preview/`; it does not use your personal browser profile. It serves only local UI assets and synthetic endpoints on an available loopback port. Native Electron captures should replace these previews only after a similarly isolated capture path has been verified.

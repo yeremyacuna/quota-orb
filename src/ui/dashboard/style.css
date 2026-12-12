@@ -1428,3 +1428,55 @@ button:disabled {
 .provider-row > .switch { align-self: start; margin-top: 7px; }
 .provider-row > .provider-name { align-self: start; margin-top: 4px; }
 #support-project { margin-top: 18px; }
+
+/* Provider marks keep a fixed drawing box even when their shapes differ. */
+.logo-variants
+{
+  margin-top: 24px;
+}
+.logo-variant-grid
+{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.logo-variant-card
+{
+  min-width: 0;
+  border: 1px solid var(--qo-line, #44505c);
+  border-radius: 12px;
+  padding: 14px;
+}
+.logo-variant-options
+{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.logo-variant-options button
+{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 6px;
+  min-width: 0;
+  min-height: 82px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.logo-variant-options svg
+{
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  fill: currentColor;
+}
+.logo-variant-options button[aria-pressed=true]
+{
+  border-color: var(--app-accent, #34d399);
+  background: #148f8022;
+}

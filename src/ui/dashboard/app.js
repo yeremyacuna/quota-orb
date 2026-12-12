@@ -564,7 +564,33 @@
     );
     paintProviderLogos();
   }
-  function renderProviderColors() {
+  function logoVariantControls()
+  {
+    const names = { codex: 'Codex', claude: 'Claude', antigravity: 'Antigravity' };
+    const cards = Object.entries(names).map(([id, name]) =>
+    {
+      const options = QuotaLogos.options(id);
+      if (options.length < 2) return '';
+      const current = settings.appearance.providerLogos[id];
+      const buttons = options.map((option) =>
+      {
+        const active = option.id === current;
+        return '<button type="button" data-logo-provider="' + id +
+          '" data-logo-variant="' + option.id + '" aria-pressed="' + active + '">' +
+          QuotaLogos.svg(id, option.label, option.id) + '<span>' + option.label + '</span></button>';
+      }).join('');
+      return '<article class="logo-variant-card" data-id="' + id + '"><strong>' + name +
+        '</strong><div class="logo-variant-options">' + buttons + '</div></article>';
+    }).join('');
+
+    return '<div class="logo-variants"><strong>' + words('Choose provider logos', 'Elegir logos por proveedor') +
+      '</strong><p>' + words('Visual identity only. Your connection and quota source stay the same.',
+      'Solo cambia el dibujo. La conexión y la fuente de cuota se mantienen.') +
+      '</p><div class="logo-variant-grid">' + cards + '</div></div>';
+  }
+
+  function renderProviderColors()
+  {
     const configured = settings.providers
       .map((item) => catalog.find((provider) => provider.id === item.id))
       .filter(Boolean);
@@ -602,7 +628,17 @@
             '"></label></div></article>',
         )
         .join('') +
-      '</div>';
+      '</div>' + logoVariantControls();
+    for (const button of root.querySelectorAll('[data-logo-variant]'))
+    {
+      button.onclick = () =>
+      {
+        settings.appearance.providerLogos[button.dataset.logoProvider] = button.dataset.logoVariant;
+        render();
+        scheduleSave();
+      };
+    }
+
     for (const input of root.querySelectorAll('input[type=color]')) {
       input.oninput = () => {
         const id = input.dataset.providerColor || input.dataset.logoColor;
@@ -753,7 +789,9 @@
         ? 'Personalizado conserva tus colores, opacidad y bordes sobre una base oscura. Claro ajusta el contraste de los logos; Minimal elimina el panel de fondo.'
         : 'Custom keeps your colors, opacity and borders on a dark base. Light adjusts logo contrast; Minimal removes the background panel.';
   }
-  function render() {
+  function render()
+  {
+    QuotaLogos.setVariants(settings?.appearance.providerLogos);
     explainTheme();
     translate();
     bind();

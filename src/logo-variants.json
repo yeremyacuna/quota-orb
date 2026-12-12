@@ -1,0 +1,36 @@
+{
+  "codex": [
+    {
+      "id": "codex",
+      "label": "OpenAI"
+    }
+  ],
+  "claude": [
+    {
+      "id": "claude",
+      "label": "Claude"
+    },
+    {
+      "id": "claudecode",
+      "label": "Claude Code"
+    },
+    {
+      "id": "anthropic",
+      "label": "Anthropic"
+    }
+  ],
+  "antigravity": [
+    {
+      "id": "gemini",
+      "label": "Gemini"
+    },
+    {
+      "id": "antigravity",
+      "label": "Google Antigravity"
+    },
+    {
+      "id": "google",
+      "label": "Google"
+    }
+  ]
+}

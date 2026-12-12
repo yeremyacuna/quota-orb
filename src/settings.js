@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
+const LOGO_VARIANTS = require('./logo-variants.json');
+
 const SCHEMA_VERSION = 4;
 const DEFAULTS = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
@@ -23,6 +25,7 @@ const DEFAULTS = Object.freeze({
   appearanceProfiles: [],
   appearance: {
     theme: 'glass-dark',
+    providerLogos: { codex: 'codex', claude: 'claude', antigravity: 'gemini' },
     colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
     providerColors: {
       codex: '#34d399',
@@ -175,6 +178,14 @@ function validateSettings(input = {}) {
       d.appearance.providerLogoColors[id],
     );
   }
+  // Accept only a bundled variant belonging to this provider.
+  for (const [id, variants] of Object.entries(LOGO_VARIANTS))
+  {
+    const requested = a.providerLogos?.[id];
+    const choice = variants.find((item) => item.id === requested);
+    d.appearance.providerLogos[id] = choice?.id || variants[0].id;
+  }
+
   d.appearance.thresholds.warning = num(a.thresholds?.warning, 40, 1, 99);
   d.appearance.thresholds.critical = num(
     a.thresholds?.critical,

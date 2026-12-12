@@ -96,8 +96,10 @@
       .join('');
     paintLogos();
   }
-  function apply(s) {
+  function apply(s)
+  {
     settings = s;
+    QuotaLogos.setVariants(settings?.appearance.providerLogos);
     const a = s.appearance,
       root = document.documentElement.style;
     root.setProperty('--qo-good', a.colors.good);

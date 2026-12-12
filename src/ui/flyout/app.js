@@ -125,7 +125,9 @@
       <label class="provider-switch ${checked && !state?.ready ? 'waiting' : ''}"><input type="checkbox" role="switch" data-provider="${configured.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} aria-label="${words('Enable ', 'Activar ') + name}"><span></span></label>
     </article>`;
   }
-  function render() {
+  function render()
+  {
+    QuotaLogos.setVariants(settings?.appearance.providerLogos);
     if (!settings || !usage) return;
     document.documentElement.style.setProperty(
       '--qo-font-scale',

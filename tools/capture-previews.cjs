@@ -1,50 +1,50 @@
 'use strict';
 // Render real UI assets with synthetic data; never load provider adapters or credentials.
-const fs = require('node:fs');
-const path = require('node:path');
-const http = require('node:http');
+const fs = require('node:fs');  // files
+const path = require('node:path'); // root
+const http = require('node:http'); // http server
+
 const { spawn } = require('node:child_process');
-const root = path.resolve(__dirname, '../..');
+
+// New Captures Directories
+const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'docs/images/current');
 const profileRoot = path.join(root, '.local/docs-preview');
+
 const settings = structuredClone(
   require(path.join(root, 'src/settings')).DEFAULTS,
 );
+
 const version = require(path.join(root, 'package.json')).version;
+
 settings.providers = [
   { id: 'codex', enabled: true },
   { id: 'claude', enabled: false },
 ];
+
 settings.behavior.launchAtLogin = false;
 settings.privacy.claudeAutoRefresh = false;
+
 const edge =
   process.env.QUOTA_ORB_PREVIEW_BROWSER ||
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+
 const catalog = [
   { id: 'codex', name: 'Codex', availability: 'supported' },
   { id: 'claude', name: 'Claude', availability: 'experimental' },
   { id: 'antigravity', name: 'Antigravity', availability: 'supported' },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    availability: 'experimental',
-    requiresKey: true,
-  },
-  ...['grok', 'opencode', 'deepseek', 'mistral'].map((id) => ({
-    id,
-    name: id,
-    availability: 'manual',
-  })),
+  { id: 'openrouter', name: 'OpenRouter', availability: 'experimental', requiresKey: true }, 
+  ...['grok', 'opencode', 'deepseek', 'mistral'].map((id) => ({id,  name: id, availability: 'manual'})),
 ];
+
 let scenario = {};
+
 function usage() {
   const now = Date.now();
+
   const weekly = { status: 'ok', remaining: 86, resetsAt: now / 1000 + 432000 };
-  const fiveHour = {
-    status: 'ok',
-    remaining: 74,
-    resetsAt: now / 1000 + 10800,
-  };
+  const fiveHour = { status: 'ok', remaining: 74, resetsAt: now / 1000 + 10800 };
+
   const result = {
     updatedAt: now,
     providers: [
@@ -73,6 +73,7 @@ function usage() {
       },
     ],
   };
+
   if (scenario.second)
     result.providers.push({
       id: 'antigravity',
@@ -85,11 +86,14 @@ function usage() {
       weekly: { ...weekly, remaining: 90 },
       fiveHour: { ...fiveHour, remaining: 65 },
     });
-  if (scenario.weeklyOnly) {
+
+  if (scenario.weeklyOnly) 
+  {
     const provider = result.providers.find(
       (provider) => provider.id === 'antigravity',
     );
-    if (provider) {
+    if (provider) 
+    {
       provider.fiveHour = { status: 'nodata' };
       provider.weekly = { ...weekly, remaining: 98.2 };
       provider.metric = { ...provider.weekly, label: 'week' };
@@ -97,6 +101,7 @@ function usage() {
   }
   return result;
 }
+
 function bridge() {
   const previewSettings = structuredClone(settings);
   if (scenario.language) previewSettings.behavior.language = scenario.language;
@@ -114,6 +119,7 @@ function bridge() {
   if (scenario.second)
     previewSettings.providers.push({ id: 'antigravity', enabled: true });
   return `const demoSettings=${JSON.stringify(previewSettings)};
+
   const callbacks={};let mockVisible=false;
   window.quotaOrb={
     jobsAction:async()=>({paused:true,automatic:false,jobs:[]}),onJobs:()=>()=>{},preferencesAction:async()=>false,
@@ -137,21 +143,27 @@ function bridge() {
     document.title='Quota Orb synthetic UI preview';
   },250));`;
 }
-const server = http.createServer((req, res) => {
+
+const server = http.createServer((req, res) => 
+{
   const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname === '/api/usage' || url.pathname === '/api/providers') {
+
+  if (url.pathname === '/api/usage' || url.pathname === '/api/providers') 
+  {
     res.setHeader('Content-Type', 'application/json');
     return res.end(
       JSON.stringify(url.pathname.endsWith('usage') ? usage() : catalog),
     );
   }
-  if (url.pathname === '/preview-bridge.js') {
+
+  if (url.pathname === '/preview-bridge.js') 
+  {
     res.setHeader('Content-Type', 'application/javascript');
     return res.end(bridge());
   }
-  let file = url.pathname.startsWith('/assets/')
-    ? path.join(root, url.pathname)
-    : path.join(root, 'src/ui', url.pathname);
+
+  let file = url.pathname.startsWith('/assets/') ? path.join(root, url.pathname) : path.join(root, 'src/ui', url.pathname);
+
   if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
   if (
     !file.startsWith(path.join(root, 'src/ui') + path.sep) &&
@@ -160,7 +172,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(403);
     return res.end();
   }
-  try {
+  try 
+  {
     let data = fs.readFileSync(file);
     const ext = path.extname(file);
     res.setHeader(
@@ -177,11 +190,14 @@ const server = http.createServer((req, res) => {
         .toString()
         .replace('<head>', '<head><script src="/preview-bridge.js"></script>');
     res.end(data);
-  } catch {
+  } 
+  catch 
+  {
     res.writeHead(404);
     res.end();
   }
 });
+
 async function capture(name, route, width, height) {
   scenario = Object.fromEntries(new URL('http://preview' + route).searchParams);
   const profile = path.join(profileRoot, name + '-' + Date.now());
@@ -200,8 +216,11 @@ async function capture(name, route, width, height) {
     ],
     { windowsHide: true, stdio: 'ignore' },
   );
+
   let socket;
-  try {
+
+  try 
+  {
     const portFile = path.join(profile, 'DevToolsActivePort');
     for (let i = 0; !fs.existsSync(portFile) && i < 100; i++)
       await new Promise((r) => setTimeout(r, 100));
@@ -350,6 +369,7 @@ async function capture(name, route, width, height) {
     child.kill();
   }
 }
+
 server.listen(0, '127.0.0.1', async () => {
   try {
     fs.mkdirSync(output, { recursive: true });
