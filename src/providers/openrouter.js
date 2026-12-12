@@ -6,7 +6,8 @@ module.exports = {
   requiresKey: true,
   externalDomains: ['openrouter.ai'],
   hint: 'Shows remaining account credits; this is not a weekly rate-limit window.',
-  async getUsage(_settings, context = {}) {
+  async getUsage(_settings, context = {})
+  {
     const key = context.secrets?.get('openrouter');
     if (!key)
       return {
@@ -15,9 +16,15 @@ module.exports = {
         status: 'noauth',
         hint: 'Add an OpenRouter management key in Dashboard.',
       };
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/credits', {
-        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+    try
+    {
+      const res = await fetch('https://openrouter.ai/api/v1/credits',
+      {
+        headers:
+        {
+          Authorization: `Bearer ${key}`,
+          Accept: 'application/json'
+        },
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
       });
@@ -48,13 +55,31 @@ module.exports = {
         name: 'OpenRouter',
         status: 'ok',
         source: 'OpenRouter management API · credits',
-        metric: { status: 'ok', remaining, resetsAt: null, label: 'credits' },
-        weekly: { status: 'nodata' },
-        fiveHour: { status: 'nodata' },
+        metric:
+        {
+          status: 'ok',
+          remaining,
+          resetsAt: null,
+          label: 'credits'
+        },
+        weekly:
+        {
+          status: 'nodata'
+        },
+        fiveHour:
+        {
+          status: 'nodata'
+        },
         updatedAt: Date.now(),
-        balance: { remaining: Math.max(0, total - used), total },
+        balance:
+        {
+          remaining: Math.max(0, total - used),
+          total
+        },
       };
-    } catch {
+    }
+    catch
+    {
       return {
         id: 'openrouter',
         name: 'OpenRouter',

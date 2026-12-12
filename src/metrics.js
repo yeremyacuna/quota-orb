@@ -4,23 +4,25 @@ const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
 const clamp = (value) => Math.max(0, Math.min(100, value));
 
-function cycleRows(history, resetsAt, now) {
+function cycleRows(history, resetsAt, now)
+{
   // Legacy history has no cycle identity and must not drive new estimates.
   return history
     .filter(
       (row) =>
-        Number.isFinite(row.at) &&
-        row.at <= now &&
-        Number.isFinite(row.weeklyRemaining) &&
-        row.weeklyRemaining >= 0 &&
-        row.weeklyRemaining <= 100 &&
-        Number.isFinite(resetsAt) &&
-        row.weeklyResetsAt === resetsAt,
+      Number.isFinite(row.at) &&
+      row.at <= now &&
+      Number.isFinite(row.weeklyRemaining) &&
+      row.weeklyRemaining >= 0 &&
+      row.weeklyRemaining <= 100 &&
+      Number.isFinite(resetsAt) &&
+      row.weeklyResetsAt === resetsAt,
     )
     .sort((a, b) => a.at - b.at);
 }
 
-function consumedToday(history, current, now = Date.now()) {
+function consumedToday(history, current, now = Date.now())
+{
   if (current?.status !== 'ok' || !Number.isFinite(current.remaining))
     return null;
   const midnight = new Date(now);
@@ -33,7 +35,7 @@ function consumedToday(history, current, now = Date.now()) {
   if (
     rows.some(
       (row, index) =>
-        index > 0 && row.weeklyRemaining > rows[index - 1].weeklyRemaining,
+      index > 0 && row.weeklyRemaining > rows[index - 1].weeklyRemaining,
     )
   )
     return null;
@@ -41,7 +43,8 @@ function consumedToday(history, current, now = Date.now()) {
   return spent >= 0 ? clamp(spent) : null;
 }
 
-function dailyBudget(weekly, now = Date.now()) {
+function dailyBudget(weekly, now = Date.now())
+{
   if (
     weekly?.status !== 'ok' ||
     !Number.isFinite(weekly.remaining) ||
@@ -61,13 +64,22 @@ function selectMetric(
   mode = 'fiveHour',
   history = [],
   now = Date.now(),
-) {
+)
+{
   if (mode === 'weekly')
-    return { ...usage.weekly, label: 'week', derived: false };
-  if (mode === 'fiveHour') {
+    return {
+      ...usage.weekly,
+      label: 'week',
+      derived: false
+    };
+  if (mode === 'fiveHour')
+  {
     // Preserve the selected window even when it has expired; never silently switch to weekly.
     return {
-      ...(usage.fiveHour || { status: 'nodata' }),
+      ...(usage.fiveHour ||
+      {
+        status: 'nodata'
+      }),
       label: '5 h',
       derived: false,
     };
@@ -75,9 +87,14 @@ function selectMetric(
   const spent = usage.stale ? null : consumedToday(history, usage.weekly, now);
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
-  if (mode === 'today') {
+  if (mode === 'today')
+  {
     if (spent == null)
-      return { status: 'nodata', label: 'today (estimate)', derived: true };
+      return {
+        status: 'nodata',
+        label: 'today (estimate)',
+        derived: true
+      };
     return {
       status: 'ok',
       remaining: clamp(100 - spent),
@@ -87,10 +104,15 @@ function selectMetric(
       derived: true,
     };
   }
-  if (mode === 'dailyBudget') {
+  if (mode === 'dailyBudget')
+  {
     const budget = dailyBudget(usage.weekly, now);
     if (budget == null || spent == null)
-      return { status: 'nodata', label: 'budget (estimate)', derived: true };
+      return {
+        status: 'nodata',
+        label: 'budget (estimate)',
+        derived: true
+      };
     return {
       status: 'ok',
       remaining: budget ? clamp(100 * (1 - spent / budget)) : 0,
@@ -101,13 +123,17 @@ function selectMetric(
     };
   }
   return {
-    ...(usage.weekly || { status: 'nodata' }),
+    ...(usage.weekly ||
+    {
+      status: 'nodata'
+    }),
     label: 'week',
     derived: false,
   };
 }
 
-function projectExhaustion(history, now = Date.now(), staleMinutes = 30) {
+function projectExhaustion(history, now = Date.now(), staleMinutes = 30)
+{
   const latest = history
     .filter((row) => Number.isFinite(row.at) && row.at <= now)
     .sort((a, b) => a.at - b.at)
@@ -128,7 +154,7 @@ function projectExhaustion(history, now = Date.now(), staleMinutes = 30) {
   if (
     rows.some(
       (row, index) =>
-        index > 0 && row.weeklyRemaining > rows[index - 1].weeklyRemaining,
+      index > 0 && row.weeklyRemaining > rows[index - 1].weeklyRemaining,
     )
   )
     return null;

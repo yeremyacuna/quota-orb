@@ -1,6 +1,8 @@
 'use strict';
 const path = require('node:path');
-function secureWebPreferences() {
+
+function secureWebPreferences()
+{
   return {
     preload: path.join(__dirname, '..', 'preload.js'),
     contextIsolation: true,
@@ -13,9 +15,14 @@ function secureWebPreferences() {
     devTools: !require('electron').app.isPackaged,
   };
 }
-function harden(win) {
+
+function harden(win)
+{
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.setWindowOpenHandler(() => (
+  {
+    action: 'deny'
+  }));
   win.webContents.session.setPermissionCheckHandler(() => false);
   win.webContents.session.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),
@@ -23,7 +30,8 @@ function harden(win) {
   return win;
 }
 // Keep the whole window inside a display's usable area (excluding the taskbar).
-function clampBounds(bounds, area, margin = 8) {
+function clampBounds(bounds, area, margin = 8)
+{
   const gap = Math.max(
     0,
     Math.min(margin, Math.floor((Math.min(area.width, area.height) - 1) / 2)),
@@ -44,6 +52,15 @@ function clampBounds(bounds, area, margin = 8) {
     area.y + gap,
     Math.min(Math.round(bounds.y), area.y + area.height - height - gap),
   );
-  return { x, y, width, height };
+  return {
+    x,
+    y,
+    width,
+    height
+  };
 }
-module.exports = { secureWebPreferences, harden, clampBounds };
+module.exports = {
+  secureWebPreferences,
+  harden,
+  clampBounds
+};

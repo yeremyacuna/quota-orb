@@ -1,21 +1,35 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { EventEmitter } = require('node:events');
+const
+{
+  EventEmitter
+} = require('node:events');
 
 const LOGO_VARIANTS = require('./logo-variants.json');
 
 const SCHEMA_VERSION = 4;
-const DEFAULTS = Object.freeze({
+const DEFAULTS = Object.freeze(
+{
   schemaVersion: SCHEMA_VERSION,
   providers: [
-    { id: 'codex', enabled: false },
-    { id: 'antigravity', enabled: false },
-  ],
+  {
+    id: 'codex',
+    enabled: false
+  },
+  {
+    id: 'antigravity',
+    enabled: false
+  }, ],
   primaryMetric: 'fiveHour',
-  sources: { codex: 'live' },
-  providerMetrics: {},
-  appAppearance: {
+  sources:
+  {
+    codex: 'live'
+  },
+  providerMetrics:
+  {},
+  appAppearance:
+  {
     theme: 'dark',
     background: '#0b1018',
     surface: '#111c2b',
@@ -23,11 +37,23 @@ const DEFAULTS = Object.freeze({
     accent: '#34d399',
   },
   appearanceProfiles: [],
-  appearance: {
+  appearance:
+  {
     theme: 'glass-dark',
-    providerLogos: { codex: 'codex', claude: 'claude', antigravity: 'gemini' },
-    colors: { good: '#34d399', warning: '#fbbf24', critical: '#f87171' },
-    providerColors: {
+    providerLogos:
+    {
+      codex: 'codex',
+      claude: 'claude',
+      antigravity: 'gemini'
+    },
+    colors:
+    {
+      good: '#34d399',
+      warning: '#fbbf24',
+      critical: '#f87171'
+    },
+    providerColors:
+    {
       codex: '#34d399',
       claude: '#D97757',
       openrouter: '#6366f1',
@@ -37,7 +63,8 @@ const DEFAULTS = Object.freeze({
       deepseek: '#4d6bfe',
       mistral: '#ff7000',
     },
-    providerLogoColors: {
+    providerLogoColors:
+    {
       codex: '#ffffff',
       claude: '#D97757',
       openrouter: '#ffffff',
@@ -47,7 +74,11 @@ const DEFAULTS = Object.freeze({
       deepseek: '#4d6bfe',
       mistral: '#ff7000',
     },
-    thresholds: { warning: 40, critical: 15 },
+    thresholds:
+    {
+      warning: 40,
+      critical: 15
+    },
     backgroundOpacity: 0.3,
     radius: 14,
     borderVisible: true,
@@ -62,7 +93,8 @@ const DEFAULTS = Object.freeze({
     orbIntensity: 0.6,
     orbSymbol: 'star',
   },
-  behavior: {
+  behavior:
+  {
     flyoutAutoDismiss: true,
     flyoutCloseSeconds: 2,
     shortcutsEnabled: false,
@@ -77,48 +109,62 @@ const DEFAULTS = Object.freeze({
     checkUpdates: true,
     language: 'en',
     paused: false,
-    notifications: { enabled: false, levels: [15, 5] },
+    notifications:
+    {
+      enabled: false,
+      levels: [15, 5]
+    },
   },
-  privacy: { claudeAutoRefresh: false },
+  privacy:
+  {
+    claudeAutoRefresh: false
+  },
 });
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const num = (v, fallback, min, max) =>
-  Number.isFinite(Number(v))
-    ? Math.min(max, Math.max(min, Number(v)))
-    : fallback;
+  Number.isFinite(Number(v)) ?
+  Math.min(max, Math.max(min, Number(v))) :
+  fallback;
 const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
 const color = (v, fallback) =>
-  typeof v === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v)
-    ? v
-    : fallback;
+  typeof v === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) ?
+  v :
+  fallback;
 
-function validateSettings(input = {}) {
+function validateSettings(input = {})
+{
   const d = clone(DEFAULTS);
-  const appTheme = input.appAppearance || {};
-  d.appAppearance.theme = ['dark', 'light', 'custom'].includes(appTheme.theme)
-    ? appTheme.theme
-    : 'dark';
+  const appTheme = input.appAppearance ||
+  {};
+  d.appAppearance.theme = ['dark', 'light', 'custom'].includes(appTheme.theme) ?
+    appTheme.theme :
+    'dark';
   for (const key of ['background', 'surface', 'text', 'accent'])
     d.appAppearance[key] = color(appTheme[key], d.appAppearance[key]);
   if (Array.isArray(input.appearanceProfiles))
     d.appearanceProfiles = input.appearanceProfiles
-      .slice(0, 8)
-      .filter((p) => p && typeof p.name === 'string')
-      .map((p) => {
-        const valid = validateSettings({
-          appearance: p.appearance,
-          appAppearance: p.appAppearance,
-        });
-        return {
-          name: p.name.slice(0, 40),
-          symbol: ['circle','star','bolt','moon','ball','car','dragon'].includes(p.symbol) ? p.symbol : 'circle',
-          appearance: valid.appearance,
-          appAppearance: valid.appAppearance,
-        };
+    .slice(0, 8)
+    .filter((p) => p && typeof p.name === 'string')
+    .map((p) =>
+    {
+      const valid = validateSettings(
+      {
+        appearance: p.appearance,
+        appAppearance: p.appAppearance,
       });
-  const a = input.appearance || {},
-    b = input.behavior || {};
+      return {
+        name: p.name.slice(0, 40),
+        symbol: ['circle', 'star', 'bolt', 'moon', 'ball', 'car', 'dragon'].includes(p.symbol) ? p
+          .symbol : 'circle',
+        appearance: valid.appearance,
+        appAppearance: valid.appAppearance,
+      };
+    });
+  const a = input.appearance ||
+    {},
+    b = input.behavior ||
+    {};
   const knownIds = new Set([
     'codex',
     'claude',
@@ -129,35 +175,41 @@ function validateSettings(input = {}) {
     'deepseek',
     'mistral',
   ]);
-  const providers = Array.isArray(input.providers)
-    ? input.providers
-        .filter((p) => p && knownIds.has(p.id))
-        .filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i)
-        .map((p) => ({ id: p.id, enabled: bool(p.enabled, false) }))
-    : d.providers;
+  const providers = Array.isArray(input.providers) ?
+    input.providers
+    .filter((p) => p && knownIds.has(p.id))
+    .filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i)
+    .map((p) => (
+    {
+      id: p.id,
+      enabled: bool(p.enabled, false)
+    })) :
+    d.providers;
   for (const base of d.providers)
     if (!providers.some((p) => p.id === base.id)) providers.push(base);
   d.providers = providers;
-  for (const id of knownIds) {
+  for (const id of knownIds)
+  {
     const selected = input.providerMetrics?.[id];
     if (['fiveHour', 'weekly'].includes(selected))
       d.providerMetrics[id] = selected;
   }
-  if (['live', 'local'].includes(input.sources?.codex)) {
+  if (['live', 'local'].includes(input.sources?.codex))
+  {
     d.sources.codex = input.sources.codex;
   }
-  d.primaryMetric = ['fiveHour', 'weekly'].includes(input.primaryMetric)
-    ? input.primaryMetric
-    : d.primaryMetric;
+  d.primaryMetric = ['fiveHour', 'weekly'].includes(input.primaryMetric) ?
+    input.primaryMetric :
+    d.primaryMetric;
   d.appearance.theme = [
-    'glass-dark',
-    'light',
-    'high-contrast',
-    'minimal',
-    'custom',
-  ].includes(a.theme)
-    ? a.theme
-    : d.appearance.theme;
+      'glass-dark',
+      'light',
+      'high-contrast',
+      'minimal',
+      'custom',
+    ].includes(a.theme) ?
+    a.theme :
+    d.appearance.theme;
   d.appearance.colors.good = color(a.colors?.good, d.appearance.colors.good);
   d.appearance.colors.warning = color(
     a.colors?.warning,
@@ -167,11 +219,12 @@ function validateSettings(input = {}) {
     a.colors?.critical,
     d.appearance.colors.critical,
   );
-  for (const id of knownIds) {
+  for (const id of knownIds)
+  {
     const fallback =
-      id === 'codex'
-        ? d.appearance.colors.good
-        : d.appearance.providerColors[id];
+      id === 'codex' ?
+      d.appearance.colors.good :
+      d.appearance.providerColors[id];
     d.appearance.providerColors[id] = color(a.providerColors?.[id], fallback);
     d.appearance.providerLogoColors[id] = color(
       a.providerLogoColors?.[id],
@@ -200,18 +253,21 @@ function validateSettings(input = {}) {
   d.appearance.textShadow = num(a.textShadow, 0.9, 0, 1);
   d.appearance.fontScale = num(a.fontScale, 1, 0.75, 1.5);
   d.appearance.widgetScale = num(a.widgetScale, 1, 0.75, 2);
-  d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation)
-    ? a.orientation
-    : 'horizontal';
-  d.appearance.ringDirection = a.ringDirection === 'counterclockwise'
-    ? 'counterclockwise'
-    : 'clockwise';
-  d.appearance.orbEffect = ['none', 'turbo', 'energy', 'orbit', 'football', 'dragon', 'anime', 'racing', 'custom'].includes(a.orbEffect)
-    ? a.orbEffect
-    : 'none';
+  d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation) ?
+    a.orientation :
+    'horizontal';
+  d.appearance.ringDirection = a.ringDirection === 'counterclockwise' ?
+    'counterclockwise' :
+    'clockwise';
+  d.appearance.orbEffect = ['none', 'turbo', 'energy', 'orbit', 'football', 'dragon', 'anime',
+      'racing', 'custom'
+    ].includes(a.orbEffect) ?
+    a.orbEffect :
+    'none';
   d.appearance.orbSpeed = num(a.orbSpeed, 3, 1, 10);
   d.appearance.orbIntensity = num(a.orbIntensity, 0.6, 0.2, 1);
-  d.appearance.orbSymbol = ['star','bolt','ball','car','dragon'].includes(a.orbSymbol) ? a.orbSymbol : 'star';
+  d.appearance.orbSymbol = ['star', 'bolt', 'ball', 'car', 'dragon'].includes(a.orbSymbol) ? a
+    .orbSymbol : 'star';
   d.behavior.flyoutAutoDismiss = bool(b.flyoutAutoDismiss, true);
   d.behavior.flyoutCloseSeconds = num(b.flyoutCloseSeconds, 2, 1, 30);
   d.behavior.shortcutsEnabled = bool(b.shortcutsEnabled, false);
@@ -221,14 +277,14 @@ function validateSettings(input = {}) {
   d.behavior.lockPosition = bool(b.lockPosition, false);
   d.behavior.clickThrough = bool(b.clickThrough, false);
   d.behavior.anchor = [
-    'none',
-    'top-left',
-    'top-right',
-    'bottom-left',
-    'bottom-right',
-  ].includes(b.anchor)
-    ? b.anchor
-    : 'none';
+      'none',
+      'top-left',
+      'top-right',
+      'bottom-left',
+      'bottom-right',
+    ].includes(b.anchor) ?
+    b.anchor :
+    'none';
   d.behavior.rememberPosition = bool(b.rememberPosition, true);
   d.behavior.launchAtLogin = bool(b.launchAtLogin, false);
   d.behavior.checkUpdates = bool(b.checkUpdates, true);
@@ -237,14 +293,15 @@ function validateSettings(input = {}) {
   d.behavior.paused = false;
   d.behavior.notifications.enabled = bool(b.notifications?.enabled, false);
   const levels = (v) =>
-    Array.isArray(v)
-      ? [...new Set(v.filter((n) => Number.isFinite(n) && n > 0 && n < 100))]
-          .slice(0, 5)
-          .sort((a, b) => b - a)
-      : [15, 5];
+    Array.isArray(v) ?
+    [...new Set(v.filter((n) => Number.isFinite(n) && n > 0 && n < 100))]
+    .slice(0, 5)
+    .sort((a, b) => b - a) :
+    [15, 5];
   d.behavior.notifications.levels = levels(b.notifications?.levels);
   d.behavior.notifications.providers = {};
-  for (const id of knownIds) {
+  for (const id of knownIds)
+  {
     const rule = b.notifications?.providers?.[id];
     if (rule && typeof rule.enabled === 'boolean')
       d.behavior.notifications.providers[id] = {
@@ -256,32 +313,51 @@ function validateSettings(input = {}) {
   return d;
 }
 
-function migrateSettings(input) {
+function migrateSettings(input)
+{
   if (!input || typeof input !== 'object') return clone(DEFAULTS);
-  if (!input.schemaVersion) input = { ...input, schemaVersion: 1 };
+  if (!input.schemaVersion) input = {
+    ...input,
+    schemaVersion: 1
+  };
   // Older versions inserted Claude even when the user had never added it.
   // Keep active connections; an inactive legacy entry remains available in the catalog.
   if (input.schemaVersion < 4 && Array.isArray(input.providers))
-    input = { ...input, providers: input.providers.filter(
-      (provider) => provider.id !== 'claude' || provider.enabled,
-    ) };
+    input = {
+      ...input,
+      providers: input.providers.filter(
+        (provider) => provider.id !== 'claude' || provider.enabled,
+      )
+    };
   return validateSettings(input);
 }
 
-function createSettingsStore(userData) {
+function createSettingsStore(userData)
+{
   const file = path.join(userData, 'settings.json');
   const events = new EventEmitter();
   let current;
-  try {
+  try
+  {
     current = migrateSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
-  } catch {
+  }
+  catch
+  {
     current = clone(DEFAULTS);
   }
-  function persist(next) {
+
+  function persist(next)
+  {
     current = validateSettings(next);
-    fs.mkdirSync(userData, { recursive: true });
+    fs.mkdirSync(userData,
+    {
+      recursive: true
+    });
     const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(current, null, 2), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(current, null, 2),
+    {
+      mode: 0o600
+    });
     fs.renameSync(tmp, file);
     events.emit('changed', clone(current));
     return clone(current);

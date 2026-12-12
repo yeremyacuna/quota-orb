@@ -1,4 +1,5 @@
-(() => {
+(() =>
+{
   'use strict';
   let settings,
     usage,
@@ -10,19 +11,25 @@
   let providerStates = [];
   const es = () => settings?.behavior.language === 'es';
   const words = (english, spanish) => (es() ? spanish : english);
-  const text = (id, english, spanish) => {
+  const text = (id, english, spanish) =>
+  {
     document.getElementById(id).textContent = words(english, spanish);
   };
-  function message(english, spanish) {
+
+  function message(english, spanish)
+  {
     const element = document.getElementById('message');
     clearTimeout(messageTimer);
     element.hidden = false;
     element.textContent = words(english, spanish);
-    messageTimer = setTimeout(() => {
+    messageTimer = setTimeout(() =>
+    {
       element.hidden = true;
     }, 5000);
   }
-  function labels() {
+
+  function labels()
+  {
     document.documentElement.lang = es() ? 'es' : 'en';
     text('state', 'Observed quotas', 'Cuotas observadas');
     document
@@ -67,8 +74,8 @@
     );
     for (const id of ['close', 'refresh'])
       document
-        .getElementById(id)
-        .setAttribute('aria-label', document.getElementById(id).title);
+      .getElementById(id)
+      .setAttribute('aria-label', document.getElementById(id).title);
     const anchors = {
       'top-left': ['Top left', 'Arriba izquierda'],
       'top-right': ['Top right', 'Arriba derecha'],
@@ -76,7 +83,8 @@
       'bottom-right': ['Bottom right', 'Abajo derecha'],
       none: ['Free', 'Libre'],
     };
-    document.querySelectorAll('[data-anchor]').forEach((button) => {
+    document.querySelectorAll('[data-anchor]').forEach((button) =>
+    {
       const names = anchors[button.dataset.anchor];
       button.setAttribute('aria-label', words(...names));
       button.title = words(...names);
@@ -96,7 +104,9 @@
       'Sin anclaje: conserva la posición manual.',
     );
   }
-  function summaryText(provider) {
+
+  function summaryText(provider)
+  {
     const metric = QuotaUsage.metric(provider);
     if (metric.status !== 'ok')
       return QuotaUsage.statusText(provider, es() ? 'es' : 'en');
@@ -107,13 +117,22 @@
       QuotaUsage.resetText(metric.resetsAt, settings.behavior.language)
     );
   }
-  function providerRow(configured) {
+
+  function providerRow(configured)
+  {
     const current = usage.providers.find(
       (provider) => provider.id === configured.id,
     );
-    const provider = configured.enabled
-      ? current || { id: configured.id, status: 'unavailable' }
-      : { id: configured.id, status: 'disabled' };
+    const provider = configured.enabled ?
+      current ||
+      {
+        id: configured.id,
+        status: 'unavailable'
+      } :
+      {
+        id: configured.id,
+        status: 'disabled'
+      };
     const name = current?.name || configured.id;
     const state = providerStates.find((item) => item.id === configured.id);
     const blocked = !state?.supported;
@@ -125,6 +144,7 @@
       <label class="provider-switch ${checked && !state?.ready ? 'waiting' : ''}"><input type="checkbox" role="switch" data-provider="${configured.id}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} aria-label="${words('Enable ', 'Activar ') + name}"><span></span></label>
     </article>`;
   }
+
   function render()
   {
     QuotaLogos.setVariants(settings?.appearance.providerLogos);
@@ -135,11 +155,19 @@
     );
     const palette = settings.appAppearance;
     const light = palette?.theme === 'light';
-    const colors = light
-      ? { background: '#eef2f7', surface: '#ffffff', text: '#172132' }
-      : palette?.theme === 'custom'
-        ? palette
-        : { background: '#0b1018', surface: '#111c2b', text: '#f8fafc' };
+    const colors = light ?
+      {
+        background: '#eef2f7',
+        surface: '#ffffff',
+        text: '#172132'
+      } :
+      palette?.theme === 'custom' ?
+      palette :
+      {
+        background: '#0b1018',
+        surface: '#111c2b',
+        text: '#f8fafc'
+      };
     document.body.dataset.appTheme = palette?.theme || 'dark';
     for (const key of ['background', 'surface', 'text'])
       document.documentElement.style.setProperty('--app-' + key, colors[key]);
@@ -147,16 +175,18 @@
     document.getElementById('summaries').innerHTML = settings.providers
       .map(providerRow)
       .join('');
-    document.querySelectorAll('.summary').forEach((row) => {
+    document.querySelectorAll('.summary').forEach((row) =>
+    {
       const provider = usage.providers.find(
         (provider) => provider.id === row.dataset.id,
       );
       const configured = settings.providers.find(
         (provider) => provider.id === row.dataset.id,
       );
-      const color = configured.enabled
-        ? QuotaUsage.providerColor(provider || {}, settings)
-        : '#6f8292';
+      const color = configured.enabled ?
+        QuotaUsage.providerColor(provider ||
+        {}, settings) :
+        '#6f8292';
       row.querySelector('.logo').style.borderColor = color;
       row.querySelector('b').style.color = color;
       row.querySelector('.logo').style.color = QuotaUsage.readableColor(
@@ -164,15 +194,18 @@
         light,
       );
     });
-    document.querySelectorAll('[data-provider]').forEach((control) => {
-      control.onchange = async () => {
+    document.querySelectorAll('[data-provider]').forEach((control) =>
+    {
+      control.onchange = async () =>
+      {
         const requested = control.checked;
         // Keep the switch off until the main process verifies the connection.
         control.checked = settings.providers.find(
           (provider) => provider.id === control.dataset.provider,
         )?.enabled || false;
         control.disabled = true;
-        try {
+        try
+        {
           const next = await quotaOrb.toggleProvider(
             control.dataset.provider,
             requested,
@@ -181,10 +214,13 @@
           settings = next;
           render();
           if (requested && !next.providers.find(
-            (provider) => provider.id === control.dataset.provider,
-          )?.enabled)
-            message('Connect the provider in Connections first.', 'Conecta primero el proveedor en Conexiones.');
-        } catch {
+              (provider) => provider.id === control.dataset.provider,
+            )?.enabled)
+            message('Connect the provider in Connections first.',
+              'Conecta primero el proveedor en Conexiones.');
+        }
+        catch
+        {
           message(
             'Could not change provider. Try again.',
             'No se pudo cambiar el proveedor. Inténtalo de nuevo.',
@@ -202,14 +238,14 @@
     select.innerHTML = active
       .map(
         (provider) =>
-          '<option value="' + provider.id + '">' + provider.name + '</option>',
+        '<option value="' + provider.id + '">' + provider.name + '</option>',
       )
       .join('');
     if (!active.some((provider) => provider.id === selectedHistory))
       selectedHistory =
-        active.find((provider) => provider.weekly?.status === 'ok')?.id ||
-        active[0]?.id ||
-        '';
+      active.find((provider) => provider.weekly?.status === 'ok')?.id ||
+      active[0]?.id ||
+      '';
     select.value = selectedHistory;
     select.disabled = !active.length;
     const selected = active.find((provider) => provider.id === selectedHistory);
@@ -217,7 +253,9 @@
     document.getElementById('opacity').value =
       settings.appearance.backgroundOpacity;
   }
-  function draw(rows, provider) {
+
+  function draw(rows, provider)
+  {
     const short =
       document.getElementById('history-window').value === 'fiveHour';
     const remaining = short ? 'shortRemaining' : 'weeklyRemaining';
@@ -228,20 +266,20 @@
     rows = rows
       .filter(
         (row) =>
-          Number.isFinite(row.at) &&
-          row.at >= first &&
-          row.at <= now &&
-          Number.isFinite(row[remaining]),
+        Number.isFinite(row.at) &&
+        row.at >= first &&
+        row.at <= now &&
+        Number.isFinite(row[remaining]),
       )
       .sort((a, b) => a.at - b.at);
     let markup = [0, 50, 100]
       .map(
         (value) =>
-          '<text x="2" y="' +
-          (82 - value * 0.64) +
-          '" fill="#9fb3c4" font-size="10">' +
-          value +
-          '</text>',
+        '<text x="2" y="' +
+        (82 - value * 0.64) +
+        '" fill="#9fb3c4" font-size="10">' +
+        value +
+        '</text>',
       )
       .join('');
     markup +=
@@ -252,7 +290,8 @@
       '</text><text x="312" y="97" text-anchor="end" fill="#9fb3c4" font-size="10">' +
       (es() ? 'Ahora' : 'Now') +
       '</text>';
-    if (!rows.length) {
+    if (!rows.length)
+    {
       svg.innerHTML =
         markup +
         '<text x="168" y="52" text-anchor="middle" fill="#9fb3c4" font-size="10">' +
@@ -262,7 +301,8 @@
     }
     const color = QuotaUsage.providerColor(provider, settings);
     let curve = '';
-    rows.forEach((row, index) => {
+    rows.forEach((row, index) =>
+    {
       const x = 26 + ((row.at - first) / (now - first)) * 286;
       const y = 82 - Math.max(0, Math.min(100, row[remaining])) * 0.64;
       const previous = rows[index - 1];
@@ -274,7 +314,7 @@
       // A new cycle may have only one sample; keep that point visible.
       if (!index || reset)
         markup +=
-          '<circle cx="' + x + '" cy="' + y + '" r="2" fill="' + color + '"/>';
+        '<circle cx="' + x + '" cy="' + y + '" r="2" fill="' + color + '"/>';
     });
     svg.innerHTML =
       markup +
@@ -285,95 +325,125 @@
       '" stroke-width="2" stroke-linecap="round"/>';
   }
 
-  function accept(next) {
+  function accept(next)
+  {
     if (!QuotaUsage.accepts(usage, next)) return;
     usage = next;
     render();
   }
-  async function loadUsage() {
+  async function loadUsage()
+  {
     if (pending) return;
     pending = true;
-    try {
-      const response = await fetch('/api/usage', { cache: 'no-store' });
+    try
+    {
+      const response = await fetch('/api/usage',
+      {
+        cache: 'no-store'
+      });
       if (!response.ok) throw new Error('Quota request failed');
       accept(await response.json());
-    } catch {
+    }
+    catch
+    {
       message(
         'Could not read quota. Last observation kept.',
         'No se pudo consultar la cuota. Se conserva la última observación.',
       );
-    } finally {
+    }
+    finally
+    {
       pending = false;
     }
   }
   document.getElementById('history-window').onchange = () => render();
-  document.getElementById('history-provider').onchange = (event) => {
+  document.getElementById('history-provider').onchange = (event) =>
+  {
     selectedHistory = event.target.value;
     render();
   };
   document.getElementById('close').onclick = () =>
     quotaOrb.action('closeFlyout');
-  document.getElementById('dashboard').onclick = () => {
+  document.getElementById('dashboard').onclick = () =>
+  {
     quotaOrb.action('openDashboard');
     quotaOrb.action('closeFlyout');
   };
-  document.getElementById('toggle').onclick = async () => {
+  document.getElementById('toggle').onclick = async () =>
+  {
     const button = document.getElementById('toggle');
     button.disabled = true;
-    try {
+    try
+    {
       widgetVisible = await quotaOrb.action(
         widgetVisible ? 'hideWidget' : 'showWidget',
       );
       labels();
-    } finally {
+    }
+    finally
+    {
       button.disabled = false;
     }
   };
-  document.getElementById('refresh').onclick = async () => {
+  document.getElementById('refresh').onclick = async () =>
+  {
     const button = document.getElementById('refresh');
     button.disabled = true;
     button.classList.add('refreshing');
-    try {
+    try
+    {
       accept(await quotaOrb.action('refresh'));
       message('Quota checked.', 'Cuota consultada.');
-    } catch {
+    }
+    catch
+    {
       message('Could not refresh quota.', 'No se pudo actualizar la cuota.');
-    } finally {
+    }
+    finally
+    {
       button.disabled = false;
       button.classList.remove('refreshing');
     }
   };
-  document.getElementById('lock').onclick = async () => {
+  document.getElementById('lock').onclick = async () =>
+  {
     settings = await quotaOrb.action('toggleLockPosition');
     render();
   };
   document.getElementById('recover').onclick = () =>
     quotaOrb.action('recoverWidget');
-  document.getElementById('opacity').oninput = (event) => {
+  document.getElementById('opacity').oninput = (event) =>
+  {
     const value = Number(event.target.value);
     clearTimeout(opacityTimer);
-    opacityTimer = setTimeout(async () => {
+    opacityTimer = setTimeout(async () =>
+    {
       settings = await quotaOrb.action('setWidgetOpacity', value);
       render();
     }, 120);
   };
-  document.querySelectorAll('[data-anchor]').forEach((button) => {
+  document.querySelectorAll('[data-anchor]').forEach((button) =>
+  {
     button.onclick = () => quotaOrb.action('anchor', button.dataset.anchor);
   });
-  document.addEventListener('keydown', (event) => {
+  document.addEventListener('keydown', (event) =>
+  {
     if (event.key === 'Escape') quotaOrb.action('closeFlyout');
   });
   quotaOrb.onFlyoutClosing?.(() => document.body.classList.add('is-closing'));
   quotaOrb.onFlyoutOpened?.(() => document.body.classList.remove('is-closing'));
-  quotaOrb.onWidgetVisible?.((visible) => {
+  quotaOrb.onWidgetVisible?.((visible) =>
+  {
     widgetVisible = visible;
     if (settings) labels();
   });
-  quotaOrb.onProviderState?.((states) => {
+  quotaOrb.onProviderState?.((states) =>
+  {
     providerStates = states;
     render();
   });
-  quotaOrb.onSettings((next) => {
+  quotaOrb.onSettings((next) =>
+  {
     settings = next;
     render();
   });
@@ -385,12 +455,13 @@
     ),
   ).observe(document.querySelector('main'));
   Promise.all([
-    quotaOrb.getSettings(),
-    fetch('/api/usage').then((response) => response.json()),
-    quotaOrb.action('widgetState'),
-    quotaOrb.getProviderState(),
-  ])
-    .then(([next, data, visible, states]) => {
+      quotaOrb.getSettings(),
+      fetch('/api/usage').then((response) => response.json()),
+      quotaOrb.action('widgetState'),
+      quotaOrb.getProviderState(),
+    ])
+    .then(([next, data, visible, states]) =>
+    {
       providerStates = states;
       settings = next;
       widgetVisible = !!visible;

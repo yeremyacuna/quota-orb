@@ -1,21 +1,39 @@
-(function (root) {
+(function(root)
+{
   'use strict';
-  function metric(provider, now = Date.now()) {
-    const selected = provider.metric || { status: provider.status || 'nodata' };
+
+  function metric(provider, now = Date.now())
+  {
+    const selected = provider.metric ||
+    {
+      status: provider.status || 'nodata'
+    };
     if (selected.resetsAt && selected.resetsAt * 1000 <= now)
-      return { ...selected, status: 'expired', remaining: null };
+      return {
+        ...selected,
+        status: 'expired',
+        remaining: null
+      };
     if (selected.status === 'ok' && !Number.isFinite(selected.remaining))
-      return { ...selected, status: 'nodata', remaining: null };
+      return {
+        ...selected,
+        status: 'nodata',
+        remaining: null
+      };
     return selected;
   }
-  function percentage(provider) {
+
+  function percentage(provider)
+  {
     const value = metric(provider);
     if (value.status !== 'ok') return '-';
     return (
       Math.floor(Math.max(0, Math.min(100, value.remaining)) * 10) / 10 + '%'
     );
   }
-  function statusText(provider, language = 'en') {
+
+  function statusText(provider, language = 'en')
+  {
     const es = language === 'es';
     if (provider.status === 'noauth')
       return es ? 'Sin conexión' : 'Not connected';
@@ -41,9 +59,12 @@
       return es ? 'Error de actualización' : 'Update failed';
     return es ? 'Sin datos' : 'No data';
   }
-  function resetText(seconds, language = 'en', now = Date.now(), showSeconds = false) {
+
+  function resetText(seconds, language = 'en', now = Date.now(), showSeconds = false)
+  {
     if (!Number.isFinite(seconds) || seconds * 1000 <= now) return '-';
-    if (showSeconds) {
+    if (showSeconds)
+    {
       const total = Math.max(0, Math.ceil(seconds - now / 1000));
       const days = Math.floor(total / 86400);
       const hours = Math.floor(total % 86400 / 3600);
@@ -57,35 +78,44 @@
     if (hours) return `${hours} h ${minutes % 60} min`;
     return `${minutes} min`;
   }
-  function windowLabel(label, language = 'en') {
+
+  function windowLabel(label, language = 'en')
+  {
     if (label === 'week' || label === 'weekly')
       return language === 'es' ? 'Semanal' : 'Weekly';
     if (label === 'credits') return language === 'es' ? 'Créditos' : 'Credits';
     if (label === '5 h' || label === 'fiveHour') return '5 h';
     return label || (language === 'es' ? 'Cuota' : 'Quota');
   }
-  function summary(provider, language = 'en') {
+
+  function summary(provider, language = 'en')
+  {
     const es = language === 'es';
     const selected = metric(provider);
-    const observed = Number.isFinite(provider.updatedAt)
-      ? new Date(provider.updatedAt).toLocaleString(language)
-      : es
-        ? 'fecha desconocida'
-        : 'unknown time';
+    const observed = Number.isFinite(provider.updatedAt) ?
+      new Date(provider.updatedAt).toLocaleString(language) :
+      es ?
+      'fecha desconocida' :
+      'unknown time';
     const reset =
       selected.status === 'ok' ? resetText(selected.resetsAt, language) : '-';
     return `${windowLabel(selected.label, language)} · ${percentage(provider)} · ${statusText(provider, language)} · ${es ? 'observado' : 'observed'} ${observed} · ${es ? 'reinicio' : 'reset'}: ${reset}`;
   }
-  function accepts(previous, next) {
+
+  function accepts(previous, next)
+  {
     if (!previous || !Number.isFinite(previous.updatedAt)) return true;
     return (
       Number.isFinite(next?.updatedAt) && next.updatedAt >= previous.updatedAt
     );
   }
   // Keep chosen colors when readable; fall back only when contrast is insufficient.
-  function readableColor(color, lightTheme = false) {
+  function readableColor(color, lightTheme = false)
+  {
     const background = lightTheme ? '#f4f9fa' : '#080d14';
-    function luminance(hex) {
+
+    function luminance(hex)
+    {
       const values = [1, 3, 5]
         .map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
         .map((value) =>
@@ -102,46 +132,50 @@
       (Math.min(foreground, behind) + 0.05);
     return contrast >= 3 ? color : lightTheme ? '#18313b' : '#e2edf5';
   }
-  function providerColor(provider, settings) {
-    const selected = metric(provider || {});
+
+  function providerColor(provider, settings)
+  {
+    const selected = metric(provider ||
+    {});
     if (selected.status !== 'ok') return '#8090a0';
     const appearance = settings.appearance;
     const value = selected.remaining;
     const chosen =
-      value < appearance.thresholds.critical
-        ? appearance.colors.critical
-        : value <= appearance.thresholds.warning
-          ? appearance.colors.warning
-          : appearance.providerColors[provider.id] || appearance.colors.good;
+      value < appearance.thresholds.critical ?
+      appearance.colors.critical :
+      value <= appearance.thresholds.warning ?
+      appearance.colors.warning :
+      appearance.providerColors[provider.id] || appearance.colors.good;
     return readableColor(chosen, appearance.theme === 'light');
   }
   // A settings change wins over a snapshot collected before a provider was disabled.
-  function visibleProviders(snapshot, settings) {
+  function visibleProviders(snapshot, settings)
+  {
     const enabled = new Set(
       (settings?.providers || [])
-        .filter((provider) => provider.enabled)
-        .map((provider) => provider.id),
+      .filter((provider) => provider.enabled)
+      .map((provider) => provider.id),
     );
     return (snapshot?.providers || []).filter(
       (provider) =>
-        enabled.has(provider.id) &&
-        provider.enabled &&
-        ![
-          'disabled',
-          'noauth',
-          'manual',
-          'unsupported',
-          'missing-cli',
-          'unavailable',
-          'nodata',
-        ].includes(provider.status) &&
-        (provider.metric || provider.id === 'codex'),
+      enabled.has(provider.id) &&
+      provider.enabled &&
+      ![
+        'disabled',
+        'noauth',
+        'manual',
+        'unsupported',
+        'missing-cli',
+        'unavailable',
+        'nodata',
+      ].includes(provider.status) &&
+      (provider.metric || provider.id === 'codex'),
     );
   }
   const api = {
-    ringTransform: (direction) => direction === 'counterclockwise'
-      ? 'rotate(-90 26 26)'
-      : 'rotate(-90 26 26) translate(0 52) scale(1 -1)',
+    ringTransform: (direction) => direction === 'counterclockwise' ?
+      'rotate(-90 26 26)' :
+      'rotate(-90 26 26) translate(0 52) scale(1 -1)',
     visibleProviders,
     windowLabel,
     providerColor,

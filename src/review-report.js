@@ -1,6 +1,7 @@
 'use strict';
 
-function quotaObservation(snapshot) {
+function quotaObservation(snapshot)
+{
   const provider = snapshot?.providers?.find((item) => item.id === 'codex');
   const window = provider?.fiveHour;
   if (
@@ -19,10 +20,12 @@ function quotaObservation(snapshot) {
   };
 }
 
-function workspaceMarkdown(job) {
+function workspaceMarkdown(job)
+{
   const es = job.language === 'es';
   const words = (en, spanish) => (es ? spanish : en);
-  const fence = (value) => {
+  const fence = (value) =>
+  {
     const text = String(value || '');
     const marker = '`'.repeat(
       Math.max(3, ...[...text.matchAll(/`+/g)].map((match) => match[0].length + 1)),
@@ -30,9 +33,9 @@ function workspaceMarkdown(job) {
     return marker + 'text\n' + text + '\n' + marker;
   };
   const observed = (value) =>
-    value
-      ? value.remaining + '% · ' + new Date(value.observedAt).toISOString()
-      : words('Not available', 'No disponible');
+    value ?
+    value.remaining + '% · ' + new Date(value.observedAt).toISOString() :
+    words('Not available', 'No disponible');
   return [
     '# Quota Orb · ' + words('AI Space', 'Espacio IA'),
     '',
@@ -60,11 +63,14 @@ function workspaceMarkdown(job) {
     fence(job.result),
   ].join('\n');
 }
-function reviewMarkdown(job) {
+
+function reviewMarkdown(job)
+{
   if (job.workspace) return workspaceMarkdown(job);
   const date = (value) =>
     Number.isFinite(value) ? new Date(value).toISOString() : 'No disponible';
-  const fence = (value) => {
+  const fence = (value) =>
+  {
     const text = String(value || '');
     const length = Math.max(
       3,
@@ -74,17 +80,17 @@ function reviewMarkdown(job) {
     return marker + 'text\n' + text + '\n' + marker;
   };
   const quota = (value) =>
-    value
-      ? value.remaining +
-        '% · observada ' +
-        date(value.observedAt) +
-        ' · reinicio ' +
-        date(value.resetsAt * 1000)
-      : 'Sin observación oficial posterior disponible';
+    value ?
+    value.remaining +
+    '% · observada ' +
+    date(value.observedAt) +
+    ' · reinicio ' +
+    date(value.resetsAt * 1000) :
+    'Sin observación oficial posterior disponible';
   const duration =
-    Number.isFinite(job.startedAt) && Number.isFinite(job.finishedAt)
-      ? Math.max(0, Math.round((job.finishedAt - job.startedAt) / 1000)) + ' s'
-      : 'No disponible';
+    Number.isFinite(job.startedAt) && Number.isFinite(job.finishedAt) ?
+    Math.max(0, Math.round((job.finishedAt - job.startedAt) / 1000)) + ' s' :
+    'No disponible';
   return [
     '# Informe de revisión · Quota Orb',
     '',
@@ -115,4 +121,7 @@ function reviewMarkdown(job) {
     '',
   ].join('\n');
 }
-module.exports = { quotaObservation, reviewMarkdown };
+module.exports = {
+  quotaObservation,
+  reviewMarkdown
+};

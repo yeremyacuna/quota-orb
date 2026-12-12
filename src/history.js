@@ -2,38 +2,52 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function createHistoryStore(userData, retentionDays = 30) {
+function createHistoryStore(userData, retentionDays = 30)
+{
   const file = path.join(userData, 'history.json');
   let rows = [];
-  try {
+  try
+  {
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (Array.isArray(stored)) rows = stored;
-  } catch {
+  }
+  catch
+  {
     // Missing or corrupt history starts empty; settings and secrets are unaffected.
   }
-  function clean(now = Date.now()) {
+
+  function clean(now = Date.now())
+  {
     const cutoff = now - retentionDays * 86400000;
     rows = rows.filter(
       (row) =>
-        Number.isFinite(row.at) &&
-        row.at >= cutoff &&
-        row.at <= now &&
-        typeof row.provider === 'string' &&
-        [row.weeklyRemaining, row.shortRemaining].some(
-          (value) => Number.isFinite(value) && value >= 0 && value <= 100,
-        ),
+      Number.isFinite(row.at) &&
+      row.at >= cutoff &&
+      row.at <= now &&
+      typeof row.provider === 'string' && [row.weeklyRemaining, row.shortRemaining].some(
+        (value) => Number.isFinite(value) && value >= 0 && value <= 100,
+      ),
     );
     rows.sort((a, b) => a.at - b.at);
   }
-  function save() {
-    fs.mkdirSync(userData, { recursive: true });
+
+  function save()
+  {
+    fs.mkdirSync(userData,
+    {
+      recursive: true
+    });
     const temporary = file + '.tmp';
-    fs.writeFileSync(temporary, JSON.stringify(rows), { mode: 0o600 });
+    fs.writeFileSync(temporary, JSON.stringify(rows),
+    {
+      mode: 0o600
+    });
     fs.renameSync(temporary, file);
   }
   clean();
   return {
-    add(provider, usage, now = Date.now()) {
+    add(provider, usage, now = Date.now())
+    {
       const observedAt = usage?.updatedAt;
       const valid = (window) =>
         window?.status === 'ok' &&
@@ -54,7 +68,8 @@ function createHistoryStore(userData, retentionDays = 30) {
       const recent = rows.filter((row) => row.provider === provider).at(-1);
       // Polling the same source observation must not manufacture history samples.
       if (recent && observedAt <= recent.at) return;
-      rows.push({
+      rows.push(
+      {
         at: observedAt,
         provider,
         weeklyRemaining: weekly?.remaining ?? null,
@@ -65,18 +80,25 @@ function createHistoryStore(userData, retentionDays = 30) {
       clean(now);
       save();
     },
-    list(provider, days = retentionDays) {
+    list(provider, days = retentionDays)
+    {
       clean();
       const cutoff = Date.now() - days * 86400000;
       return rows
         .filter((row) => row.provider === provider && row.at >= cutoff)
-        .map((row) => ({ ...row }));
+        .map((row) => (
+        {
+          ...row
+        }));
     },
-    clear() {
+    clear()
+    {
       rows = [];
       save();
     },
     file,
   };
 }
-module.exports = { createHistoryStore };
+module.exports = {
+  createHistoryStore
+};

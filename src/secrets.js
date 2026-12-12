@@ -2,17 +2,25 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-function createSecretStore(userData, safeStorage) {
+function createSecretStore(userData, safeStorage)
+{
   const file = path.join(userData, 'provider-secrets.json');
   let encrypted = {};
-  try {
+  try
+  {
     encrypted = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {}
+  }
+  catch
+  {}
   const save = () =>
-    fs.writeFileSync(file, JSON.stringify(encrypted), { mode: 0o600 });
+    fs.writeFileSync(file, JSON.stringify(encrypted),
+    {
+      mode: 0o600
+    });
   return {
     available: () => safeStorage.isEncryptionAvailable(),
-    set(id, value) {
+    set(id, value)
+    {
       if (!safeStorage.isEncryptionAvailable())
         throw new Error('OS encryption is unavailable');
       encrypted[id] = safeStorage
@@ -20,20 +28,28 @@ function createSecretStore(userData, safeStorage) {
         .toString('base64');
       save();
     },
-    get(id) {
-      try {
+    get(id)
+    {
+      try
+      {
         return safeStorage.decryptString(Buffer.from(encrypted[id], 'base64'));
-      } catch {
+      }
+      catch
+      {
         return null;
       }
     },
-    forget(id) {
+    forget(id)
+    {
       delete encrypted[id];
       save();
     },
-    has(id) {
+    has(id)
+    {
       return typeof encrypted[id] === 'string';
     },
   };
 }
-module.exports = { createSecretStore };
+module.exports = {
+  createSecretStore
+};

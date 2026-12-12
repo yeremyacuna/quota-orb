@@ -1,11 +1,18 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
-const { quotaObservation } = require('./review-report');
+const
+{
+  randomUUID
+} = require('node:crypto');
+const
+{
+  quotaObservation
+} = require('./review-report');
 
 // Quota gates the next review; it cannot predict or limit the cost of one review.
-function workspaceObservation(snapshot, job) {
+function workspaceObservation(snapshot, job)
+{
   const provider = snapshot?.providers?.find((item) => item.id === job.provider);
   const metric = job.provider === 'codex' ? provider?.fiveHour : provider?.metric;
   if (
@@ -18,21 +25,23 @@ function workspaceObservation(snapshot, job) {
   )
     return null;
   const official =
-    job.provider === 'codex'
-      ? provider.source === 'Codex account (official CLI)'
-      : job.provider === 'antigravity'
-        ? provider.source?.startsWith('Antigravity official CLI')
-        : job.provider === 'claude';
-  return official
-    ? {
-        remaining: metric.remaining,
-        observedAt: provider.updatedAt,
-        resetsAt: metric.resetsAt,
-        window: metric.label || '5 h',
-      }
-    : null;
+    job.provider === 'codex' ?
+    provider.source === 'Codex account (official CLI)' :
+    job.provider === 'antigravity' ?
+    provider.source?.startsWith('Antigravity official CLI') :
+    job.provider === 'claude';
+  return official ?
+    {
+      remaining: metric.remaining,
+      observedAt: provider.updatedAt,
+      resetsAt: metric.resetsAt,
+      window: metric.label || '5 h',
+    } :
+    null;
 }
-function canStart(snapshot, job, now) {
+
+function canStart(snapshot, job, now)
+{
   if (!job.workspace) return quotaReady(snapshot, job.minimum, now);
   if (!job.requireQuota) return true;
   const observation = workspaceObservation(snapshot, job);
@@ -44,7 +53,9 @@ function canStart(snapshot, job, now) {
     observation.remaining >= job.minimum
   );
 }
-function quotaReady(snapshot, minimum, now = Date.now()) {
+
+function quotaReady(snapshot, minimum, now = Date.now())
+{
   const provider = snapshot?.providers?.find((item) => item.id === 'codex');
   const window = provider?.fiveHour;
   return !!(
@@ -62,10 +73,17 @@ function quotaReady(snapshot, minimum, now = Date.now()) {
     window.resetsAt * 1000 > now
   );
 }
+
 function createJobQueue(
   directory,
-  { execute, changed = () => {}, now = Date.now } = {},
-) {
+  {
+    execute,
+    changed = () =>
+    {},
+    now = Date.now
+  } = {},
+)
+{
   const file = path.join(directory, 'jobs.json');
   let jobs = [];
   let paused = true;
@@ -73,37 +91,58 @@ function createJobQueue(
   let requireObservationAfter = 0;
   let active = null;
   let controller = null;
-  try {
+  try
+  {
     if (fs.statSync(file).size > 33554432) throw new Error('Queue file too large');
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (Array.isArray(saved))
       jobs = saved
-        .slice(0, 50)
-        .filter(
-          (job) =>
-            job &&
-            typeof job.id === 'string' &&
-            typeof job.prompt === 'string' &&
-            typeof job.folder === 'string',
-        )
-        .map((job) => ({
-          ...job,
-          approved: false,
-          status: job.status === 'running' ? 'interrupted' : job.status,
-        }));
-  } catch {
+      .slice(0, 50)
+      .filter(
+        (job) =>
+        job &&
+        typeof job.id === 'string' &&
+        typeof job.prompt === 'string' &&
+        typeof job.folder === 'string',
+      )
+      .map((job) => (
+      {
+        ...job,
+        approved: false,
+        status: job.status === 'running' ? 'interrupted' : job.status,
+      }));
+  }
+  catch
+  {
     /* A new queue starts empty. Never resume paid work at startup. */
   }
-  function state() {
-    return { paused, automatic, active, jobs: structuredClone(jobs) };
+
+  function state()
+  {
+    return {
+      paused,
+      automatic,
+      active,
+      jobs: structuredClone(jobs)
+    };
   }
-  function save() {
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(file + '.tmp', JSON.stringify(jobs), { mode: 0o600 });
+
+  function save()
+  {
+    fs.mkdirSync(directory,
+    {
+      recursive: true
+    });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(jobs),
+    {
+      mode: 0o600
+    });
     fs.renameSync(file + '.tmp', file);
     changed(state());
   }
-  function add(input) {
+
+  function add(input)
+  {
     if (
       jobs.length >= 50 ||
       typeof input?.prompt !== 'string' ||
@@ -123,38 +162,40 @@ function createJobQueue(
       timeoutSeconds: Math.max(30, Math.min(600, Number(input.timeoutSeconds) || 120)),
       createdAt: now(),
       result: '',
-      ...(input.workspace
-        ? {
-            workspace: true,
-            provider: ['codex', 'antigravity', 'claude'].includes(input.provider)
-              ? input.provider
-              : 'codex',
-            mode: ['ask', 'review', 'generate'].includes(input.mode)
-              ? input.mode
-              : 'ask',
-            model: String(input.model || '').slice(0, 100),
-            language: input.language === 'es' ? 'es' : 'en',
-            readFiles: !!input.readFiles,
-            allowCreate: !!input.allowCreate,
-            requireQuota: input.requireQuota !== false,
-            maximumDrop: Math.max(0, Math.min(20, Number(input.maximumDrop) || 0)),
-            inputFiles: (input.inputFiles || []).slice(0, 30),
-            context: (input.context || []).slice(-4),
-            parentId: input.parentId || null,
-          }
-        : {}),
+      ...(input.workspace ?
+        {
+          workspace: true,
+          provider: ['codex', 'antigravity', 'claude'].includes(input.provider) ?
+            input.provider :
+            'codex',
+          mode: ['ask', 'review', 'generate'].includes(input.mode) ?
+            input.mode :
+            'ask',
+          model: String(input.model || '').slice(0, 100),
+          language: input.language === 'es' ? 'es' : 'en',
+          readFiles: !!input.readFiles,
+          allowCreate: !!input.allowCreate,
+          requireQuota: input.requireQuota !== false,
+          maximumDrop: Math.max(0, Math.min(20, Number(input.maximumDrop) || 0)),
+          inputFiles: (input.inputFiles || []).slice(0, 30),
+          context: (input.context || []).slice(-4),
+          parentId: input.parentId || null,
+        } :
+        {}),
     };
     jobs.push(job);
     save();
     return state();
   }
-  async function tick(snapshot) {
+  async function tick(snapshot)
+  {
     const observation = quotaObservation(snapshot);
     let recorded = false;
-    for (const previous of jobs) {
-      const later = previous.workspace
-        ? workspaceObservation(snapshot, previous)
-        : observation;
+    for (const previous of jobs)
+    {
+      const later = previous.workspace ?
+        workspaceObservation(snapshot, previous) :
+        observation;
       if (
         previous.awaitingAfter &&
         later &&
@@ -162,14 +203,16 @@ function createJobQueue(
         now() - later.observedAt <= 60000 &&
         later.resetsAt * 1000 > now() &&
         later.observedAt > previous.finishedAt
-      ) {
+      )
+      {
         previous.quotaAfter = later;
         previous.awaitingAfter = false;
         recorded = true;
       }
     }
     if (recorded) save();
-    if (active) {
+    if (active)
+    {
       const current = jobs.find((item) => item.id === active);
       const observed = current?.workspace && workspaceObservation(snapshot, current);
       if (
@@ -191,12 +234,14 @@ function createJobQueue(
     if (
       !canStart(snapshot, job, now()) ||
       (job.requireQuota !== false &&
-        (job.workspace
-          ? workspaceObservation(snapshot, job)?.observedAt
-          : snapshot.providers.find((provider) => provider.id === 'codex')
-              ?.updatedAt) <= requireObservationAfter)
-    ) {
-      if (job.status !== 'waiting') {
+        (job.workspace ?
+          workspaceObservation(snapshot, job)?.observedAt :
+          snapshot.providers.find((provider) => provider.id === 'codex')
+          ?.updatedAt) <= requireObservationAfter)
+    )
+    {
+      if (job.status !== 'waiting')
+      {
         job.status = 'waiting';
         save();
       }
@@ -208,11 +253,13 @@ function createJobQueue(
     job.startedAt = now();
     job.quotaBefore = job.workspace ? workspaceObservation(snapshot, job) : observation;
     save();
-    try {
+    try
+    {
       const result = await execute(job, controller.signal);
       if (job.status === 'cancelled' && result?.partial)
         job.result = String(result.result || '').slice(0, 65536);
-      if (job.status !== 'cancelled') {
+      if (job.status !== 'cancelled')
+      {
         job.result = String(typeof result === 'object' ? result.result : result).slice(
           0,
           65536,
@@ -223,16 +270,21 @@ function createJobQueue(
         job.stopReason = result?.stopReason || (truncated ? 'storage-limit' : null);
         job.status = job.partial ? 'partial' : 'completed';
       }
-    } catch {
+    }
+    catch
+    {
       if (job.status !== 'cancelled') job.status = 'failed';
       paused = true; // Failures require review; there is no paid automatic retry.
-    } finally {
+    }
+    finally
+    {
       job.finishedAt = now();
       job.awaitingAfter = true;
       active = null;
       controller = null;
       requireObservationAfter = now();
-      if (!automatic) paused = true; // Automatic batches still require a new official observation.
+      if (!automatic) paused =
+      true; // Automatic batches still require a new official observation.
       save();
     }
   }
@@ -240,7 +292,8 @@ function createJobQueue(
     state,
     add,
     tick,
-    approve(id) {
+    approve(id)
+    {
       const job = jobs.find(
         (item) => item.id === id && ['queued', 'waiting'].includes(item.status),
       );
@@ -252,28 +305,33 @@ function createJobQueue(
       save();
       return true;
     },
-    approveBatch(ids) {
+    approveBatch(ids)
+    {
       if (active) return false;
       for (const job of jobs)
         job.approved =
-          ids.includes(job.id) && ['queued', 'waiting'].includes(job.status);
+        ids.includes(job.id) && ['queued', 'waiting'].includes(job.status);
       automatic = true;
       paused = false;
       save();
       return true;
     },
-    pause() {
+    pause()
+    {
       paused = true;
       automatic = false;
       save();
       return state();
     },
-    cancel(id) {
+    cancel(id)
+    {
       const job = jobs.find((item) => item.id === id);
-      if (job && ['queued', 'waiting', 'running'].includes(job.status)) {
+      if (job && ['queued', 'waiting', 'running'].includes(job.status))
+      {
         job.status = 'cancelled';
         job.approved = false;
-        if (active === id) {
+        if (active === id)
+        {
           automatic = false;
           paused = true;
           controller?.abort();
@@ -282,14 +340,16 @@ function createJobQueue(
       }
       return state();
     },
-    remove(id) {
+    remove(id)
+    {
       jobs = jobs.filter(
         (job) => job.id !== id || ['queued', 'waiting', 'running'].includes(job.status),
       );
       save();
       return state();
     },
-    reorder(ids) {
+    reorder(ids)
+    {
       if (
         active ||
         !Array.isArray(ids) ||
@@ -302,10 +362,16 @@ function createJobQueue(
       save();
       return state();
     },
-    dispose() {
+    dispose()
+    {
       paused = true;
       controller?.abort();
     },
   };
 }
-module.exports = { createJobQueue, quotaReady, workspaceObservation, canStart };
+module.exports = {
+  createJobQueue,
+  quotaReady,
+  workspaceObservation,
+  canStart
+};

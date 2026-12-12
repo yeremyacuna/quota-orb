@@ -35,8 +35,11 @@ const catalog = [
   },
 ];
 const byId = new Map(catalog.map((p) => [p.id, p]));
-function listProviders() {
-  return catalog.map((provider) => ({
+
+function listProviders()
+{
+  return catalog.map((provider) => (
+  {
     id: provider.id,
     name: provider.name,
     availability: provider.availability,
@@ -46,17 +49,29 @@ function listProviders() {
     externalDomains: provider.externalDomains || [],
   }));
 }
-async function collectUsage(settings, context = {}) {
+async function collectUsage(settings, context = {})
+{
   const result = {};
   await Promise.all(
-    settings.providers.map(async ({ id, enabled }) => {
+    settings.providers.map(async (
+    {
+      id,
+      enabled
+    }) =>
+    {
       const provider = byId.get(id);
       if (!provider) return;
-      if (!enabled) {
-        result[id] = { id, name: provider.name, status: 'disabled' };
+      if (!enabled)
+      {
+        result[id] = {
+          id,
+          name: provider.name,
+          status: 'disabled'
+        };
         return;
       }
-      if (!provider.getUsage) {
+      if (!provider.getUsage)
+      {
         result[id] = {
           id,
           name: provider.name,
@@ -70,4 +85,8 @@ async function collectUsage(settings, context = {}) {
   );
   return result;
 }
-module.exports = { catalog, listProviders, collectUsage };
+module.exports = {
+  catalog,
+  listProviders,
+  collectUsage
+};

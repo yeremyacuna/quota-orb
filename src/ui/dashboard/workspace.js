@@ -1,4 +1,5 @@
-(() => {
+(() =>
+{
   'use strict';
   const profileSymbols = {
     circle: '\u25cf',
@@ -13,7 +14,10 @@
   let settings;
   let usage;
   let folder = '';
-  let jobs = { paused: true, jobs: [] };
+  let jobs = {
+    paused: true,
+    jobs: []
+  };
   const byId = (id) => document.getElementById(id);
   const words = (english, spanish) =>
     settings?.behavior.language === 'es' ? spanish : english;
@@ -21,13 +25,14 @@
     String(value ?? '').replace(
       /[&<>"']/g,
       (character) =>
-        ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[character],
+      (
+      {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[character],
     );
   const routes = {
     home: ['overview', 'providers'],
@@ -37,7 +42,8 @@
     jobs: ['jobs'],
     about: ['updates', 'about'],
   };
-  const labels = () => ({
+  const labels = () => (
+  {
     home: words('Overview', 'Inicio'),
     setup: words('Connections', 'Conexiones'),
     appearance: words('Customize', 'Personalizar'),
@@ -47,24 +53,27 @@
   });
   const navigationIcons = {
     home: '<path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/>',
-    setup:
-      '<path d="m9 15 6-6m-8 4-2 2a4 4 0 0 0 6 6l2-2M11 5l2-2a4 4 0 0 1 6 6l-2 2"/>',
+    setup: '<path d="m9 15 6-6m-8 4-2 2a4 4 0 0 0 6 6l2-2M11 5l2-2a4 4 0 0 1 6 6l-2 2"/>',
     appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h9"/>',
-    behavior:
-      '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+    behavior: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
     jobs: '<path d="M9 5h11M9 12h11M9 19h11m-16-1 1 1 2-3M4 5h1M4 12h1"/>',
-    about:
-      '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>',
+    about: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>',
   };
-  function route(scroll = true) {
+
+  function route(scroll = true)
+  {
     let selected = location.hash.slice(1) || 'home';
-    selected =
-      { providers: 'home', accounts: 'setup', updates: 'about' }[selected] ||
+    selected = {
+        providers: 'home',
+        accounts: 'setup',
+        updates: 'about'
+      } [selected] ||
       selected;
     if (!routes[selected]) selected = 'home';
     for (const section of document.querySelectorAll('main > section'))
       section.hidden = !routes[selected].includes(section.id);
-    for (const link of document.querySelectorAll('nav a')) {
+    for (const link of document.querySelectorAll('nav a'))
+    {
       link.classList.toggle('active', link.hash === '#' + selected);
       if (link.hash === '#' + selected)
         link.setAttribute('aria-current', 'page');
@@ -74,9 +83,15 @@
     document.querySelector('header [data-i18n=instantChanges]').hidden =
       selected === 'jobs';
     document.querySelector('.widget-actions').hidden = selected !== 'home';
-    if (scroll) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (scroll) window.scrollTo(
+    {
+      top: 0,
+      behavior: 'instant'
+    });
   }
-  function section(id, before) {
+
+  function section(id, before)
+  {
     const element = document.createElement('section');
     element.id = id;
     document.querySelector('main').insertBefore(element, before || null);
@@ -95,37 +110,42 @@
   document
     .querySelector('aside')
     .insertBefore(navigation, document.querySelector('.sidebar-footer'));
-  function connectSelection() {
+
+  function connectSelection()
+  {
     const selected = byId('setup-provider').value;
     for (const account of document.querySelectorAll('#accounts .account'))
       account.hidden =
-        account.querySelector('[data-account-logo]')?.dataset.accountLogo !==
-        selected;
+      account.querySelector('[data-account-logo]')?.dataset.accountLogo !==
+      selected;
   }
-  async function save(change) {
+  async function save(change)
+  {
     const next = structuredClone(settings);
     change(next);
     settings = await bridge.saveSettings(next);
     renderSettings();
   }
-  function renderSettings() {
+
+  function renderSettings()
+  {
     if (!settings) return;
     navigation.innerHTML = Object.entries(labels())
       .map(
         ([id, label], index) =>
-          '<a href="#' +
-          id +
-          '" aria-keyshortcuts="Alt+' +
-          (index + 1) +
-          '" title="' +
-          escape(label) +
-          ' · Alt+' +
-          (index + 1) +
-          '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
-          navigationIcons[id] +
-          '</svg><span>' +
-          escape(label) +
-          '</span></a>',
+        '<a href="#' +
+        id +
+        '" aria-keyshortcuts="Alt+' +
+        (index + 1) +
+        '" title="' +
+        escape(label) +
+        ' · Alt+' +
+        (index + 1) +
+        '"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+        navigationIcons[id] +
+        '</svg><span>' +
+        escape(label) +
+        '</span></a>',
       )
       .join('');
     navigation.setAttribute(
@@ -142,21 +162,21 @@
     );
     const palette = settings.appAppearance;
     const colors =
-      palette.theme === 'light'
-        ? {
-            background: '#eef2f7',
-            surface: '#ffffff',
-            text: '#172132',
-            accent: '#08775c',
-          }
-        : palette.theme === 'custom'
-          ? palette
-          : {
-              background: '#0b1018',
-              surface: '#111c2b',
-              text: '#f8fafc',
-              accent: '#34d399',
-            };
+      palette.theme === 'light' ?
+      {
+        background: '#eef2f7',
+        surface: '#ffffff',
+        text: '#172132',
+        accent: '#08775c',
+      } :
+      palette.theme === 'custom' ?
+      palette :
+      {
+        background: '#0b1018',
+        surface: '#111c2b',
+        text: '#f8fafc',
+        accent: '#34d399',
+      };
     for (const [key, value] of Object.entries(colors))
       document.documentElement.style.setProperty('--app-' + key, value);
     document.body.dataset.appTheme = palette.theme;
@@ -176,50 +196,48 @@
       words('Light', 'Claro') +
       '</option><option value="custom">' +
       words('Custom', 'Personalizado') +
-      '</option></select></label>' +
-      ['background', 'surface', 'text', 'accent']
-        .map(
-          (key, index) =>
-            '<label>' +
-            [
-              words('Background', 'Fondo'),
-              words('Panels', 'Paneles'),
-              words('Text', 'Texto'),
-              words('Accent', 'Acento'),
-            ][index] +
-            '<input type="color" data-app-color="' +
-            key +
-            '" value="' +
-            palette[key].slice(0, 7) +
-            '"></label>',
-        )
-        .join('') +
+      '</option></select></label>' + ['background', 'surface', 'text', 'accent']
+      .map(
+        (key, index) =>
+        '<label>' + [
+          words('Background', 'Fondo'),
+          words('Panels', 'Paneles'),
+          words('Text', 'Texto'),
+          words('Accent', 'Acento'),
+        ][index] +
+        '<input type="color" data-app-color="' +
+        key +
+        '" value="' +
+        palette[key].slice(0, 7) +
+        '"></label>',
+      )
+      .join('') +
       '</div><h3>' +
       words('Appearance profiles', 'Perfiles de apariencia') +
       '</h3><div class="actions"><input id="profile-name" maxlength="40" placeholder="' +
       words('Profile name', 'Nombre del perfil') +
       '"><select id="profile-symbol" aria-label="Profile symbol">' +
       Object.entries(profileSymbols)
-        .map(
-          ([key, symbol]) =>
-            '<option value="' + key + '">' + symbol + '</option>',
-        )
-        .join('') +
+      .map(
+        ([key, symbol]) =>
+        '<option value="' + key + '">' + symbol + '</option>',
+      )
+      .join('') +
       '</select><button id="profile-save">' +
       words('Save current', 'Guardar actual') +
       '</button><select id="profile-select" aria-label="Profiles">' +
       settings.appearanceProfiles
-        .map(
-          (profile, index) =>
-            '<option value="' +
-            index +
-            '">' +
-            (profileSymbols[profile.symbol] || '●') +
-            ' ' +
-            escape(profile.name) +
-            '</option>',
-        )
-        .join('') +
+      .map(
+        (profile, index) =>
+        '<option value="' +
+        index +
+        '">' +
+        (profileSymbols[profile.symbol] || '●') +
+        ' ' +
+        escape(profile.name) +
+        '</option>',
+      )
+      .join('') +
       '</select><button id="profile-load">' +
       words('Apply', 'Aplicar') +
       '</button><button id="profile-delete">' +
@@ -227,21 +245,25 @@
       '</button></div>';
     byId('app-theme').value = palette.theme;
     byId('app-theme').onchange = (event) =>
-      save((next) => {
+      save((next) =>
+      {
         next.appAppearance.theme = event.target.value;
       });
     for (const input of document.querySelectorAll('[data-app-color]'))
       input.onchange = () =>
-        save((next) => {
-          next.appAppearance[input.dataset.appColor] = input.value;
-          next.appAppearance.theme = 'custom';
-        });
-    byId('profile-save').onclick = () => {
+      save((next) =>
+      {
+        next.appAppearance[input.dataset.appColor] = input.value;
+        next.appAppearance.theme = 'custom';
+      });
+    byId('profile-save').onclick = () =>
+    {
       const name = byId('profile-name').value.trim();
       const symbol = byId('profile-symbol').value;
       if (!name || settings.appearanceProfiles.length >= 8) return;
       save((next) =>
-        next.appearanceProfiles.push({
+        next.appearanceProfiles.push(
+        {
           name,
           symbol,
           appearance: next.appearance,
@@ -249,16 +271,19 @@
         }),
       );
     };
-    byId('profile-load').onclick = () => {
+    byId('profile-load').onclick = () =>
+    {
       const profile =
         settings.appearanceProfiles[Number(byId('profile-select').value)];
       if (profile)
-        save((next) => {
+        save((next) =>
+        {
           next.appearance = profile.appearance;
           next.appAppearance = profile.appAppearance;
         });
     };
-    byId('profile-delete').onclick = () => {
+    byId('profile-delete').onclick = () =>
+    {
       if (settings.appearanceProfiles.length)
         save((next) =>
           next.appearanceProfiles.splice(
@@ -314,37 +339,43 @@
     byId('dismiss-seconds').value = settings.behavior.flyoutCloseSeconds;
     byId('shortcuts-enabled').checked = settings.behavior.shortcutsEnabled;
     byId('auto-dismiss').onchange = (event) =>
-      save((next) => {
+      save((next) =>
+      {
         next.behavior.flyoutAutoDismiss = event.target.checked;
       });
     byId('dismiss-seconds').onchange = (event) =>
-      save((next) => {
+      save((next) =>
+      {
         next.behavior.flyoutCloseSeconds = Number(event.target.value);
       });
     byId('shortcuts-enabled').onchange = (event) =>
-      save((next) => {
+      save((next) =>
+      {
         next.behavior.shortcutsEnabled = event.target.checked;
       });
-    bridge.getAppInfo().then((info) => {
+    bridge.getAppInfo().then((info) =>
+    {
       byId('shortcut-status').textContent = Object.values(
-        info.shortcuts || {},
-      ).some((value) => !value)
-        ? words(
-            'A shortcut is used by another application.',
-            'Otro programa ya utiliza uno de los atajos.',
-          )
-        : '';
+          info.shortcuts ||
+          {},
+        ).some((value) => !value) ?
+        words(
+          'A shortcut is used by another application.',
+          'Otro programa ya utiliza uno de los atajos.',
+        ) :
+        '';
     });
     byId('provider-alerts').innerHTML = settings.providers
-      .map((provider) => {
+      .map((provider) =>
+      {
         const rule = settings.behavior.notifications.providers?.[provider.id];
         return (
           '<div class="alert-rule"><label class="check"><input type="checkbox" data-alert="' +
           provider.id +
           '" ' +
-          ((rule?.enabled ?? settings.behavior.notifications.enabled)
-            ? 'checked'
-            : '') +
+          ((rule?.enabled ?? settings.behavior.notifications.enabled) ?
+            'checked' :
+            '') +
           '>' +
           escape(provider.id) +
           '</label><label>' +
@@ -357,7 +388,8 @@
         );
       })
       .join('');
-    for (const provider of settings.providers) {
+    for (const provider of settings.providers)
+    {
       const enabled = document.querySelector(
         '[data-alert="' + provider.id + '"]',
       );
@@ -365,8 +397,10 @@
         '[data-levels="' + provider.id + '"]',
       );
       enabled.onchange = levels.onchange = () =>
-        save((next) => {
-          next.behavior.notifications.providers ||= {};
+        save((next) =>
+        {
+          next.behavior.notifications.providers ||=
+          {};
           next.behavior.notifications.providers[provider.id] = {
             enabled: enabled.checked,
             levels: levels.value
@@ -377,21 +411,24 @@
         });
     }
     for (const action of ['export', 'import'])
-      byId(action + '-preferences').onclick = async () => {
+      byId(action + '-preferences').onclick = async () =>
+      {
         const success = await bridge.preferencesAction(action);
-        byId('preferences-status').textContent = success
-          ? words('Done.', 'Completado.')
-          : words(
-              'Cancelled or invalid file.',
-              'Cancelado o archivo no válido.',
-            );
+        byId('preferences-status').textContent = success ?
+          words('Done.', 'Completado.') :
+          words(
+            'Cancelled or invalid file.',
+            'Cancelado o archivo no válido.',
+          );
       };
     connectSelection();
     renderOverview();
     window.QuotaAISpace?.mount(settings);
     route(false);
   }
-  function renderOverview() {
+
+  function renderOverview()
+  {
     if (!settings) return;
     const active = QuotaUsage.visibleProviders(usage, settings);
     byId('overview').innerHTML =
@@ -404,54 +441,55 @@
       ) +
       '</p><div class="workspace-grid">' +
       active
-        .map((provider) => {
-          const metric = QuotaUsage.metric(provider);
-          const current =
-            !provider.stale &&
-            metric?.status === 'ok' &&
-            (metric.label === 'credits' || metric.resetsAt * 1000 > Date.now());
-          return (
-            '<article class="quota-card" data-id="' +
-            provider.id +
-            '"><div class="overview-provider">' +
-            QuotaLogos.svg(provider.id, provider.name) +
-            '<strong>' +
-            escape(provider.name) +
-            '</strong></div><b class="quota-value">' +
-            (current
-              ? escape(Math.round(metric.remaining * 100) / 100) + '%'
-              : '—') +
-            '</b><p>' +
-            QuotaUsage.windowLabel(metric?.label, settings.behavior.language) +
-            ' · ' +
-            (current
-              ? words('Observed', 'Observada')
-              : words('Unavailable or stale', 'No disponible o antigua')) +
-            '</p><p>' +
-            escape(
-              provider.source ||
-                words('Source unavailable', 'Fuente no disponible'),
-            ) +
-            '</p><small>' +
-            (provider.updatedAt
-              ? new Date(provider.updatedAt).toLocaleString(
-                  settings.behavior.language,
-                )
-              : words('No observation', 'Sin observación')) +
-            '</small></article>'
-          );
-        })
-        .join('') +
-      '</div>' +
-      (!active.length
-        ? '<p>' +
-          words(
-            'Connect a provider to begin.',
-            'Conecta un proveedor para comenzar.',
+      .map((provider) =>
+      {
+        const metric = QuotaUsage.metric(provider);
+        const current = !provider.stale &&
+          metric?.status === 'ok' &&
+          (metric.label === 'credits' || metric.resetsAt * 1000 > Date.now());
+        return (
+          '<article class="quota-card" data-id="' +
+          provider.id +
+          '"><div class="overview-provider">' +
+          QuotaLogos.svg(provider.id, provider.name) +
+          '<strong>' +
+          escape(provider.name) +
+          '</strong></div><b class="quota-value">' +
+          (current ?
+            escape(Math.round(metric.remaining * 100) / 100) + '%' :
+            '—') +
+          '</b><p>' +
+          QuotaUsage.windowLabel(metric?.label, settings.behavior.language) +
+          ' · ' +
+          (current ?
+            words('Observed', 'Observada') :
+            words('Unavailable or stale', 'No disponible o antigua')) +
+          '</p><p>' +
+          escape(
+            provider.source ||
+            words('Source unavailable', 'Fuente no disponible'),
           ) +
-          '</p>'
-        : '');
-    for (const card of byId('overview').querySelectorAll('.quota-card')) {
+          '</p><small>' +
+          (provider.updatedAt ?
+            new Date(provider.updatedAt).toLocaleString(
+              settings.behavior.language,
+            ) :
+            words('No observation', 'Sin observación')) +
+          '</small></article>'
+        );
+      })
+      .join('') +
+      '</div>' +
+      (!active.length ?
+        '<p>' +
+        words(
+          'Connect a provider to begin.',
+          'Conecta un proveedor para comenzar.',
+        ) +
+        '</p>' :
+        '');
+    for (const card of byId('overview').querySelectorAll('.quota-card'))
+    {
       const provider = active.find((item) => item.id === card.dataset.id);
       card.style.setProperty(
         '--quota-color',
@@ -465,7 +503,8 @@
   byId('fullscreen-toggle').onclick = () => bridge.action('toggleFullscreen');
   window.addEventListener('hashchange', route);
   // Avoid intercepting typing or assistive-technology modifier combinations.
-  window.addEventListener('keydown', (event) => {
+  window.addEventListener('keydown', (event) =>
+  {
     if (
       !event.altKey ||
       event.ctrlKey ||
@@ -480,37 +519,48 @@
     location.hash = page;
     navigation.querySelector('a[href="#' + page + '"]').focus();
   });
-  byId('skip-content').onclick = (event) => {
+  byId('skip-content').onclick = (event) =>
+  {
     event.preventDefault();
     document.querySelector('main').focus();
-    document.querySelector('main').scrollIntoView({ block: 'start' });
+    document.querySelector('main').scrollIntoView(
+    {
+      block: 'start'
+    });
   };
   window.addEventListener('quota:connection', connectSelection);
-  window.addEventListener('quota:settings', (event) => {
+  window.addEventListener('quota:settings', (event) =>
+  {
     settings = event.detail;
     renderSettings();
   });
-  window.addEventListener('quota:usage', (event) => {
-    if (QuotaUsage.accepts(usage, event.detail)) {
+  window.addEventListener('quota:usage', (event) =>
+  {
+    if (QuotaUsage.accepts(usage, event.detail))
+    {
       usage = event.detail;
       renderOverview();
     }
   });
-  bridge.onJobs((state) => {
+  bridge.onJobs((state) =>
+  {
     jobs = state;
     window.QuotaAISpace?.updateJobs(jobs);
   });
-  bridge.jobsAction('state').then((state) => {
+  bridge.jobsAction('state').then((state) =>
+  {
     jobs = state;
     window.QuotaAISpace?.updateJobs(jobs);
   });
-  bridge.getSettings().then((value) => {
+  bridge.getSettings().then((value) =>
+  {
     settings = value;
     renderSettings();
   });
   fetch('/api/usage')
     .then((response) => response.json())
-    .then((value) => {
+    .then((value) =>
+    {
       if (QuotaUsage.accepts(usage, value)) usage = value;
       renderOverview();
     });

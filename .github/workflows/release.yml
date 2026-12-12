@@ -37,10 +37,21 @@ jobs:
           if (@($installer).Count -ne 1) { throw 'Expected one Windows installer' }
           $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$digest  $($installer.Name)" | Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding ascii
+      - name: Find optional curated release notes
+        id: release-notes
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $notes = Join-Path '.github/release-notes' ($env:RELEASE_TAG + '.md')
+          if (Test-Path -LiteralPath $notes) {
+            "path=$notes" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
       # Pin the third-party publisher to the audited v2 commit.
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
+          body_path: ${{ steps.release-notes.outputs.path }}
           files: |
             dist/QuotaOrb-Setup-*.exe
             dist/SHA256SUMS.txt
-          generate_release_notes: true
+          generate_release_notes: false

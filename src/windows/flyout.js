@@ -1,7 +1,18 @@
 'use strict';
-const { BrowserWindow, screen } = require('electron');
-const { secureWebPreferences, harden, clampBounds } = require('./common');
-function flyoutBounds(size, area, tray, above) {
+const
+{
+  BrowserWindow,
+  screen
+} = require('electron');
+const
+{
+  secureWebPreferences,
+  harden,
+  clampBounds
+} = require('./common');
+
+function flyoutBounds(size, area, tray, above)
+{
   return clampBounds(
     {
       width: Math.min(320, area.width - 4),
@@ -13,17 +24,26 @@ function flyoutBounds(size, area, tray, above) {
     2,
   );
 }
-function createFlyout(port, { settingsStore } = {}) {
+
+function createFlyout(port,
+{
+  settingsStore
+} = {})
+{
   let holdUntil = 0;
-  let currentBehavior = settingsStore?.get().behavior || {
+  let currentBehavior = settingsStore?.get().behavior ||
+  {
     flyoutAutoDismiss: true,
     flyoutCloseSeconds: 2,
   };
-  settingsStore?.onChanged?.((settings) => {
+  settingsStore?.onChanged?.((settings) =>
+  {
     currentBehavior = settings.behavior;
   });
   const behavior = () => currentBehavior;
-  function keepOpen() {
+
+  function keepOpen()
+  {
     holdUntil = Date.now() + behavior().flyoutCloseSeconds * 1000;
   }
   let win = null;
@@ -32,20 +52,26 @@ function createFlyout(port, { settingsStore } = {}) {
     aboveTray = true;
   let pointerTimer = null,
     closeTimer = null;
-  function close() {
+
+  function close()
+  {
     clearInterval(pointerTimer);
     clearTimeout(closeTimer);
     const current = win;
     if (!current || current.isDestroyed()) return;
     current.webContents.send('flyout:closing');
-    closeTimer = setTimeout(() => {
+    closeTimer = setTimeout(() =>
+    {
       if (!current.isDestroyed()) current.close();
     }, 200);
   }
-  function ensureWindow() {
+
+  function ensureWindow()
+  {
     if (win && !win.isDestroyed()) return;
     win = harden(
-      new BrowserWindow({
+      new BrowserWindow(
+      {
         width: 320,
         height: 300,
         show: false,
@@ -60,7 +86,8 @@ function createFlyout(port, { settingsStore } = {}) {
       }),
     );
     ready = win.loadURL(`http://127.0.0.1:${port}/flyout/`);
-    win.on('closed', () => {
+    win.on('closed', () =>
+    {
       win = null;
       clearInterval(pointerTimer);
       clearTimeout(closeTimer);
@@ -68,14 +95,21 @@ function createFlyout(port, { settingsStore } = {}) {
     // Pointer tracking owns automatic dismissal; showing the widget may move focus.
     // A blur event must not close the panel while the pointer is still inside.
   }
-  async function showNear(bounds) {
+  async function showNear(bounds)
+  {
     clearTimeout(closeTimer);
     ensureWindow();
     await ready;
     if (!win || win.isDestroyed()) return;
-    const display = screen.getDisplayNearestPoint({ x: bounds.x, y: bounds.y });
+    const display = screen.getDisplayNearestPoint(
+    {
+      x: bounds.x,
+      y: bounds.y
+    });
     const area = display.workArea;
-    trayBounds = { ...bounds };
+    trayBounds = {
+      ...bounds
+    };
     aboveTray = bounds.y > area.y + area.height / 2;
     win.setBounds(flyoutBounds(win.getBounds(), area, trayBounds, aboveTray));
     win.webContents.send('flyout:opened');
@@ -84,7 +118,8 @@ function createFlyout(port, { settingsStore } = {}) {
     win.webContents.send('usage:refresh');
     clearInterval(pointerTimer);
     let leftAt = Date.now();
-    pointerTimer = setInterval(() => {
+    pointerTimer = setInterval(() =>
+    {
       if (!win || win.isDestroyed()) return;
       if (!behavior().flyoutAutoDismiss) return;
       const point = screen.getCursorScreenPoint(),
@@ -95,7 +130,8 @@ function createFlyout(port, { settingsStore } = {}) {
         point.x < bounds.x + bounds.width &&
         point.y < bounds.y + bounds.height;
       if (inside) leftAt = null;
-      else {
+      else
+      {
         leftAt = leftAt || Date.now();
         if (
           behavior().flyoutAutoDismiss &&
@@ -106,7 +142,9 @@ function createFlyout(port, { settingsStore } = {}) {
       }
     }, 100);
   }
-  function fitHeight(height) {
+
+  function fitHeight(height)
+  {
     if (!win || win.isDestroyed()) return;
     const current = win.getBounds();
     const area = screen.getDisplayMatching(current).workArea;
@@ -115,15 +153,19 @@ function createFlyout(port, { settingsStore } = {}) {
       Math.max(180, Math.ceil(height)),
     );
     if (Math.abs(nextHeight - current.height) < 2) return;
-    const size = { ...current, height: nextHeight };
+    const size = {
+      ...current,
+      height: nextHeight
+    };
     win.setBounds(
-      trayBounds
-        ? flyoutBounds(size, area, trayBounds, aboveTray)
-        : clampBounds(size, area, 2),
+      trayBounds ?
+      flyoutBounds(size, area, trayBounds, aboveTray) :
+      clampBounds(size, area, 2),
     );
   }
   return {
-    get win() {
+    get win()
+    {
       return win;
     },
     showNear,
@@ -132,4 +174,7 @@ function createFlyout(port, { settingsStore } = {}) {
     keepOpen,
   };
 }
-module.exports = { createFlyout, flyoutBounds };
+module.exports = {
+  createFlyout,
+  flyoutBounds
+};

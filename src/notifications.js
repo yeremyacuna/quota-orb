@@ -1,19 +1,24 @@
 'use strict';
 // The main switch always takes precedence over a provider-specific rule.
-function alertsEnabled(settings, providerId, supported = true) {
+function alertsEnabled(settings, providerId, supported = true)
+{
   return !!(supported && settings.enabled && settings.providers?.[providerId]?.enabled !== false);
 }
-function crossedLevels(previous, current, levels = [15, 5]) {
+
+function crossedLevels(previous, current, levels = [15, 5])
+{
   if (!Number.isFinite(previous) || !Number.isFinite(current)) return [];
   return levels
     .filter((level) => previous > level && current <= level)
     .sort((a, b) => b - a);
 }
 // Keep alert state separate for each provider, metric, and quota cycle.
-function createAlertTracker() {
+function createAlertTracker()
+{
   const states = new Map();
   return {
-    update(provider, enabled, levels = [15, 5]) {
+    update(provider, enabled, levels = [15, 5])
+    {
       const metric = provider.metric;
       const key = [
         provider.id,
@@ -21,8 +26,12 @@ function createAlertTracker() {
         metric?.resetsAt ?? 'no-reset',
       ].join(':');
       let state = states.get(key);
-      if (!state) {
-        state = { previous: null, sent: new Set() };
+      if (!state)
+      {
+        state = {
+          previous: null,
+          sent: new Set()
+        };
         states.set(key, state);
       }
       if (states.size > 100) states.delete(states.keys().next().value);
@@ -32,7 +41,8 @@ function createAlertTracker() {
         metric?.derived ||
         metric?.status !== 'ok' ||
         !Number.isFinite(metric.remaining)
-      ) {
+      )
+      {
         state.previous = null;
         return [];
       }
@@ -48,4 +58,8 @@ function createAlertTracker() {
     },
   };
 }
-module.exports = { crossedLevels, createAlertTracker, alertsEnabled };
+module.exports = {
+  crossedLevels,
+  createAlertTracker,
+  alertsEnabled
+};

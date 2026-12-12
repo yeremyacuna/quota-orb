@@ -1,5 +1,9 @@
 'use strict';
-function launchMode(argv = []) {
+
+function launchMode(argv = [])
+{
   return argv.includes('--hidden') ? 'hidden' : 'dashboard';
 }
-module.exports = { launchMode };
+module.exports = {
+  launchMode
+};

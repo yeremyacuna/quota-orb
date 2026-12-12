@@ -2,8 +2,15 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { collectUsage, listProviders } = require('./providers');
-const { selectMetric } = require('./metrics');
+const
+{
+  collectUsage,
+  listProviders
+} = require('./providers');
+const
+{
+  selectMetric
+} = require('./metrics');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const CSP =
@@ -42,11 +49,15 @@ function createUsageService(
   historyStore,
   providerContext = {},
   collector = collectUsage,
-) {
+)
+{
   let last = null;
   let pending = null;
-  function quotaSettingsKey(settings) {
-    return JSON.stringify({
+
+  function quotaSettingsKey(settings)
+  {
+    return JSON.stringify(
+    {
       providers: settings.providers,
       primaryMetric: settings.primaryMetric,
       providerMetrics: settings.providerMetrics,
@@ -55,81 +66,104 @@ function createUsageService(
       staleMinutes: settings.behavior.staleMinutes,
     });
   }
-  async function collectSnapshot({ force = false } = {}) {
-    if (process.env.QUOTA_ORB_DEMO === '1') {
+  async function collectSnapshot(
+  {
+    force = false
+  } = {})
+  {
+    if (process.env.QUOTA_ORB_DEMO === '1')
+    {
       const now = Date.now();
       const snapshot = {
         updatedAt: now,
         paused: false,
         primaryMetric: 'fiveHour',
         providers: [
+        {
+          id: 'codex',
+          name: 'Codex',
+          status: 'ok',
+          enabled: true,
+          updatedAt: now - 120000,
+          stale: false,
+          metric:
           {
-            id: 'codex',
-            name: 'Codex',
             status: 'ok',
-            enabled: true,
-            updatedAt: now - 120000,
-            stale: false,
-            metric: {
-              status: 'ok',
-              remaining: 74,
-              resetsAt: now / 1000 + 10800,
-              label: '5 h',
-            },
-            fiveHour: {
-              status: 'ok',
-              remaining: 74,
-              resetsAt: now / 1000 + 10800,
-            },
-            weekly: {
-              status: 'ok',
-              remaining: 86,
-              resetsAt: now / 1000 + 518400,
-            },
-            history: [
-              { at: now - 518400000, weeklyRemaining: 94 },
-              { at: now, weeklyRemaining: 86 },
-            ],
-            projectionAt: null,
+            remaining: 74,
+            resetsAt: now / 1000 + 10800,
+            label: '5 h',
+          },
+          fiveHour:
+          {
+            status: 'ok',
+            remaining: 74,
+            resetsAt: now / 1000 + 10800,
+          },
+          weekly:
+          {
+            status: 'ok',
+            remaining: 86,
+            resetsAt: now / 1000 + 518400,
+          },
+          history: [
+          {
+            at: now - 518400000,
+            weeklyRemaining: 94
           },
           {
-            id: 'antigravity',
-            name: 'Antigravity',
+            at: now,
+            weeklyRemaining: 86
+          }, ],
+          projectionAt: null,
+        },
+        {
+          id: 'antigravity',
+          name: 'Antigravity',
+          status: 'ok',
+          enabled: true,
+          updatedAt: now - 300000,
+          stale: false,
+          metric:
+          {
             status: 'ok',
-            enabled: true,
-            updatedAt: now - 300000,
-            stale: false,
-            metric: {
-              status: 'ok',
-              remaining: 62,
-              resetsAt: now / 1000 + 7200,
-              label: '5 h',
-            },
-            fiveHour: {
-              status: 'ok',
-              remaining: 62,
-              resetsAt: now / 1000 + 7200,
-            },
-            weekly: {
-              status: 'ok',
-              remaining: 71,
-              resetsAt: now / 1000 + 345600,
-            },
-            history: [
-              { at: now - 518400000, weeklyRemaining: 89 },
-              { at: now, weeklyRemaining: 71 },
-            ],
-            projectionAt: null,
+            remaining: 62,
+            resetsAt: now / 1000 + 7200,
+            label: '5 h',
           },
-        ],
+          fiveHour:
+          {
+            status: 'ok',
+            remaining: 62,
+            resetsAt: now / 1000 + 7200,
+          },
+          weekly:
+          {
+            status: 'ok',
+            remaining: 71,
+            resetsAt: now / 1000 + 345600,
+          },
+          history: [
+          {
+            at: now - 518400000,
+            weeklyRemaining: 89
+          },
+          {
+            at: now,
+            weeklyRemaining: 71
+          }, ],
+          projectionAt: null,
+        }, ],
       };
       const demoSettings = settingsStore.get();
-      for (const provider of snapshot.providers) {
+      for (const provider of snapshot.providers)
+      {
         provider.enabled = demoSettings.providers.some(
           (item) => item.id === provider.id && item.enabled,
         );
         provider.source = 'Synthetic preview';
-        if (provider.id === 'antigravity') provider.fiveHour = { status: 'nodata' };
+        if (provider.id === 'antigravity') provider.fiveHour = {
+          status: 'nodata'
+        };
         provider.metric = selectMetric(
           provider,
           demoSettings.providerMetrics?.[provider.id] || demoSettings.primaryMetric,
@@ -138,14 +172,21 @@ function createUsageService(
       return snapshot;
     }
     const settings = settingsStore.get();
-    if (settings.behavior.paused && last && !force) return { ...last, paused: true };
+    if (settings.behavior.paused && last && !force) return {
+      ...last,
+      paused: true
+    };
     const selection = quotaSettingsKey(settings);
     const values = await collector(settings, providerContext);
     // A slow query must not restore a window/provider choice the user just changed.
     if (selection !== quotaSettingsKey(settingsStore.get()))
-      return collectSnapshot({ force });
+      return collectSnapshot(
+      {
+        force
+      });
     const providers = [];
-    for (const configured of settings.providers) {
+    for (const configured of settings.providers)
+    {
       const value = values[configured.id];
       if (!value) continue;
       if ([value.weekly, value.fiveHour].some((window) => window?.status === 'ok'))
@@ -153,20 +194,23 @@ function createUsageService(
       const history = historyStore.list(configured.id, 30);
       const selectedMetric =
         settings.providerMetrics?.[configured.id] || settings.primaryMetric;
-      providers.push({
+      providers.push(
+      {
         ...value,
         enabled: configured.enabled,
-        metric:
-          value.metric ||
-          (value.weekly || value.fiveHour
-            ? selectMetric(value, selectedMetric, history)
-            : { status: value.status, label: selectedMetric }),
+        metric: value.metric ||
+          (value.weekly || value.fiveHour ?
+            selectMetric(value, selectedMetric, history) :
+            {
+              status: value.status,
+              label: selectedMetric
+            }),
         history: history
           .filter((row) => row.at >= Date.now() - 7 * 86400000)
           .filter(
             (row, index, recent) =>
-              index === recent.length - 1 ||
-              index % Math.max(1, Math.ceil(recent.length / 200)) === 0,
+            index === recent.length - 1 ||
+            index % Math.max(1, Math.ceil(recent.length / 200)) === 0,
           ),
         projectionAt: null,
       });
@@ -180,26 +224,40 @@ function createUsageService(
     return last;
   }
   // Coalesce simultaneous timer, watcher, and button refreshes into one observation.
-  function getAll(options = {}) {
+  function getAll(options = {})
+  {
     if (pending) return pending;
-    pending = collectSnapshot(options).finally(() => {
+    pending = collectSnapshot(options).finally(() =>
+    {
       pending = null;
     });
     return pending;
   }
-  return { getAll, last: () => last };
+  return {
+    getAll,
+    last: () => last
+  };
 }
 
-function startServer({
+function startServer(
+{
   port = 0,
   onUpdate,
   settingsStore,
   historyStore,
   providerContext,
-} = {}) {
-  if (!settingsStore || !historyStore) {
-    const { createSettingsStore } = require('./settings');
-    const { createHistoryStore } = require('./history');
+} = {})
+{
+  if (!settingsStore || !historyStore)
+  {
+    const
+    {
+      createSettingsStore
+    } = require('./settings');
+    const
+    {
+      createHistoryStore
+    } = require('./history');
     const fallback = path.join(__dirname, '..', '.local', 'server');
     settingsStore ||= createSettingsStore(fallback);
     historyStore ||= createHistoryStore(fallback);
@@ -210,76 +268,114 @@ function startServer({
     'Content-Security-Policy': CSP,
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
-    'Permissions-Policy':
-      'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
   };
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) =>
+  {
     const host = (req.headers.host || '').split(':')[0];
-    if (host !== '127.0.0.1' && host !== 'localhost') {
+    if (host !== '127.0.0.1' && host !== 'localhost')
+    {
       res.writeHead(403);
       return res.end();
     }
     if (
       (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) ||
       req.headers['sec-fetch-site'] === 'cross-site'
-    ) {
+    )
+    {
       res.writeHead(403);
       return res.end();
     }
     const url = (req.url || '/').split('?')[0];
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET')
+    {
       res.writeHead(405, headers);
       return res.end();
     }
-    if (url === '/api/usage') {
-      try {
+    if (url === '/api/usage')
+    {
+      try
+      {
         const data = usage.last() || (await usage.getAll());
         onUpdate?.(data);
-        res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
+        res.writeHead(200,
+        {
+          ...headers,
+          'Content-Type': 'application/json'
+        });
         return res.end(JSON.stringify(data));
-      } catch {
+      }
+      catch
+      {
         res.writeHead(500, headers);
         return res.end('{"error":"internal"}');
       }
     }
-    if (url === '/api/providers') {
-      res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
+    if (url === '/api/providers')
+    {
+      res.writeHead(200,
+      {
+        ...headers,
+        'Content-Type': 'application/json'
+      });
       return res.end(JSON.stringify(listProviders()));
     }
-    if (ASSETS.has(url)) {
-      try {
-        res.writeHead(200, { ...headers, 'Content-Type': 'image/png' });
+    if (ASSETS.has(url))
+    {
+      try
+      {
+        res.writeHead(200,
+        {
+          ...headers,
+          'Content-Type': 'image/png'
+        });
         return res.end(fs.readFileSync(ASSETS.get(url)));
-      } catch {
+      }
+      catch
+      {
         res.writeHead(500, headers);
         return res.end();
       }
     }
     const relative = STATIC.get(url);
-    if (!relative) {
+    if (!relative)
+    {
       res.writeHead(404, headers);
       return res.end();
     }
-    try {
+    try
+    {
       const file = path.join(UI_DIR, relative);
-      res.writeHead(200, {
+      res.writeHead(200,
+      {
         ...headers,
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
       });
       res.end(fs.readFileSync(file));
-    } catch {
+    }
+    catch
+    {
       res.writeHead(500, headers);
       res.end();
     }
   });
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) =>
+  {
     server.once('error', reject);
     server.listen(port, '127.0.0.1', () =>
-      resolve({ server, port: server.address().port, usage }),
+      resolve(
+      {
+        server,
+        port: server.address().port,
+        usage
+      }),
     );
   });
 }
-module.exports = { startServer, createUsageService };
+module.exports = {
+  startServer,
+  createUsageService
+};
