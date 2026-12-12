@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for the local Quota Orb 3.0.3 implementation, reviewed on December 11, 2026 (America/Lima). Public releases and the installed version can differ.
+Documentation for the local Quota Orb 3.1.2 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
 
 | Read this | For |
 |---|---|

@@ -32,7 +32,7 @@ function authState() {
   return readClaudeAuthState();
 }
 const { watchCodexSessions } = require('./providers/codex');
-const { createAlertTracker } = require('./notifications');
+const { createAlertTracker, alertsEnabled } = require('./notifications');
 const { createUpdater } = require('./updates');
 const { createJobQueue } = require('./jobs');
 const { exportPreferences, importPreferences } = require('./preferences');
@@ -240,12 +240,11 @@ async function refresh(force = false) {
   }
   broadcast('providers:state', activationGuard.state());
   const notificationSettings = settingsStore.get().behavior.notifications;
-  const enabled = notificationSettings.enabled && Notification.isSupported();
   for (const provider of data.providers || []) {
     const rule = notificationSettings.providers?.[provider.id];
     const levels = alertTracker.update(
       provider,
-      rule ? rule.enabled && Notification.isSupported() : enabled,
+      alertsEnabled(notificationSettings, provider.id, Notification.isSupported()),
       rule?.levels || notificationSettings.levels,
     );
     for (const level of levels) {

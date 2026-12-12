@@ -1,4 +1,8 @@
 'use strict';
+// The main switch always takes precedence over a provider-specific rule.
+function alertsEnabled(settings, providerId, supported = true) {
+  return !!(supported && settings.enabled && settings.providers?.[providerId]?.enabled !== false);
+}
 function crossedLevels(previous, current, levels = [15, 5]) {
   if (!Number.isFinite(previous) || !Number.isFinite(current)) return [];
   return levels
@@ -44,4 +48,4 @@ function createAlertTracker() {
     },
   };
 }
-module.exports = { crossedLevels, createAlertTracker };
+module.exports = { crossedLevels, createAlertTracker, alertsEnabled };

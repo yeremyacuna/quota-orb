@@ -231,8 +231,8 @@
     };
     byId('application').innerHTML =
       '<h2>' +
-      words('Quick panel and permissions', 'Panel rápido y permisos') +
-      '</h2><div class="workspace-grid"><label class="check"><input type="checkbox" id="auto-dismiss">' +
+      words('Quick panel, shortcuts and preferences', 'Panel rápido, atajos y preferencias') +
+      '</h2><p>' + words('These settings control the tray panel and local preferences. They do not grant file access to Codex.', 'Estas opciones controlan el panel de la bandeja y las preferencias locales. No conceden acceso a archivos a Codex.') + '</p><div class="workspace-grid"><label class="check"><input type="checkbox" id="auto-dismiss">' +
       words(
         'Close after the pointer leaves',
         'Cerrar después de retirar el puntero',
@@ -247,7 +247,7 @@
       words('quick panel', 'panel rápido') +
       '</p><p id="shortcut-status"></p><h3>' +
       words('Alerts by provider', 'Avisos por proveedor') +
-      '</h3><div id="provider-alerts"></div><h3>' +
+      '</h3><p>' + words('Requires the main Threshold notifications switch. Enter percentages separated by commas, for example 15, 5. Alerts fire when quota crosses a level downward.', 'Requiere activar Notificaciones por umbral en Comportamiento. Separa los porcentajes con comas; por ejemplo: 15, 5. Se avisa cuando la cuota cruza un umbral al bajar.') + '</p><div id="provider-alerts"></div><h3>' +
       words('Portable preferences', 'Preferencias portables') +
       '</h3><p>' +
       words(
@@ -457,6 +457,18 @@
       'Motor de revisión: Codex. Conectar la cuota de Claude o Antigravity no habilita revisiones con esos proveedores.',
     );
     byId('job-add').parentElement.before(engine);
+    const guide = document.createElement('details');
+    guide.id = 'review-help';
+    const guideTitle = document.createElement('summary');
+    guideTitle.textContent = words('How to use this queue', 'Cómo usar esta cola');
+    const guideText = document.createElement('p');
+    guideText.textContent = words(
+      '1. Choose a folder and describe a read-only review. 2. Preview the request locally. 3. Add it to the queue; this does not use a model. 4. Authorize and start that card and confirm the native dialog. 5. Read the response and export Markdown if needed. The minimum is remaining official Codex 5 h quota, not a spending limit. Pause blocks future starts; Cancel on a running card stops its process. A batch covers only queued tasks present when approved, runs one at a time and waits for a fresh observation between tasks. Restart always pauses the queue.',
+      '1. Elige una carpeta y describe una revisión de solo lectura. 2. Comprueba la vista previa local. 3. Añade la tarea a la cola; esto no usa un modelo. 4. Pulsa Autorizar e iniciar en esa tarjeta y confirma el diálogo de Windows. 5. Lee la respuesta y exporta Markdown si lo necesitas. El mínimo corresponde a la cuota oficial restante de Codex de 5 h; no es un límite de gasto. Pausar impide los siguientes inicios; Cancelar en una tarjeta en curso detiene su proceso. Un lote incluye solo las tareas pendientes al autorizarlo, ejecuta una a la vez y espera una observación reciente entre tareas. Reiniciar siempre pausa la cola.',
+    );
+    guide.append(guideTitle, guideText);
+    engine.after(guide);
+
     const previewButton = document.createElement('button');
     previewButton.id = 'job-preview';
     previewButton.textContent = words('Preview request', 'Vista previa de la solicitud');
@@ -531,7 +543,7 @@
       queued: words('Queued', 'En cola'),
       waiting: words('Waiting for quota', 'Esperando cuota'),
       running: words('Running', 'En curso'),
-      completed: words('Completed', 'Completada'),
+      completed: words('Response received', 'Respuesta recibida'),
       cancelled: words('Cancelled', 'Cancelada'),
       failed: words(
         'Failed — check the official CLI and create a new review.',
@@ -550,7 +562,7 @@
           '</strong><p>' +
           escape(status[job.status] || job.status) +
           ' · ' +
-          job.minimum +
+          words('Minimum to start: ', 'Mínimo para iniciar: ') + job.minimum +
           '%</p><p class="job-folder">' +
           escape(job.folder) +
           '</p><div class="actions">' +
@@ -572,7 +584,7 @@
           (job.result
             ? '<details><summary>' +
               words('Read result', 'Leer resultado') +
-              '</summary><pre>' +
+              '</summary><p class="setup-note">' + words('A received response does not guarantee that files were read. Check for access errors or limitations in the result.', 'Recibir una respuesta no garantiza que se hayan leído los archivos. Comprueba si el resultado informa errores de acceso o limitaciones.') + '</p><pre>' +
               escape(job.result) +
               '</pre></details>'
             : '') +

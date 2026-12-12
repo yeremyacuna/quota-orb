@@ -4,7 +4,7 @@ The local 3.0.0 dashboard uses separate pages. Connections contains a provider s
 
 Preference export includes appearance, language, refresh/stale thresholds, window selection and notification rules. It excludes secrets, accounts/provider activation, paths, prompts, startup and shortcut permissions, and Claude renewal permission. Import uses a native file picker and explicit confirmation; existing excluded settings are preserved.
 
-Reviewed against the 2.2.0 source on December 9, 2026 (America/Lima).
+Reviewed against the 3.1.2 source on December 12, 2026 (America/Lima).
 
 ## Dashboard
 
@@ -87,6 +87,17 @@ Ring consumption defaults to clockwise from the top, matching the application ma
 
 ## Countdown and optional orb effects
 
-The compact widget displays the selected quota window's reset countdown, including minutes in multi-day windows. A local 60-second clock updates the text even when the provider observation is unchanged; it does not generate quota data or account requests. Expired windows still wait for a new observation. Details and preview use the same reset formatter.
+The compact widget displays the selected quota window's reset countdown, including minutes in multi-day windows. The compact clock updates at minute precision and hover details show a local seconds countdown even when the provider observation is unchanged; it does not generate quota data or account requests. Expired windows still wait for a new observation. Details and preview use the same reset formatter.
 
-**Customize → Appearance → Orb animation** offers Static, Turbo, Energy, Orbit and Football. These decorations do not alter the arc, percentage or provider logo. Static is the default. Effects stop with reduced-motion preferences and pause while the widget is hidden.
+**Customize → Appearance → Orb animation** offers Static, Turbo, Energy, Orbit, Football, Dragon aura, Anime spark, Racing and a custom symbol effect with duration and intensity controls. These decorations do not alter the arc, percentage or provider logo. Static is the default. Effects stop with reduced-motion preferences and pause while the widget is hidden.
+
+## Quick panel, shortcuts and preferences
+
+These application preferences do not grant Codex access to files or change Windows security permissions. The quick panel is the small tray panel, distinct from hover quota details and the full dashboard.
+
+- Close after pointer leaves: closes the quick panel after the configured 1-30 second delay outside it. Moving back inside keeps it open. This does not hide the widget or close the dashboard.
+- Keyboard shortcuts: Ctrl+Alt+O toggles the widget, Ctrl+Alt+D opens the dashboard, and Ctrl+Alt+Q opens the quick panel. These are global shortcuts while the app runs; a conflict is reported if another app owns one.
+- Provider alerts: percentage thresholds separated by commas, for example 15, 5. Requires the main Threshold notifications switch, which takes priority over provider rules starting in 3.1.2. Notifications fire on a downward threshold crossing, not at every refresh.
+- Portable preferences: native JSON export/import for appearance, profiles, language, quota windows, refresh/stale settings and alerts. Authentication, provider activation, review folders/prompts/results, startup, shortcuts and Claude renewal permissions stay local. Import validates the document and requires confirmation before replacing included preferences.
+
+Pausing the review queue does not pause quota updates. A stale observation means that freshness is uncertain; it does not imply logout, an exhausted quota or 0% remaining. Click-through sends pointer clicks to the window below the widget, so disable it from Dashboard if you need to drag or hover the widget. Recover position also disables click-through and returns the widget to a visible position.
