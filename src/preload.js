@@ -6,8 +6,9 @@ const on = (channel, fn) => {
   return () => ipcRenderer.removeListener(channel, listener);
 };
 contextBridge.exposeInMainWorld('quotaOrb', {
-  preferencesAction: (action) =>
-    ipcRenderer.invoke('preferences:action', action),
+  preferencesAction: (action) => ipcRenderer.invoke('preferences:action', action),
+  workspaceAction: (action, value = {}) =>
+    ipcRenderer.invoke('workspace:action', { ...value, action }),
   jobsAction: (action, value = {}) =>
     ipcRenderer.invoke('jobs:action', { ...value, action }),
   onJobs: (fn) => on('jobs:changed', fn),
@@ -32,8 +33,7 @@ contextBridge.exposeInMainWorld('quotaOrb', {
   openAntigravity: () => ipcRenderer.invoke('provider:antigravity-open'),
   saveProviderSecret: (id, value) =>
     ipcRenderer.invoke('provider:secret-set', { id, value }),
-  forgetProviderSecret: (id) =>
-    ipcRenderer.invoke('provider:secret-forget', id),
+  forgetProviderSecret: (id) => ipcRenderer.invoke('provider:secret-forget', id),
   onSettings: (fn) => on('settings:changed', fn),
   onUsageRefresh: (fn) => on('usage:refresh', fn),
   onUsage: (fn) => on('usage:update', fn),

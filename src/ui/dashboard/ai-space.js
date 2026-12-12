@@ -1,0 +1,493 @@
+(() => {
+  'use strict';
+  const bridge = window.quotaOrb;
+  let sharedPaths = new Set();
+  let selectedGeminiModel = '';
+  let settings,
+    state = { paused: true, jobs: [] },
+    capabilities = [],
+    selection = null,
+    parentId = null,
+    dragId;
+  const $ = (id) => document.getElementById(id);
+  const text = (en, es) => (settings?.behavior.language === 'es' ? es : en);
+  const escape = (value) =>
+    String(value ?? '').replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[character],
+    );
+  const icons = {
+    ask: '<path d="M4 4h16v12H9l-5 4z"/><path d="M8 8h8M8 12h5"/>',
+    review:
+      '<rect x="4" y="3" width="13" height="17" rx="2"/><circle cx="16" cy="15" r="4"/><path d="m19 18 3 3M7 7h7M7 10h5"/>',
+    generate: '<path d="M5 3h9l5 5v13H5zM14 3v6h5M8 14h8M12 10v8"/>',
+    send: '<path d="m3 3 19 9-19 9 4-9zM7 12h15"/>',
+  };
+  const svg = (name) =>
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[name] + '</svg>';
+  function draft() {
+    const result = {};
+    for (const id of [
+      'job-title',
+      'job-prompt',
+      'job-minimum',
+      'job-timeout',
+      'ai-provider',
+      'ai-mode',
+      'ai-read',
+      'ai-create',
+      'ai-gate',
+      'ai-drop',
+      'ai-model',
+    ]) {
+      const input = $(id);
+      if (input)
+        result[id] = input.type === 'checkbox' ? input.checked : input.value;
+    }
+    return result;
+  }
+  function proposal(result) {
+    try {
+      const match = result.match(/```json\s*([\s\S]*?)```/i);
+      const value = JSON.parse(match ? match[1] : result);
+      return Array.isArray(value.files) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function showMessage(message) {
+    $('ai-feedback').textContent = message;
+  }
+  async function updateJobs(next) {
+    if (next?.jobs) state = next;
+    renderJobs();
+  }
+  async function loadCapabilities() {
+    capabilities = (await bridge.workspaceAction('capabilities')) || [];
+    const selected = $('ai-provider')?.value;
+    $('ai-provider').innerHTML = ['codex', 'antigravity', 'claude']
+      .map(
+        (id) =>
+          '<option value="' +
+          id +
+          '" ' +
+          (!capabilities.find((item) => item.id === id)?.available
+            ? 'disabled'
+            : '') +
+          '>' +
+          { codex: 'Codex', antigravity: 'Antigravity', claude: 'Claude' }[id] +
+          (!capabilities.find((item) => item.id === id)?.available
+            ? ' · ' + text('CLI missing', 'Falta CLI')
+            : '') +
+          '</option>',
+      )
+      .join('');
+    if (capabilities.some((item) => item.id === selected && item.available))
+      $('ai-provider').value = selected;
+    const model = selectedGeminiModel || $('ai-model').value;
+    $('ai-model').innerHTML = (
+      capabilities.find((item) => item.id === 'antigravity')?.models || []
+    )
+      .map((name) => '<option>' + escape(name) + '</option>')
+      .join('');
+    const models =
+      capabilities.find((item) => item.id === 'antigravity')?.models || [];
+    $('ai-model').value = models.includes(model)
+      ? model
+      : models.find((name) => name.endsWith('-low')) || models[0] || '';
+    paintMode();
+  }
+  function mount(nextSettings) {
+    settings = nextSettings;
+    if (!$('jobs')) return;
+    const saved = draft();
+    $('jobs').innerHTML =
+      `<div class="ai-heading"><div><span class="ai-eyebrow">${text('YOUR CONNECTED ASSISTANTS', 'TUS ASISTENTES CONECTADOS')}</span><h2>${text('What shall we do today?', '¿Qué hacemos hoy?')}</h2><p>${text('Ask, understand code and turn ideas into files. You decide what is shared and saved.', 'Pregunta, comprende código y convierte ideas en archivos. Tú decides qué se comparte y qué se guarda.')}</p></div><span class="ai-private">${text('Local history · official CLIs', 'Historial local · clientes oficiales')}</span></div>
+      <div class="ai-steps">${[
+        [
+          'ask',
+          '1',
+          text('Choose', 'Elige'),
+          text('Provider and task', 'Proveedor y tarea'),
+        ],
+        [
+          'review',
+          '2',
+          text('Permissions', 'Permisos'),
+          text('Share only what you choose', 'Comparte solo lo elegido'),
+        ],
+        [
+          'send',
+          '3',
+          text('Confirm', 'Confirma'),
+          text('Quota and time controls', 'Controla cuota y tiempo'),
+        ],
+        [
+          'generate',
+          '4',
+          text('Review output', 'Revisa la salida'),
+          text('Save files after preview', 'Guarda tras la vista previa'),
+        ],
+      ]
+        .map(
+          ([icon, n, title, description]) =>
+            `<div>${svg(icon)}<span><b>${n}. ${title}</b><small>${description}</small></span></div>`,
+        )
+        .join('')}</div>
+      <p class="ai-context">${text('Messages, paths and responses are stored locally without encryption. Official clients may also retain their own history. Delete local records when no longer needed.', 'Los mensajes, rutas y respuestas se guardan localmente sin cifrar. Los clientes oficiales también pueden conservar su propio historial. Elimina los registros locales cuando ya no los necesites.')}</p><div class="ai-layout"><div class="ai-compose"><label>${text('Official provider', 'Proveedor oficial')}<select id="ai-provider"><option value="codex">Codex</option><option value="antigravity">Antigravity</option><option value="claude">Claude</option></select></label>
+      <label id="ai-model-label">${text('Gemini model', 'Modelo Gemini')}<select id="ai-model"></select></label><div class="ai-modes" role="group" aria-label="${text('Task type', 'Tipo de tarea')}">${['ask', 'review', 'generate'].map((mode) => `<button type="button" data-ai-mode="${mode}">${svg(mode)}${{ ask: text('Ask', 'Preguntar'), review: text('Review', 'Revisar'), generate: text('Create', 'Generar') }[mode]}</button>`).join('')}</div>
+      <select id="ai-mode" hidden><option value="ask">ask</option><option value="review">review</option><option value="generate">generate</option></select>
+      <label>${text('Task title', 'Título de la tarea')}<input id="job-title" maxlength="100" placeholder="${text('My next idea', 'Mi próxima idea')}"></label>
+      <label>${text('Your message', 'Tu mensaje')}<textarea id="job-prompt" rows="7" maxlength="12000" placeholder="${text('What would you like to do?', '¿Qué quieres hacer?')}"></textarea></label>
+      <div class="ai-examples">${['ask', 'review', 'generate'].map((mode) => `<button data-example="${mode}" type="button">${text('Example: ', 'Ejemplo: ') + { ask: text('explain', 'explicar'), review: text('find errors', 'buscar errores'), generate: text('HTML + CSS', 'HTML + CSS') }[mode]}</button>`).join('')}</div>
+      <p id="ai-context" class="ai-context"></p>
+      <details class="ai-permissions" open><summary>${text('Files and permissions', 'Archivos y permisos')}</summary><label class="check"><input type="checkbox" id="ai-read">${text('Share selected text files with this provider', 'Compartir archivos de texto seleccionados con este proveedor')}</label><button id="job-folder">${text('Choose folder', 'Elegir carpeta')}</button><p id="job-folder-label"></p><div id="ai-files"></div><label class="check"><input type="checkbox" id="ai-create">${text('Allow saving generated file proposals after another confirmation', 'Permitir guardar propuestas generadas tras otra confirmación')}</label><small>${text('No shell access. No edits to existing files. Up to 30 text files; 32 KiB each and 128 KiB total. Hidden folders and sensitive filenames are excluded. Check the selection yourself.', 'Sin acceso a terminal. No se editan archivos existentes. Hasta 30 archivos de texto, 32 KiB cada uno y 128 KiB en total. Se excluyen carpetas ocultas y nombres sensibles. Revisa tú también la selección.')}</small></details>
+      <details class="ai-limits" open><summary>${text('Time and quota', 'Tiempo y cuota')}</summary><div class="workspace-grid"><label>${text('Time limit (seconds)', 'Tiempo máximo (segundos)')}<input id="job-timeout" type="number" min="30" max="600" value="120"><small id="ai-minutes"></small></label><label>${text('Minimum remaining quota (%)', 'Cuota restante mínima (%)')}<input id="job-minimum" type="number" min="15" max="100" value="30"></label></div><label class="check"><input id="ai-gate" type="checkbox" checked>${text('Wait for a fresh official quota observation before starting', 'Esperar una observación oficial reciente antes de iniciar')}</label><label>${text('Observed quota drop stop (0 = off)', 'Freno por caída observada de cuota (0 = apagado)')}<input id="ai-drop" type="number" min="0" max="20" step="1" value="0"></label><p>${text('A 120 s limit stops the client after two minutes and preserves any received text. A 1% observed-drop stop is approximate: refresh delays, other activity and in-flight usage can exceed it. This is not an exact token budget.', 'Un límite de 120 s detiene el cliente a los dos minutos y conserva el texto recibido. Un freno del 1% observado es aproximado: las consultas tardan, otras tareas consumen y el trabajo en curso puede superarlo. No es un presupuesto exacto de tokens.')}</p></details>
+      <div class="actions"><button id="job-preview">${text('Preview', 'Vista previa')}</button><button id="job-add" class="primary">${svg('send')}${text('Prepare task', 'Preparar tarea')}</button><button id="ai-new">${text('New conversation', 'Nueva conversación')}</button></div><pre id="ai-preview" hidden></pre><p id="ai-feedback" role="status"></p></div>
+      <div class="ai-conversations"><div class="ai-history-heading"><div><h3>${text('Conversations and tasks', 'Conversaciones y tareas')}</h3><p>${text('Drag cards to set pending-task order. Nothing sends without confirmation.', 'Arrastra tarjetas para ordenar tareas pendientes. Nada se envía sin confirmación.')}</p></div><button id="job-pause">${text('Pause starts', 'Pausar inicios')}</button></div><p id="job-status" role="status"></p><div id="ai-activity"></div><div id="job-list"></div></div></div>`;
+    for (const [id, value] of Object.entries(saved)) {
+      if (!$(id)) continue;
+      if ($(id).type === 'checkbox') $(id).checked = value;
+      else $(id).value = value;
+    }
+    for (const button of document.querySelectorAll('[data-ai-mode]'))
+      button.onclick = () => {
+        $('ai-mode').value = button.dataset.aiMode;
+        paintMode();
+      };
+    $('ai-model').onchange = () => {
+      selectedGeminiModel = $('ai-model').value;
+    };
+    $('ai-provider').onchange = () => {
+      parentId = null;
+      paintMode();
+    };
+    $('ai-create').onchange = paintMode;
+    $('job-timeout').oninput = () => {
+      $('ai-minutes').textContent =
+        (Number($('job-timeout').value) / 60).toFixed(1) + ' min';
+    };
+    $('job-timeout').oninput();
+    for (const button of document.querySelectorAll('[data-example]'))
+      button.onclick = () => {
+        $('ai-mode').value = button.dataset.example;
+        $('job-prompt').value = {
+          ask: text(
+            'Explain how an HTML page, CSS and JavaScript work together, with a short example.',
+            'Explícame cómo trabajan juntos HTML, CSS y JavaScript, con un ejemplo corto.',
+          ),
+          review: text(
+            'Review only the shared files. Identify likely errors and suggest fixes; do not modify files.',
+            'Revisa solo los archivos compartidos. Identifica posibles errores y sugiere correcciones; no modifiques archivos.',
+          ),
+          generate: text(
+            'Create a small responsive portfolio with index.html and styles.css. Include a navigation bar and three project cards.',
+            'Crea un portafolio responsive sencillo con index.html y styles.css. Incluye navegación y tres tarjetas de proyectos.',
+          ),
+        }[button.dataset.example];
+        paintMode();
+      };
+    $('job-folder').onclick = async () => {
+      const result = await bridge.workspaceAction('folder');
+      if (result?.folder) {
+        selection = result;
+        sharedPaths.clear();
+        paintFiles();
+      }
+    };
+    $('ai-read').onchange = paintFiles;
+    $('job-preview').onclick = () => {
+      const job = readForm();
+      $('ai-preview').hidden = false;
+      $('ai-preview').textContent = JSON.stringify(
+        {
+          ...job,
+          inputFiles: job.inputFiles.map(
+            (file) => selection?.files.find((item) => item.path === file)?.name,
+          ),
+        },
+        null,
+        2,
+      );
+    };
+    $('job-add').onclick = async () => {
+      const next = await bridge.workspaceAction('add', { job: readForm() });
+      if (next?.error) showMessage(next.error);
+      else if (next?.jobs) {
+        state = next;
+        $('job-title').value = '';
+        $('job-prompt').value = '';
+        renderJobs();
+        showMessage(
+          text(
+            'Prepared locally. Confirm the task card to send.',
+            'Preparada localmente. Confirma su tarjeta para enviarla.',
+          ),
+        );
+      } else
+        showMessage(
+          text(
+            'Choose valid permissions and enter a message.',
+            'Elige permisos válidos y escribe un mensaje.',
+          ),
+        );
+    };
+    $('ai-new').onclick = () => {
+      parentId = null;
+      $('job-prompt').value = '';
+      $('ai-read').checked = false;
+      paintMode();
+      paintFiles();
+    };
+    $('job-pause').onclick = async () =>
+      updateJobs(await bridge.jobsAction('pause'));
+    paintFiles();
+    paintMode();
+    renderJobs();
+    loadCapabilities().catch(() =>
+      showMessage(
+        text(
+          'Could not detect clients.',
+          'No se pudieron detectar los clientes.',
+        ),
+      ),
+    );
+  }
+  function readForm() {
+    return {
+      workspace: true,
+      provider: $('ai-provider').value,
+      model:
+        $('ai-provider').value === 'antigravity' ? $('ai-model').value : '',
+      mode: $('ai-mode').value,
+      title: $('job-title').value || $('job-prompt').value.slice(0, 60),
+      prompt: $('job-prompt').value,
+      minimum: Number($('job-minimum').value),
+      timeoutSeconds: Number($('job-timeout').value),
+      maximumDrop: Number($('ai-drop').value),
+      requireQuota: $('ai-gate').checked,
+      readFiles: $('ai-read').checked,
+      allowCreate: $('ai-create').checked,
+      folder: selection?.folder || '',
+      inputFiles: [...document.querySelectorAll('[data-ai-file]:checked')].map(
+        (input) => input.value,
+      ),
+      parentId,
+    };
+  }
+  function paintFiles() {
+    if (!$('ai-files')) return;
+    const checked = sharedPaths;
+    $('job-folder-label').textContent =
+      selection?.folder ||
+      text(
+        'No folder shared. Questions need no folder.',
+        'Ninguna carpeta compartida. Para preguntar no necesitas una carpeta.',
+      );
+    $('ai-files').innerHTML =
+      selection && $('ai-read').checked
+        ? selection.files
+            .map(
+              (file) =>
+                `<label class="check"><input data-ai-file type="checkbox" value="${escape(file.path)}" ${checked.has(file.path) ? 'checked' : ''}>${escape(file.name)} <small>${Math.ceil(file.size / 1024)} KiB</small></label>`,
+            )
+            .join('')
+        : '';
+    for (const input of document.querySelectorAll('[data-ai-file]'))
+      input.onchange = () => {
+        sharedPaths = new Set(
+          [...document.querySelectorAll('[data-ai-file]:checked')].map(
+            (item) => item.value,
+          ),
+        );
+      };
+  }
+  function paintMode() {
+    if (!$('ai-mode')) return;
+    for (const button of document.querySelectorAll('[data-ai-mode]'))
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.aiMode === $('ai-mode').value),
+      );
+    $('ai-model-label').hidden = $('ai-provider').value !== 'antigravity';
+    $('ai-create').disabled = $('ai-mode').value !== 'generate';
+    if ($('ai-create').disabled) $('ai-create').checked = false;
+    $('ai-context').textContent = parentId
+      ? text(
+          'Follow-up: recent messages from this provider will be included.',
+          'Seguimiento: se incluirán mensajes recientes de este proveedor.',
+        )
+      : text(
+          'Independent task. No previous conversation is shared.',
+          'Tarea independiente. No se comparte ninguna conversación anterior.',
+        );
+  }
+  function percent(value) {
+    return Number(value).toLocaleString(settings.behavior.language, {
+      maximumFractionDigits: 2,
+    });
+  }
+  function renderJobs() {
+    if (!$('job-list')) return;
+    $('job-status').textContent = state.paused
+      ? text(
+          'Starts paused. Restart never resumes tasks automatically.',
+          'Inicios pausados. Reiniciar nunca reanuda tareas automáticamente.',
+        )
+      : text(
+          'Authorized task waiting or running.',
+          'Tarea autorizada esperando o en curso.',
+        );
+    const states = {
+      queued: text('Ready to authorize', 'Lista para autorizar'),
+      waiting: text('Waiting for quota', 'Esperando cuota'),
+      running: text('Working', 'Procesando'),
+      completed: text('Response received', 'Respuesta recibida'),
+      partial: text(
+        'Stopped · partial response',
+        'Detenida · respuesta parcial',
+      ),
+      cancelled: text('Cancelled', 'Cancelada'),
+      failed: text(
+        'Client failed · check official login',
+        'Falló el cliente · revisa la sesión oficial',
+      ),
+      interrupted: text('Interrupted by restart', 'Interrumpida al reiniciar'),
+    };
+    if ($('ai-activity')) {
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const day = new Date();
+        day.setHours(0, 0, 0, 0);
+        day.setDate(day.getDate() - 6 + index);
+        return day;
+      });
+      $('ai-activity').innerHTML =
+        '<small>' +
+        text(
+          'Activity · tasks prepared in the last 7 days (not token cost)',
+          'Actividad · tareas preparadas en los últimos 7 días (no es coste en tokens)',
+        ) +
+        '</small><div class="ai-calendar">' +
+        days
+          .map((day) => {
+            const count = state.jobs.filter((job) => {
+              const created = new Date(job.createdAt);
+              return created.toDateString() === day.toDateString();
+            }).length;
+            return (
+              '<div><b>' +
+              count +
+              '</b><span>' +
+              day.toLocaleDateString(settings.behavior.language, {
+                weekday: 'short',
+              }) +
+              '</span></div>'
+            );
+          })
+          .join('') +
+        '</div>';
+    }
+    $('job-list').innerHTML =
+      state.jobs
+        .map((job) => {
+          const files =
+            job.mode === 'generate' ? proposal(job.result || '') : null;
+          return `<article class="job-card ai-task" data-job="${escape(job.id)}" draggable="${!state.active}"><div class="ai-task-heading"><span class="ai-task-provider">${escape(job.provider || 'codex')}</span><time>${new Date(job.createdAt).toLocaleDateString(settings.behavior.language)}</time><span aria-hidden="true">⠿</span></div><strong>${escape(job.title)}</strong><p>${escape(states[job.status] || job.status)} · ${job.workspace && !job.requireQuota ? text('No quota gate', 'Sin espera de cuota') : text('Minimum ', 'Mínimo ') + job.minimum + '%'}</p>${job.quotaBefore ? `<p class="ai-context">${text('Observed quota: ', 'Cuota observada: ') + percent(job.quotaBefore.remaining) + '% → ' + (job.quotaAfter ? percent(job.quotaAfter.remaining) + '%' : text('pending', 'pendiente'))}. ${text('Shared account activity; not exact task cost.', 'Actividad de la cuenta compartida; no es el coste exacto de la tarea.')}</p>` : ''}<details><summary>${text('Your message', 'Tu mensaje')}</summary><pre>${escape(job.prompt)}</pre></details>${job.result ? `<div class="ai-answer"><span>${text('Assistant', 'Asistente')}</span><pre>${escape(files ? files.message : job.result)}</pre></div>` : ''}${job.partial ? `<p class="ai-warning">${text('Stopped: ', 'Detenida: ') + escape(job.stopReason || '')}. ${text('Only received output is preserved; there may be no complete file.', 'Se conserva solo lo recibido; puede no haber un archivo completo.')}</p>` : ''}${files ? files.files.map((file) => `<details class="ai-file-proposal"><summary>${svg('generate')}${escape(file.path)}</summary><pre>${escape(file.content)}</pre></details>`).join('') : ''}<div class="actions">${['queued', 'waiting'].includes(job.status) ? `<button data-send="${escape(job.id)}" class="primary">${text('Confirm and send', 'Confirmar y enviar')}</button>` : ''}${['queued', 'waiting', 'running'].includes(job.status) ? `<button data-cancel="${escape(job.id)}">${text('Cancel', 'Cancelar')}</button>` : `<button data-export="${escape(job.id)}">Markdown</button><button data-remove="${escape(job.id)}">${text('Delete local record', 'Eliminar registro local')}</button>`}${job.workspace && job.result ? `<button data-follow="${escape(job.id)}">${text('Follow up', 'Continuar conversación')}</button>` : ''}${files?.files.length && job.allowCreate ? `<button data-create="${escape(job.id)}">${text('Create proposed files…', 'Crear archivos propuestos…')}</button>` : ''}<button data-up="${escape(job.id)}" aria-label="${text('Move up', 'Subir')}">↑</button><button data-down="${escape(job.id)}" aria-label="${text('Move down', 'Bajar')}">↓</button></div></article>`;
+        })
+        .join('') ||
+      `<div class="ai-empty">${svg('ask')}<h3>${text('Your next idea starts here', 'Tu próxima idea empieza aquí')}</h3><p>${text('Try an example, choose a provider and prepare a task.', 'Prueba un ejemplo, elige un proveedor y prepara una tarea.')}</p></div>`;
+    for (const button of document.querySelectorAll('[data-send]'))
+      button.onclick = async () => {
+        button.disabled = true;
+        const job = state.jobs.find((item) => item.id === button.dataset.send);
+        const next = await (job.workspace
+          ? bridge.workspaceAction('approve', { id: job.id })
+          : bridge.jobsAction('approve', { id: job.id }));
+        if (next?.error) showMessage(next.error);
+        else updateJobs(next);
+      };
+    for (const [attribute, action] of [
+      ['cancel', 'cancel'],
+      ['remove', 'remove'],
+      ['export', 'export'],
+    ])
+      for (const button of document.querySelectorAll(
+        '[data-' + attribute + ']',
+      ))
+        button.onclick = async () => {
+          const next = await bridge.jobsAction(action, {
+            id: button.dataset[attribute],
+          });
+          if (action === 'export')
+            showMessage(
+              next?.exported
+                ? text('Report saved.', 'Informe guardado.')
+                : text('Export cancelled.', 'Exportación cancelada.'),
+            );
+          else updateJobs(next);
+        };
+    for (const button of document.querySelectorAll('[data-follow]'))
+      button.onclick = () => {
+        const job = state.jobs.find(
+          (item) => item.id === button.dataset.follow,
+        );
+        parentId = job.id;
+        $('ai-provider').value = job.provider;
+        $('ai-mode').value = 'ask';
+        $('ai-read').checked = false;
+        paintMode();
+        paintFiles();
+        $('job-prompt').focus();
+      };
+    for (const button of document.querySelectorAll('[data-create]'))
+      button.onclick = async () => {
+        const next = await bridge.workspaceAction('create', {
+          id: button.dataset.create,
+        });
+        showMessage(
+          next?.created
+            ? text('Created in: ', 'Creado en: ') + next.directory
+            : next?.error || text('Creation cancelled.', 'Creación cancelada.'),
+        );
+      };
+    async function move(id, direction) {
+      const ids = state.jobs.map((job) => job.id),
+        index = ids.indexOf(id),
+        target = index + direction;
+      if (target < 0 || target >= ids.length) return;
+      [ids[index], ids[target]] = [ids[target], ids[index]];
+      updateJobs(await bridge.workspaceAction('reorder', { ids }));
+    }
+    for (const button of document.querySelectorAll('[data-up]'))
+      button.onclick = () => move(button.dataset.up, -1);
+    for (const button of document.querySelectorAll('[data-down]'))
+      button.onclick = () => move(button.dataset.down, 1);
+    for (const card of document.querySelectorAll('[data-job]')) {
+      card.ondragstart = () => {
+        dragId = card.dataset.job;
+      };
+      card.ondragover = (event) => event.preventDefault();
+      card.ondrop = async (event) => {
+        event.preventDefault();
+        if (!dragId || dragId === card.dataset.job) return;
+        const ids = state.jobs
+          .map((job) => job.id)
+          .filter((id) => id !== dragId);
+        ids.splice(ids.indexOf(card.dataset.job), 0, dragId);
+        updateJobs(await bridge.workspaceAction('reorder', { ids }));
+      };
+    }
+  }
+  window.QuotaAISpace = { mount, updateJobs };
+  bridge.getSettings().then(mount);
+  bridge.onSettings(mount);
+  bridge.onJobs(updateJobs);
+  bridge.jobsAction('state').then(updateJobs);
+})();

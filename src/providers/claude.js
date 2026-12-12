@@ -38,8 +38,7 @@ async function readOAuth() {
   }
 }
 function hint(value) {
-  if (value.hint && value.hint !== lastHint)
-    console.warn('Claude: ' + value.hint);
+  if (value.hint && value.hint !== lastHint) console.warn('Claude: ' + value.hint);
   lastHint = value.hint;
   return value;
 }
@@ -89,8 +88,7 @@ async function refreshViaCli(options = {}) {
 }
 function parseWeekly(json, now = Date.now()) {
   const legacy =
-    Array.isArray(json?.limits) &&
-    json.limits.find((x) => x?.kind === 'weekly_all');
+    Array.isArray(json?.limits) && json.limits.find((x) => x?.kind === 'weekly_all');
   const w = legacy || json?.seven_day;
   if (!w) return { status: 'noweekly' };
   // seven_day.utilization is USED percent (0–100). Legacy percent is assumed used;
@@ -100,9 +98,7 @@ function parseWeekly(json, now = Date.now()) {
   );
   if (pct == null) return { status: 'noweekly' };
   const remaining =
-    legacy && process.env.QUOTA_ORB_CLAUDE_PERCENT === 'remaining'
-      ? pct
-      : 100 - pct;
+    legacy && process.env.QUOTA_ORB_CLAUDE_PERCENT === 'remaining' ? pct : 100 - pct;
   const resetsAt = toEpochSeconds(w.resets_at);
   return resetsAt && resetsAt * 1000 <= now
     ? {
@@ -220,9 +216,7 @@ function credentialPath() {
 }
 function authState() {
   try {
-    const value = JSON.parse(
-      fs.readFileSync(credentialPath(), 'utf8'),
-    )?.claudeAiOauth;
+    const value = JSON.parse(fs.readFileSync(credentialPath(), 'utf8'))?.claudeAiOauth;
     const expiry = toEpochSeconds(value?.expiresAt);
     if (!value?.accessToken)
       return {
@@ -282,4 +276,49 @@ module.exports = {
         Date.now() - weekly.updatedAt > settings.behavior.staleMinutes * 60000,
     };
   },
+};
+
+module.exports.workspaceExecutable = function () {
+  const candidates = [path.join(os.homedir(), '.local', 'bin', 'claude.exe')];
+  const lookup = require('node:child_process').spawnSync(
+    process.platform === 'win32' ? 'where.exe' : 'which',
+    ['claude'],
+    { encoding: 'utf8', windowsHide: true, timeout: 3000 },
+  );
+  if (lookup.status === 0) candidates.push(...lookup.stdout.trim().split(/\r?\n/));
+  return (
+    candidates.find(
+      (file) =>
+        path.isAbsolute(file) &&
+        fs.existsSync(file) &&
+        (process.platform !== 'win32' || file.endsWith('.exe')),
+    ) || null
+  );
+};
+module.exports.executeWorkspace = async function (job, prompt, signal, directory) {
+  const working = fs.mkdtempSync(path.join(directory, 'ai-claude-'));
+  try {
+    return await require('../ai-runner').runTextClient({
+      executable: module.exports.workspaceExecutable(),
+      cwd: working,
+      prompt,
+      signal,
+      timeoutSeconds: job.timeoutSeconds,
+      args: [
+        '-p',
+        '--tools',
+        '',
+        '--strict-mcp-config',
+        '--mcp-config',
+        '{"mcpServers":{}}',
+        '--no-session-persistence',
+        '--setting-sources',
+        '',
+        '--output-format',
+        'text',
+      ],
+    });
+  } finally {
+    require('../ai-runner').removeOwnedTemporary(directory, working);
+  }
 };

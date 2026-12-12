@@ -1,0 +1,285 @@
+/* AI Space owns only its section; the rest of the dashboard keeps its existing layout. */
+#jobs {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.ai-heading,
+.ai-history-heading,
+.ai-task-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ai-heading h2 {
+  font-size: clamp(25px, 3vw, 36px);
+  margin: 6px 0;
+}
+.ai-eyebrow {
+  color: var(--app-accent, #34d399);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.ai-private,
+.ai-task-provider {
+  border: 1px solid var(--qo-line, #44505c);
+  border-radius: 20px;
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.ai-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.ai-steps > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #40505e;
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--app-surface, #111c29);
+}
+.ai-steps svg,
+.ai-modes svg,
+.ai-empty svg,
+.ai-file-proposal svg,
+#job-add svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  flex-shrink: 0;
+}
+.ai-steps b,
+.ai-steps small {
+  display: block;
+}
+.ai-steps small {
+  margin-top: 5px;
+  color: var(--qo-muted);
+  font-size: 11px;
+}
+.ai-layout {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.85fr) minmax(0, 1.15fr);
+  gap: 22px;
+  align-items: start;
+}
+.ai-compose,
+.ai-conversations {
+  min-width: 0;
+  border: 1px solid #40505e;
+  border-radius: 18px;
+  padding: 22px;
+  background: var(--app-surface, #111c29);
+}
+.ai-compose > label {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.ai-compose textarea {
+  resize: vertical;
+  min-height: 150px;
+  width: 100%;
+}
+.ai-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 16px;
+}
+.ai-modes button {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 14px 5px;
+}
+.ai-modes button[aria-pressed='true'] {
+  color: var(--app-accent, #34d399);
+  background: #148f8022;
+  border-color: var(--app-accent, #34d399);
+}
+.ai-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-examples button {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.ai-compose details {
+  padding: 12px 0;
+  border-top: 1px solid #40505e;
+}
+.ai-compose details label {
+  margin: 12px 0;
+}
+.ai-compose .check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+#ai-files {
+  max-height: 230px;
+  overflow: auto;
+}
+#ai-files label {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+#job-folder-label {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.ai-limits p,
+.ai-permissions small,
+.ai-context {
+  color: var(--qo-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ai-compose #job-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-compose pre,
+.ai-task pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 420px;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  background: #060e1788;
+}
+.ai-history-heading {
+  align-items: flex-start;
+}
+.ai-history-heading p {
+  font-size: 12px;
+  color: var(--qo-muted);
+}
+.ai-task {
+  margin: 14px 0;
+  padding: 17px;
+  border: 1px solid #40505e;
+  border-radius: 14px;
+}
+.ai-task-heading {
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: var(--qo-muted);
+}
+.ai-task .actions {
+  justify-content: flex-start;
+  gap: 7px;
+  margin-top: 14px;
+}
+.ai-task .actions button {
+  font-size: 12px;
+}
+.ai-task-provider {
+  text-transform: capitalize;
+  color: var(--app-accent, #34d399);
+}
+.ai-task time {
+  margin-left: auto;
+}
+.ai-answer {
+  margin: 15px 0;
+  border-left: 2px solid var(--app-accent, #34d399);
+  padding-left: 12px;
+}
+.ai-answer > span {
+  color: var(--qo-muted);
+  font-size: 11px;
+}
+.ai-file-proposal summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-empty {
+  padding: 40px 15px;
+  text-align: center;
+  color: var(--qo-muted);
+}
+.ai-empty svg {
+  width: 55px;
+  height: 55px;
+}
+.ai-warning {
+  color: #ffc96b;
+}
+@media (max-width: 1150px) {
+  .ai-layout {
+    grid-template-columns: 1fr;
+  }
+  .ai-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .ai-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ai-steps {
+    gap: 7px;
+  }
+  .ai-steps > div {
+    padding: 10px;
+    gap: 7px;
+  }
+  .ai-steps svg {
+    width: 20px;
+  }
+  .ai-compose,
+  .ai-conversations {
+    padding: 15px;
+  }
+  .ai-history-heading {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-task {
+    animation: ai-enter 0.16s ease-out;
+  }
+  @keyframes ai-enter {
+    from {
+      opacity: 0.5;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+.ai-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0 20px;
+}
+.ai-calendar div {
+  display: grid;
+  text-align: center;
+  padding: 9px 2px;
+  border-radius: 9px;
+  background: #1d657522;
+}
+.ai-calendar span {
+  font-size: 10px;
+  color: var(--qo-muted);
+}

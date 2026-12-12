@@ -34,6 +34,12 @@ function authState() {
 const { watchCodexSessions } = require('./providers/codex');
 const { createAlertTracker, alertsEnabled } = require('./notifications');
 const { createUpdater } = require('./updates');
+const aiFiles = require('./ai-files');
+const aiClients = {
+  codex: require('./providers/codex'),
+  antigravity: require('./providers/antigravity'),
+  claude: require('./providers/claude'),
+};
 const { createJobQueue } = require('./jobs');
 const { exportPreferences, importPreferences } = require('./preferences');
 let jobQueue;
@@ -226,10 +232,7 @@ async function refresh(force = false) {
   const next = settingsStore.get();
   let invalidActivation = false;
   for (const configured of next.providers) {
-    if (
-      configured.enabled &&
-      !activationGuard.supported(configured.id)
-    ) {
+    if (configured.enabled && !activationGuard.supported(configured.id)) {
       configured.enabled = false;
       invalidActivation = true;
     }
@@ -244,7 +247,11 @@ async function refresh(force = false) {
     const rule = notificationSettings.providers?.[provider.id];
     const levels = alertTracker.update(
       provider,
-      alertsEnabled(notificationSettings, provider.id, Notification.isSupported()),
+      alertsEnabled(
+        notificationSettings,
+        provider.id,
+        Notification.isSupported(),
+      ),
       rule?.levels || notificationSettings.levels,
     );
     for (const level of levels) {
@@ -378,7 +385,9 @@ function registerIpc() {
         fs.writeFileSync(
           choice.filePath,
           exportPreferences(settingsStore.get()),
-          { mode: 0o600 },
+          {
+            mode: 0o600,
+          },
         );
         return true;
       }
@@ -411,6 +420,275 @@ function registerIpc() {
     }
     return false;
   });
+  ipcMain.handle('workspace:action', async (event, request) => {
+    if (senderRole(event) !== 'dashboard') return null;
+    const es = settingsStore.get().behavior.language === 'es';
+    const words = (en, spanish) => (es ? spanish : en);
+    try {
+      if (request.action === 'capabilities') {
+        return await Promise.all(
+          Object.entries(aiClients).map(async ([id, client]) => ({
+            id,
+            available: !!(await client.workspaceExecutable()),
+            models: client.workspaceModels
+              ? await client.workspaceModels()
+              : [],
+          })),
+        );
+      }
+      if (request.action === 'folder') {
+        const choice = await dialog.showOpenDialog(dashboard, {
+          properties: ['openDirectory'],
+        });
+        if (choice.canceled || !choice.filePaths[0]) return null;
+        const folder = fs.realpathSync(choice.filePaths[0]);
+        reviewFolders.add(folder);
+        return {
+          folder,
+          files: aiFiles.listInputs(folder).map((file) => ({
+            name: path.relative(folder, file),
+            path: file,
+            size: fs.statSync(file).size,
+          })),
+        };
+      }
+      if (request.action === 'add') {
+        const input = request.job;
+        if (
+          !input ||
+          !Object.hasOwn(aiClients, input.provider) ||
+          !(await aiClients[input.provider].workspaceExecutable())
+        )
+          return {
+            error: words(
+              'Official CLI is not installed.',
+              'El CLI oficial no está instalado.',
+            ),
+          };
+        if (input.maximumDrop > 0 && input.requireQuota === false)
+          return {
+            error: words(
+              'Observed quota stop requires the quota gate.',
+              'El freno por cuota observada requiere activar la espera de cuota.',
+            ),
+          };
+        if (
+          input.provider === 'antigravity' &&
+          !(await aiClients.antigravity.workspaceModels()).includes(input.model)
+        )
+          return {
+            error: words(
+              'Select an available Gemini model.',
+              'Elige un modelo Gemini disponible.',
+            ),
+          };
+        let inputFiles = [];
+        if (input.readFiles) {
+          if (
+            !reviewFolders.has(input.folder) ||
+            fs.realpathSync(input.folder) !== input.folder
+          )
+            return null;
+          const allowed = new Set(aiFiles.listInputs(input.folder));
+          inputFiles = (input.inputFiles || []).filter((file) =>
+            allowed.has(file),
+          );
+          if (
+            inputFiles.reduce((sum, file) => sum + fs.statSync(file).size, 0) >
+            131072
+          )
+            return {
+              error: words(
+                'Selected files exceed 128 KiB.',
+                'Los archivos seleccionados superan 128 KiB.',
+              ),
+            };
+          if (!inputFiles.length)
+            return {
+              error: words(
+                'Select files to share.',
+                'Selecciona archivos para compartir.',
+              ),
+            };
+        }
+        const parent = jobQueue
+          .state()
+          .jobs.find(
+            (job) =>
+              job.id === input.parentId &&
+              job.workspace &&
+              job.provider === input.provider &&
+              job.result,
+          );
+        const context = parent
+          ? [
+              ...(parent.context || []),
+              { role: 'user', text: parent.prompt.slice(0, 8000) },
+              { role: 'assistant', text: parent.result.slice(0, 8000) },
+            ].slice(-4)
+          : [];
+        return jobQueue.add({
+          ...input,
+          workspace: true,
+          inputFiles,
+          context,
+          parentId: parent?.id || null,
+          language: es ? 'es' : 'en',
+          folder: input.readFiles ? input.folder : '',
+        });
+      }
+      if (request.action === 'approve') {
+        const job = jobQueue
+          .state()
+          .jobs.find((item) => item.id === request.id && item.workspace);
+        if (
+          !job ||
+          jobQueue.state().active ||
+          !['queued', 'waiting'].includes(job.status)
+        )
+          return jobQueue.state();
+        // Validate the precise paths before presenting consent; read content only during authorized execution.
+        if (
+          job.readFiles &&
+          job.inputFiles.some(
+            (file) =>
+              !aiFiles.inside(
+                fs.realpathSync(job.folder),
+                fs.realpathSync(file),
+              ),
+          )
+        )
+          return null;
+        const answer = await dialog.showMessageBox(dashboard, {
+          type: 'question',
+          buttons: [
+            words('Cancel', 'Cancelar'),
+            words('Send this task', 'Enviar esta tarea'),
+          ],
+          defaultId: 0,
+          cancelId: 0,
+          message: words('Send to ', 'Enviar a ') + job.provider + '?',
+          detail:
+            job.prompt +
+            '\n\n' +
+            words('Mode: ', 'Modo: ') +
+            ({
+              ask: words('Ask', 'Preguntar'),
+              review: words('Review', 'Revisar'),
+              generate: words('Generate', 'Generar'),
+            }[job.mode] || job.mode) +
+            ' · ' +
+            (job.model || 'default') +
+            '\n' +
+            words('Shared files: ', 'Archivos compartidos: ') +
+            (job.readFiles
+              ? job.inputFiles
+                  .map((file) => path.relative(job.folder, file))
+                  .join(', ')
+              : words('None', 'Ninguno')) +
+            '\n' +
+            words('Folder: ', 'Carpeta: ') +
+            (job.readFiles ? job.folder : '-') +
+            '\n' +
+            words('Quota gate: ', 'Espera de cuota: ') +
+            (job.requireQuota ? job.minimum + '%' : words('Off', 'Apagada')) +
+            '\n' +
+            words(
+              'Observed-drop stop (approximate): ',
+              'Freno por caída observada (aproximado): ',
+            ) +
+            job.maximumDrop +
+            '%\n' +
+            words(
+              'Recent context messages: ',
+              'Mensajes de contexto reciente: ',
+            ) +
+            job.context.length +
+            '\n' +
+            words(
+              'Create files after preview: ',
+              'Crear archivos tras la vista previa: ',
+            ) +
+            (job.allowCreate ? words('Yes', 'Sí') : words('No', 'No')) +
+            '\n' +
+            words(
+              'May consume your provider quota. No exact percentage spending cap. Time limit: ',
+              'Puede consumir cuota del proveedor. No hay un límite exacto de gasto porcentual. Tiempo máximo: ',
+            ) +
+            job.timeoutSeconds +
+            ' s.',
+        });
+        if (answer.response === 1) {
+          jobQueue.approve(job.id);
+          refresh(true).catch(() => {});
+        }
+        return jobQueue.state();
+      }
+      if (request.action === 'create') {
+        const job = jobQueue
+          .state()
+          .jobs.find(
+            (item) =>
+              item.id === request.id &&
+              item.workspace &&
+              item.mode === 'generate' &&
+              item.allowCreate &&
+              ['completed', 'partial'].includes(item.status),
+          );
+        if (!job) return null;
+        const proposal = aiFiles.parseArtifacts(job.result);
+        if (!proposal.files.length)
+          return {
+            error: words(
+              'No valid complete file proposals.',
+              'No hay propuestas de archivos completos válidas.',
+            ),
+          };
+        const choice = await dialog.showOpenDialog(dashboard, {
+          properties: ['openDirectory', 'createDirectory'],
+          title: words('Choose output folder', 'Elige la carpeta de salida'),
+        });
+        if (choice.canceled || !choice.filePaths[0]) return null;
+        const destination = fs.realpathSync(choice.filePaths[0]);
+        const answer = await dialog.showMessageBox(dashboard, {
+          type: 'question',
+          buttons: [
+            words('Cancel', 'Cancelar'),
+            words('Create files', 'Crear archivos'),
+          ],
+          defaultId: 0,
+          cancelId: 0,
+          message: words(
+            'Create these files in a new subfolder?',
+            '¿Crear estos archivos en una subcarpeta nueva?',
+          ),
+          detail:
+            destination +
+            '\n\n' +
+            proposal.files.map((file) => file.path).join('\n') +
+            '\n\n' +
+            words(
+              'Existing files are never overwritten. Generated files are not executed.',
+              'No se sobrescriben archivos existentes. No se ejecutan los archivos generados.',
+            ),
+        });
+        if (answer.response !== 1) return null;
+        return {
+          created: true,
+          directory: aiFiles.createArtifacts(destination, proposal.files),
+        };
+      }
+      if (request.action === 'reorder') return jobQueue.reorder(request.ids);
+      return null;
+    } catch {
+      return {
+        error: words(
+          'Operation unavailable. Check file size, permissions and official login.',
+          'Operación no disponible. Comprueba tamaño, permisos e inicio de sesión oficial.',
+        ),
+      };
+    }
+  });
   ipcMain.handle('jobs:action', async (event, request) => {
     if (senderRole(event) !== 'dashboard') return null;
     try {
@@ -425,6 +703,7 @@ function registerIpc() {
       }
       if (request?.action === 'add') {
         if (
+          request.job?.workspace ||
           !reviewFolders.has(request.job?.folder) ||
           fs.realpathSync(request.job.folder) !== request.job.folder
         )
@@ -432,8 +711,11 @@ function registerIpc() {
         return jobQueue.add(request.job);
       }
       if (request?.action === 'export') {
-        const job = jobQueue.state().jobs.find((item) => item.id === request.id);
-        if (!job || ['queued', 'waiting', 'running'].includes(job.status)) return null;
+        const job = jobQueue
+          .state()
+          .jobs.find((item) => item.id === request.id);
+        if (!job || ['queued', 'waiting', 'running'].includes(job.status))
+          return null;
         const choice = await dialog.showSaveDialog(dashboard, {
           title: 'Exportar informe de revisión',
           defaultPath: 'QuotaOrb-review-' + job.id + '.md',
@@ -441,7 +723,10 @@ function registerIpc() {
         });
         if (choice.canceled || !choice.filePath) return { exported: false };
         const { reviewMarkdown } = require('./review-report');
-        fs.writeFileSync(choice.filePath, reviewMarkdown(job), { encoding: 'utf8', mode: 0o600 });
+        fs.writeFileSync(choice.filePath, reviewMarkdown(job), {
+          encoding: 'utf8',
+          mode: 0o600,
+        });
         return { exported: true };
       }
       if (request?.action === 'approve') {
@@ -450,6 +735,7 @@ function registerIpc() {
           .jobs.find((item) => item.id === request.id);
         if (
           !job ||
+          job.workspace ||
           jobQueue.state().active ||
           !['queued', 'waiting'].includes(job.status)
         )
@@ -483,7 +769,10 @@ function registerIpc() {
       if (request?.action === 'batch') {
         const pending = jobQueue
           .state()
-          .jobs.filter((job) => ['queued', 'waiting'].includes(job.status));
+          .jobs.filter(
+            (job) =>
+              !job.workspace && ['queued', 'waiting'].includes(job.status),
+          );
         if (!pending.length || jobQueue.state().active) return jobQueue.state();
         for (const job of pending)
           if (fs.realpathSync(job.folder) !== job.folder) return null;
@@ -828,7 +1117,14 @@ if (primary)
       settingsStore = createSettingsStore(stateDir);
       jobQueue = createJobQueue(stateDir, {
         execute: (job, signal) =>
-          codexProvider.executeReview(job, signal, stateDir),
+          job.workspace
+            ? aiClients[job.provider].executeWorkspace(
+                job,
+                aiFiles.buildPrompt(job, aiFiles.snapshotInputs(job)),
+                signal,
+                stateDir,
+              )
+            : codexProvider.executeReview(job, signal, stateDir),
         changed: (state) => {
           if (dashboard && !dashboard.isDestroyed())
             dashboard.webContents.send('jobs:changed', state);
@@ -940,9 +1236,14 @@ if (primary)
         process.env.QUOTA_ORB_DEMO === '1'
           ? () => {}
           : watchCodexSessions(() => {
-              if (settingsStore.get().providers.some(
-                (provider) => provider.id === 'codex' && provider.enabled,
-              )) refresh(true).catch(() => {});
+              if (
+                settingsStore
+                  .get()
+                  .providers.some(
+                    (provider) => provider.id === 'codex' && provider.enabled,
+                  )
+              )
+                refresh(true).catch(() => {});
             });
       if (launchMode(process.argv) === 'dashboard') openDashboard();
       refresh(true).catch(() => {});

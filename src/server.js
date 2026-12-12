@@ -22,6 +22,8 @@ const STATIC = new Map([
   ['/dashboard/', 'dashboard/index.html'],
   ['/dashboard/app.js', 'dashboard/app.js'],
   ['/dashboard/workspace.js', 'dashboard/workspace.js'],
+  ['/dashboard/ai-space.js', 'dashboard/ai-space.js'],
+  ['/dashboard/ai-space.css', 'dashboard/ai-space.css'],
   ['/dashboard/style.css', 'dashboard/style.css'],
   ['/flyout/', 'flyout/index.html'],
   ['/flyout/app.js', 'flyout/app.js'],
@@ -127,19 +129,16 @@ function createUsageService(
           (item) => item.id === provider.id && item.enabled,
         );
         provider.source = 'Synthetic preview';
-        if (provider.id === 'antigravity')
-          provider.fiveHour = { status: 'nodata' };
+        if (provider.id === 'antigravity') provider.fiveHour = { status: 'nodata' };
         provider.metric = selectMetric(
           provider,
-          demoSettings.providerMetrics?.[provider.id] ||
-            demoSettings.primaryMetric,
+          demoSettings.providerMetrics?.[provider.id] || demoSettings.primaryMetric,
         );
       }
       return snapshot;
     }
     const settings = settingsStore.get();
-    if (settings.behavior.paused && last && !force)
-      return { ...last, paused: true };
+    if (settings.behavior.paused && last && !force) return { ...last, paused: true };
     const selection = quotaSettingsKey(settings);
     const values = await collector(settings, providerContext);
     // A slow query must not restore a window/provider choice the user just changed.
@@ -149,9 +148,7 @@ function createUsageService(
     for (const configured of settings.providers) {
       const value = values[configured.id];
       if (!value) continue;
-      if (
-        [value.weekly, value.fiveHour].some((window) => window?.status === 'ok')
-      )
+      if ([value.weekly, value.fiveHour].some((window) => window?.status === 'ok'))
         historyStore.add(configured.id, value);
       const history = historyStore.list(configured.id, 30);
       const selectedMetric =
@@ -207,11 +204,7 @@ function startServer({
     settingsStore ||= createSettingsStore(fallback);
     historyStore ||= createHistoryStore(fallback);
   }
-  const usage = createUsageService(
-    settingsStore,
-    historyStore,
-    providerContext,
-  );
+  const usage = createUsageService(settingsStore, historyStore, providerContext);
   const headers = {
     'Cache-Control': 'no-store',
     'Content-Security-Policy': CSP,
@@ -230,8 +223,7 @@ function startServer({
       return res.end();
     }
     if (
-      (req.headers.origin &&
-        req.headers.origin !== `http://${req.headers.host}`) ||
+      (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) ||
       req.headers['sec-fetch-site'] === 'cross-site'
     ) {
       res.writeHead(403);

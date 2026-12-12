@@ -14,12 +14,15 @@ const MAX_FILES = 24;
 function codexHome() {
   return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 }
-function watchCodexSessions(onChange, {
-  watch = fs.watch,
-  schedule = setTimeout,
-  cancel = clearTimeout,
-  now = Date.now,
-} = {}) {
+function watchCodexSessions(
+  onChange,
+  {
+    watch = fs.watch,
+    schedule = setTimeout,
+    cancel = clearTimeout,
+    now = Date.now,
+  } = {},
+) {
   const dir = path.join(codexHome(), 'sessions');
   let timer = null;
   try {
@@ -97,8 +100,7 @@ function readTail(file, bytes = TAIL_BYTES) {
     const buf = Buffer.alloc(size - start);
     fs.readSync(fd, buf, 0, buf.length, start);
     let text = buf.toString('utf8');
-    if (start > 0)
-      text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : ''; // drop partial first line
+    if (start > 0) text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : ''; // drop partial first line
     return text;
   } catch {
     return '';
@@ -125,9 +127,7 @@ function lastRateLimitEvent(text) {
       const obj = JSON.parse(line);
       const rl = obj?.payload?.rate_limits ?? obj?.rate_limits;
       if (rl && typeof rl === 'object') {
-        const timestampMs = Date.parse(
-          obj?.timestamp ?? obj?.payload?.timestamp ?? '',
-        );
+        const timestampMs = Date.parse(obj?.timestamp ?? obj?.payload?.timestamp ?? '');
         return {
           rateLimits: rl,
           timestampMs: Number.isFinite(timestampMs) ? timestampMs : null,
@@ -166,8 +166,7 @@ function windowFrom(rl, minutes, nowMs = Date.now()) {
 
 function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
   const files = recentSessionFiles();
-  if (!files.length)
-    return { status: 'nodata', hint: 'No Codex sessions found yet.' };
+  if (!files.length) return { status: 'nodata', hint: 'No Codex sessions found yet.' };
   let newest = null;
   for (const file of files) {
     const event = lastRateLimitEvent(readTail(file));
@@ -176,9 +175,8 @@ function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
     if (
       !limits.some(
         (window) =>
-          [WEEK_MINUTES, SHORT_MINUTES].includes(
-            Number(window?.window_minutes),
-          ) && clampPct(window?.used_percent) != null,
+          [WEEK_MINUTES, SHORT_MINUTES].includes(Number(window?.window_minutes)) &&
+          clampPct(window?.used_percent) != null,
       )
     )
       continue;
@@ -203,9 +201,7 @@ function getCodexUsage(nowMs = Date.now(), staleMinutes = 30) {
       fiveHour,
       updatedAt: newest.observedAt,
       stale,
-      source: process.env.CODEX_HOME
-        ? 'CODEX_HOME/sessions'
-        : '~/.codex/sessions',
+      source: process.env.CODEX_HOME ? 'CODEX_HOME/sessions' : '~/.codex/sessions',
     };
   }
   return {
@@ -257,11 +253,7 @@ function resolveExecutable() {
   return executablePromise;
 }
 
-function readAccountLimits(
-  executable,
-  spawnProcess = spawn,
-  timeoutMs = 20000,
-) {
+function readAccountLimits(executable, spawnProcess = spawn, timeoutMs = 20000) {
   return new Promise((resolve, reject) => {
     let child;
     let lines;
@@ -290,15 +282,9 @@ function readAccountLimits(
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'ignore'],
       });
-      child.on('error', () =>
-        finish(new Error('Codex runtime is unavailable')),
-      );
-      child.on('exit', () =>
-        finish(new Error('Codex quota query ended early')),
-      );
-      child.stdin.on('error', () =>
-        finish(new Error('Codex connection closed')),
-      );
+      child.on('error', () => finish(new Error('Codex runtime is unavailable')));
+      child.on('exit', () => finish(new Error('Codex quota query ended early')));
+      child.stdin.on('error', () => finish(new Error('Codex connection closed')));
       lines = readline.createInterface({ input: child.stdout });
       child.stdout.on('data', (chunk) => {
         receivedBytes += Buffer.byteLength(chunk);
@@ -322,8 +308,7 @@ function readAccountLimits(
           // No thread/start or turn/start: this query does not invoke a model.
           send({ id: 2, method: 'account/rateLimits/read' });
         } else if (message.id === 2 && initialized) {
-          if (message.error)
-            finish(new Error('Codex account limits are unavailable'));
+          if (message.error) finish(new Error('Codex account limits are unavailable'));
           else finish(null, message.result);
         }
       });
@@ -361,11 +346,7 @@ function normalizeLimits(result, observedAt = Date.now(), now = Date.now()) {
   }
   const weekly = windowFrom(normalized, WEEK_MINUTES, now);
   const fiveHour = windowFrom(normalized, SHORT_MINUTES, now);
-  if (
-    ![weekly, fiveHour].some((window) =>
-      ['ok', 'expired'].includes(window.status),
-    )
-  )
+  if (![weekly, fiveHour].some((window) => ['ok', 'expired'].includes(window.status)))
     return null;
   return {
     status: [weekly, fiveHour].some((window) => window.status === 'ok')
@@ -478,8 +459,7 @@ async function executeReview(job, signal, directory, spawnProcess = spawn) {
       for (const stream of [child.stdout, child.stderr])
         stream.on('data', (chunk) => {
           received += chunk.length;
-          if (received > 2097152)
-            finish(new Error('Review output limit reached'));
+          if (received > 2097152) finish(new Error('Review output limit reached'));
         });
       child.on('error', () => finish(new Error('Review runtime failed')));
       child.on('close', (code) =>
@@ -542,4 +522,71 @@ module.exports = {
       }),
     };
   },
+};
+
+// Text-only tasks receive explicit snapshots; shell, integrations and edits stay disabled.
+module.exports.workspaceExecutable = resolveExecutable;
+module.exports.executeWorkspace = async function (job, prompt, signal, directory) {
+  const executable = await resolveExecutable();
+  const working = fs.mkdtempSync(path.join(directory, 'ai-codex-'));
+  const output = path.join(working, 'response.txt');
+  const schema = path.join(working, 'artifact-schema.json');
+  if (job.mode === 'generate')
+    fs.writeFileSync(schema, JSON.stringify(require('../ai-files').artifactSchema));
+  try {
+    return await require('../ai-runner').runTextClient({
+      executable,
+      cwd: working,
+      prompt,
+      signal,
+      timeoutSeconds: job.timeoutSeconds,
+      outputFile: output,
+      jsonEvents: true,
+      args: [
+        'exec',
+        '--sandbox',
+        'read-only',
+        '--ignore-user-config',
+        '--ephemeral',
+        '--skip-git-repo-check',
+        '--json',
+        '--disable',
+        'shell_tool',
+        '--disable',
+        'unified_exec',
+        '--disable',
+        'multi_agent',
+        '--disable',
+        'apps',
+        '--disable',
+        'hooks',
+        '--disable',
+        'view_image',
+        '--disable',
+        'js_repl',
+        '--disable',
+        'code_mode',
+        '--disable',
+        'browser_use',
+        '--disable',
+        'computer_use',
+        '--disable',
+        'image_generation',
+        '--disable',
+        'memory_tool',
+        '--disable',
+        'search_tool',
+        '--disable',
+        'tool_search',
+        '-c',
+        'web_search="disabled"',
+        '--output-last-message',
+        output,
+        ...(job.mode === 'generate' ? ['--output-schema', schema] : []),
+        '-',
+      ],
+    });
+  } finally {
+    require('../ai-runner').removeOwnedTemporary(directory, working);
+  }
 };

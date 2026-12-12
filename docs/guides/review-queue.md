@@ -1,4 +1,6 @@
-# Quota-aware Codex reviews
+# Quota-aware Codex reviews (legacy 3.1.x)
+
+Version 3.2.0 replaces this page with [AI Space](ai-space.md). This document describes the preserved legacy workflow and its historical limitations.
 
 The local 3.1.2 implementation provides a **Review queue** page. It currently supports Codex read-only reviews. Antigravity and Claude remain quota readers; they are not queue executors.
 

@@ -49,7 +49,7 @@ Quota Orb keeps provider-reported quota visible while you work. Its desktop widg
 - Choose provider windows and customize rings, layout and appearance.
 - Configure connections through the in-app guide.
 - Review seven days of saved observations and manage optional alerts.
-- Download verified updates and explicitly authorize optional Codex reviews.
+- Download verified updates and use AI Space to ask, review shared files or prepare code files through official AI clients.
 
 Percentages reflect provider data; they are not exact remaining-token counters.
 
@@ -182,7 +182,9 @@ quota-orb/
 │   ├── settings.js               # Defaults, validation and local persistence
 │   ├── activation.js             # Provider connection and activation guards
 │   ├── updates.js                # Verified release checks and downloads
-│   ├── jobs.js                   # Explicitly authorized review queue
+│   ├── ai-files.js               # Explicit text sharing and safe file proposals
+│   ├── ai-runner.js              # Bounded client processes and partial responses
+│   ├── jobs.js                   # Authorized AI tasks and local conversation history
 │   ├── review-report.js          # Portable Markdown review reports
 │   ├── server.js                 # Loopback-only assets and usage endpoints
 │   ├── history.js                # Timestamped quota observations
