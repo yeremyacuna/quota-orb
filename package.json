@@ -1,7 +1,8 @@
 {
   "name": "quota-orb",
   "version": "3.0.3",
-  "description": "Floating desktop widget showing your remaining weekly usage for AI Agents.",
+  "description": "Desktop widget for observed AI account quotas and credits.",
+  "homepage": "https://github.com/yeremyacuna/quota-orb",
   "main": "src/main.js",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js && node tools/electron-doctor.js --postinstall",
@@ -9,6 +10,9 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
     "dist": "electron-builder",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never",
     "security:check": "node tools/check-secrets.js",
     "test:desktop": "electron test/dashboard-fields.cjs",
     "test:queue-desktop": "electron test/queue-desktop.cjs",
@@ -41,6 +45,19 @@
       ],
       "icon": "assets/app.ico",
       "artifactName": "QuotaOrb-Setup-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "icon": "assets/app.icns",
+      "category": "public.app-category.productivity",
+      "artifactName": "QuotaOrb-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "assets/app.png",
+      "category": "Utility",
+      "maintainer": "yeremyacuna",
+      "artifactName": "QuotaOrb-${version}-linux-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,

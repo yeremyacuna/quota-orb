@@ -79,8 +79,24 @@ function createIcon(size, appIcon) {
   ]);
 }
 
-// Running this script replaces both application icons.
-const assets = path.join(__dirname, '..', 'assets');
-fs.writeFileSync(path.join(assets, 'tray.png'), createIcon(32, false));
-fs.writeFileSync(path.join(assets, 'app.png'), createIcon(256, true));
-console.log('assets/tray.png and assets/app.png written');
+// ICNS wraps a PNG representation; the drawing algorithm stays the same.
+function createMacIcon() {
+  const png = createIcon(1024, true);
+  const chunk = Buffer.alloc(8);
+  chunk.write('ic10', 0, 'ascii');
+  chunk.writeUInt32BE(png.length + 8, 4);
+  const header = Buffer.alloc(8);
+  header.write('icns', 0, 'ascii');
+  header.writeUInt32BE(png.length + 16, 4);
+  return Buffer.concat([header, chunk, png]);
+}
+
+// Importing pure drawing helpers does not overwrite existing assets.
+if (require.main === module) {
+  const assets = path.join(__dirname, '..', 'assets');
+  fs.writeFileSync(path.join(assets, 'tray.png'), createIcon(32, false));
+  fs.writeFileSync(path.join(assets, 'app.png'), createIcon(256, true));
+  fs.writeFileSync(path.join(assets, 'app.icns'), createMacIcon());
+  console.log('assets/tray.png, assets/app.png and assets/app.icns written');
+}
+module.exports = { calculateChecksum, createChunk, createIcon, createMacIcon };

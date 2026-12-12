@@ -5,6 +5,8 @@ Documentation for the local Quota Orb 3.0.3 implementation, reviewed on December
 | Read this | For |
 |---|---|
 | [Configuration](guides/configuration.md) | Dashboard settings, local storage, and development variables. |
+| [Development and packaging](guides/development.md) | npm commands, package files, platform formats and build verification limits. |
+| [Privacy and security](guides/privacy-and-security.md) | Data-flow diagrams, local storage, permissions, updates and private reports. |
 | [Review queue](guides/review-queue.md) | Read-only Codex reviews, approvals, quota gates and data storage. |
 | [3.0.3 responsive review](reports/responsive-v3.0.3.md) | Compact six-tile navigation, logo, keyboard access and native screenshots at seven widths. |
 | [3.0.2 release verification](reports/release-v3.0.2.md) | Activation gates, responsive color controls, branding and public update testing. |

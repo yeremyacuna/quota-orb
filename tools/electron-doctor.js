@@ -7,10 +7,12 @@ const path = require('node:path');
 const electronDirectory = path.join(__dirname, '..', 'node_modules', 'electron');
 const pathFile = path.join(electronDirectory, 'path.txt');
 
-// Keep the existing platform selection; this check does not launch Electron.
+// Electron uses a different executable path inside its macOS application bundle.
 let executableName = 'electron';
 if (process.platform === 'win32') {
   executableName = 'electron.exe';
+} else if (process.platform === 'darwin') {
+  executableName = path.join('Electron.app', 'Contents', 'MacOS', 'Electron');
 }
 
 const executable = path.join(electronDirectory, 'dist', executableName);
@@ -35,9 +37,11 @@ if (!executableExists) {
 const recoveryMessages = [
   `Electron runtime is incomplete (${process.version}).`,
   missingFiles.trim(),
-  'Recommended recovery on Windows:',
+  'Recommended recovery:',
   '  1. Use Node.js 22 LTS.',
-  '  2. Delete %LOCALAPPDATA%\\electron\\Cache if it contains a partial download.',
+  process.platform === 'win32'
+    ? '  2. Delete %LOCALAPPDATA%\\electron\\Cache if it contains a partial download.'
+    : '  2. Check the Electron download cache if a previous download was interrupted.',
   '  3. Remove node_modules and run npm ci again.',
   '  4. If needed, run: node node_modules/electron/install.js',
 ];
