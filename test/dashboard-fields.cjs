@@ -114,6 +114,29 @@ app.whenReady().then(async () => {
     assert.match(await logoWidget.webContents.executeJavaScript("document.querySelector('[data-id=antigravity] .logo').innerHTML"), /m19\.94/);
     const persisted = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8'));
     assert.equal(persisted.appearance.providerLogos.antigravity, 'antigravity');
+    // Match both edges of all connection controls to the full-width guide card.
+    await evaluate("location.hash='setup';true");
+    for (const width of [360, 480, 640, 800, 1100, 1500])
+    {
+      dashboard.setSize(width, 850);
+      await wait(80);
+      for (const provider of ['codex', 'claude', 'antigravity'])
+      {
+        await evaluate("document.getElementById('setup-provider').value='" + provider + "';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
+        for (const expanded of [false, true])
+        {
+          const geometry = await evaluate("(()=>{document.querySelector('.connection-logo-picker').open=" + expanded + ";const rect=(selector)=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right}};return {select:rect('#setup-provider'),logo:rect('.connection-logo-picker'),card:rect('#setup-cards .setup-card'),overflow:document.documentElement.scrollWidth>innerWidth,buttons:[...document.querySelectorAll('#setup-cards .actions button')].map(b=>b.getBoundingClientRect().width)}})()");
+          for (const name of ['select', 'logo'])
+          {
+            assert.ok(Math.abs(geometry[name].left - geometry.card.left) < 1, name + ' left edge ' + width);
+            assert.ok(Math.abs(geometry[name].right - geometry.card.right) < 1, name + ' right edge ' + width);
+          }
+          assert.equal(geometry.overflow, false, provider + ' overflow ' + width);
+          assert.ok(Math.max(...geometry.buttons) - Math.min(...geometry.buttons) < 1, 'equal action widths ' + width);
+        }
+      }
+    }
+    dashboard.setSize(1100, 850);
     const initial = await evaluate('quotaOrb.getSettings()');
     const allIds = [
       'codex',

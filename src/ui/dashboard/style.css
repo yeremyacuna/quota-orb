@@ -902,10 +902,12 @@ nav a.active {
   grid-template-columns: minmax(0, 1fr);
   margin-top: 20px;
 }
-.connection-choice {
+.connection-choice
+{
   display: grid;
   gap: 8px;
-  max-width: 360px;
+  width: 100%;
+  max-width: none;
   margin-top: 20px;
 }
 .workspace-grid {
@@ -1471,7 +1473,9 @@ button:disabled {
 }
 .connection-logo-picker
 {
-  max-width: 560px;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
   padding: 14px;
   border: 1px solid var(--qo-border);
   border-radius: 12px;
@@ -1521,4 +1525,27 @@ button:disabled {
 {
   margin-top: 12px;
   max-width: 65ch;
+}
+
+/* Keep the connection steps evenly aligned as the window narrows. */
+#setup-cards .setup-card .actions
+{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#setup-cards .setup-card .actions button
+{
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  justify-content: center;
+  text-align: center;
+}
+@media (max-width: 480px)
+{
+  #setup-cards .setup-card .actions
+  {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
