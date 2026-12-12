@@ -54,26 +54,24 @@
           : es()
             ? 'sin datos'
             : 'no data';
-    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="rotate(-90 26 26)" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${QuotaUsage.windowLabel(u.label, settings.behavior.language)}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${secondary}</div></article>`;
+    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="${QuotaUsage.ringTransform(settings.appearance.ringDirection)}" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${QuotaUsage.windowLabel(u.label, settings.behavior.language)}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${secondary}</div></article>`;
   }
   function detailCard(provider) {
-    const short = provider.fiveHour;
-    const weekly = provider.weekly;
-    const shortText =
-      short?.status === 'ok'
-        ? pct(short.remaining) + '% · ' + fmt(short.resetsAt)
-        : '—';
-    const weekText =
-      weekly?.status === 'ok'
-        ? pct(weekly.remaining) + '% · ' + fmt(weekly.resetsAt)
-        : '—';
+    const rows = [
+      ['5 h', provider.fiveHour],
+      [es() ? 'Semana' : 'Week', provider.weekly],
+    ].filter(([, window]) => window?.status === 'ok' && Number.isFinite(window.remaining));
+    const details = rows.map(([label, window]) =>
+      '<div class="detail-stat"><span>' + label + '</span><strong>' +
+      pct(window.remaining) + '% · ' + fmt(window.resetsAt) + '</strong></div>',
+    ).join('');
     return `<article class="detail-provider" data-id="${provider.id}">
       <div class="detail-name"><span class="detail-logo">${QuotaLogos.svg(provider.id, provider.name)}</span><strong>${provider.name}</strong></div>
-      <span>5 h · ${shortText}</span>
-      <span>${es() ? 'Semana' : 'Week'} · ${weekText}</span>
-      <span>${es() ? 'Actualizado' : 'Updated'} · ${age(provider.updatedAt)}${provider.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</span>
+      ${details || '<span class="detail-empty">' + (es() ? 'Sin detalles de cuota' : 'No quota details') + '</span>'}
+      <div class="detail-updated"><span>${es() ? 'Actualizado' : 'Updated'}</span><span>${age(provider.updatedAt)}${provider.stale ? (es() ? ' · pendiente' : ' · pending') : ''}</span></div>
     </article>`;
   }
+
   function paintLogos() {
     document.querySelectorAll('[data-id]').forEach((el) => {
       const isLight = settings.appearance.theme === 'light';

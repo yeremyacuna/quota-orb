@@ -132,6 +132,9 @@
     );
   }
   const api = {
+    ringTransform: (direction) => direction === 'counterclockwise'
+      ? 'rotate(-90 26 26)'
+      : 'rotate(-90 26 26) translate(0 52) scale(1 -1)',
     visibleProviders,
     windowLabel,
     providerColor,

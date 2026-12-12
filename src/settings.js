@@ -53,6 +53,7 @@ const DEFAULTS = Object.freeze({
     fontScale: 1,
     widgetScale: 1,
     orientation: 'horizontal',
+    ringDirection: 'clockwise',
   },
   behavior: {
     flyoutAutoDismiss: true,
@@ -186,6 +187,9 @@ function validateSettings(input = {}) {
   d.appearance.orientation = ['horizontal', 'vertical'].includes(a.orientation)
     ? a.orientation
     : 'horizontal';
+  d.appearance.ringDirection = a.ringDirection === 'counterclockwise'
+    ? 'counterclockwise'
+    : 'clockwise';
   d.behavior.flyoutAutoDismiss = bool(b.flyoutAutoDismiss, true);
   d.behavior.flyoutCloseSeconds = num(b.flyoutCloseSeconds, 2, 1, 30);
   d.behavior.shortcutsEnabled = bool(b.shortcutsEnabled, false);

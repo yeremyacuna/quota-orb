@@ -18,3 +18,7 @@ The executor uses `codex exec --sandbox read-only --ignore-user-config --ephemer
 Up to 50 jobs and bounded text results are stored locally in `userData/jobs.json`. Prompts, folder names and results are **not encrypted**. Completed/cancelled/failed entries can be deleted from the queue. They are never included in preference exports or the HTTP API. Access is limited to the trusted dashboard through IPC.
 
 Restarting always pauses the queue and clears approvals. A task interrupted by a crash is marked interrupted and needs a new review request. No model turns were used to validate this queue: scheduling, cancellation, flags and output handling were tested with synthetic executors. A real paid review still needs its own explicit in-app confirmation.
+
+## Local request preview
+
+**Preview request** shows the selected folder, quota threshold, timeout and request text before adding anything to the queue. It is a local text preview: it neither starts a model nor consumes tokens. Adding a job and authorizing execution remain separate steps. The review engine is currently Codex only; connecting Claude or Antigravity quota does not provide an executor for those tools.

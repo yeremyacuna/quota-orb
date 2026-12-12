@@ -57,6 +57,9 @@
       widgetScale: 'Widget scale',
       textScale: 'Text scale',
       orientation: 'Orientation',
+      ringDirection: 'Ring consumption',
+      clockwise: 'Clockwise',
+      counterclockwise: 'Counterclockwise (previous)',
       horizontal: 'Horizontal',
       vertical: 'Vertical',
       showBorder: 'Show border',
@@ -160,6 +163,9 @@
       widgetScale: 'Tamaño del widget',
       textScale: 'Tamaño del texto',
       orientation: 'Orientación',
+      ringDirection: 'Consumo del aro',
+      clockwise: 'Horario',
+      counterclockwise: 'Antihorario (anterior)',
       horizontal: 'Horizontal',
       vertical: 'Vertical',
       showBorder: 'Mostrar borde',
@@ -638,7 +644,7 @@
             (light ? '#18313b25' : '#ffffff20') +
             '" stroke-width="5"/><circle cx="26" cy="26" r="23" fill="none" stroke="' +
             color +
-            '" stroke-width="5" stroke-linecap="round" transform="rotate(-90 26 26)" stroke-dasharray="' +
+            '" stroke-width="5" stroke-linecap="round" transform="' + QuotaUsage.ringTransform(settings.appearance.ringDirection) + '" stroke-dasharray="' +
             circumference +
             '" stroke-dashoffset="' +
             circumference * (1 - value / 100) +

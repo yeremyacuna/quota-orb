@@ -87,6 +87,7 @@ app.whenReady().then(async () => {
       await wait(100);
     }
     assert.ok(dashboard);
+    dashboard.webContents.setBackgroundThrottling(false);
     const evaluate = (expression) =>
       dashboard.webContents.executeJavaScript(expression);
     await wait(900);
@@ -100,6 +101,7 @@ app.whenReady().then(async () => {
       const phase = await evaluate("document.getElementById('job-list').textContent");
       const expected = { 'queue-pending':'En cola', 'queue-waiting':'Esperando cuota', 'queue-running':'En curso', 'queue-result':'Completada', 'queue-cancelled':'Cancelada' }[name];
       assert.ok(phase.includes(expected), name + ' must show its actual queue state');
+      if (process.env.QUOTA_ORB_TEST_SCREENSHOTS === '0') return;
       const debug = dashboard.webContents.debugger;
       debug.attach('1.3');
       try {
@@ -111,6 +113,11 @@ app.whenReady().then(async () => {
       "document.getElementById('job-title').value='PRUEBA SIMULADA · revisar fixture';document.getElementById('job-prompt').value='Ejecutor simulado: comprobar una revisión sin llamadas a modelos.';document.getElementById('job-minimum').value='70';document.getElementById('job-folder').click();true",
     );
     await wait(80);
+    await evaluate("document.getElementById('job-preview').click();true");
+    assert.equal(await evaluate("document.getElementById('job-preview-panel').open"), true);
+    assert.equal(await evaluate("document.querySelector('#job-preview-panel pre').textContent.includes('70%')"), true);
+    assert.equal(executions, 0);
+    assert.equal(queue.state().jobs.length, 0);
     await evaluate("document.getElementById('job-add').click();true");
     await wait(100);
     assert.equal(queue.state().jobs.length, 1);

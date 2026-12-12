@@ -443,6 +443,35 @@ app.whenReady().then(async () => {
     const widget = BrowserWindow.getAllWindows().find((win) =>
       win.webContents.getURL().endsWith('/widget/'),
     );
+    const screen = require('electron').screen;
+    const originalCursor = screen.getCursorScreenPoint;
+    screen.getCursorScreenPoint = () => ({ x: widget.getBounds().x + 10, y: widget.getBounds().y + 10 });
+    try {
+      await widget.webContents.executeJavaScript('quotaOrb.widgetHover(true, 260)');
+      await wait(400);
+      const details = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('?details=1'));
+      assert.ok(details);
+      const snapshot = await evaluate("fetch('/api/usage').then(r=>r.json())");
+      snapshot.updatedAt = Date.now() + 1;
+      snapshot.providers.find((p) => p.id === 'antigravity').fiveHour = { status: 'nodata' };
+      details.webContents.send('usage:update', snapshot);
+      await wait(70);
+      const layout = await details.webContents.executeJavaScript(`(() => {
+        const card = document.querySelector('.detail-provider[data-id=antigravity]');
+        return { text: card.textContent, rows: card.querySelectorAll('.detail-stat').length,
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          fullWidth: Math.abs(card.getBoundingClientRect().width - document.getElementById('detail-list').getBoundingClientRect().width) < 1,
+          aligned: [...card.querySelectorAll('.detail-stat')].every(row => Math.abs(row.querySelector('strong').getBoundingClientRect().right - row.getBoundingClientRect().right) < 1) };
+      })()`);
+      assert.equal(layout.rows, 1);
+      assert.equal(layout.text.includes('5 h'), false);
+      assert.equal(layout.overflow, false);
+      assert.equal(layout.fullWidth, true);
+      assert.equal(layout.aligned, true);
+      await widget.webContents.executeJavaScript('quotaOrb.closeDetails()');
+    } finally {
+      screen.getCursorScreenPoint = originalCursor;
+    }
     const forbidden = await widget.webContents.executeJavaScript(
       "quotaOrb.jobsAction('add',{job:{folder:'x',prompt:'x'}})",
     );

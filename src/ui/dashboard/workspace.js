@@ -447,6 +447,38 @@
       '</button></div><p id="job-status" role="status"></p><div id="job-list"></div>';
     for (const [id, value] of Object.entries(draft)) byId(id).value = value;
     byId('job-folder-label').textContent = folder;
+    const engine = document.createElement('p');
+    engine.className = 'review-engine';
+    engine.textContent = words(
+      'Review engine: Codex. Claude and Antigravity quota connections do not enable review execution.',
+      'Motor de revisión: Codex. Conectar la cuota de Claude o Antigravity no habilita revisiones con esos proveedores.',
+    );
+    byId('job-add').parentElement.before(engine);
+    const previewButton = document.createElement('button');
+    previewButton.id = 'job-preview';
+    previewButton.textContent = words('Preview request', 'Vista previa de la solicitud');
+    byId('job-add').before(previewButton);
+    const preview = document.createElement('details');
+    preview.id = 'job-preview-panel';
+    preview.hidden = true;
+    const heading = document.createElement('summary');
+    heading.textContent = words('Local preview — no tokens used', 'Vista previa local — no consume tokens');
+    const previewText = document.createElement('pre');
+    preview.append(heading, previewText);
+    byId('job-status').before(preview);
+    previewButton.onclick = () => {
+      preview.hidden = false;
+      preview.open = true;
+      previewText.textContent = [
+        'Codex · ' + words('Read-only review', 'Revisión de solo lectura'),
+        words('Folder: ', 'Carpeta: ') + (folder || words('Choose a folder', 'Elige una carpeta')),
+        words('Minimum quota: ', 'Cuota mínima: ') + byId('job-minimum').value + '%',
+        words('Time limit: ', 'Tiempo máximo: ') + byId('job-timeout').value + ' s',
+        '', byId('job-prompt').value || words('Enter a request', 'Escribe una solicitud'),
+        '', words('Adding to the queue does not start a model. Execution requires approval.',
+          'Añadir a la cola no inicia el modelo. Ejecutar requiere autorización.'),
+      ].join('\n');
+    };
     byId('job-folder').onclick = async () => {
       folder = (await bridge.jobsAction('folder')) || folder;
       byId('job-folder-label').textContent = folder;

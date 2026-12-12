@@ -1384,3 +1384,5 @@ button:disabled {
 
 .catalog-card .actions { flex-wrap: wrap; max-width: 250px; }
 @media (max-width: 700px) { .catalog-card .actions { grid-column: 2; max-width: 100%; } }
+#job-preview-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border: 1px solid var(--qo-border); border-radius: 10px; }
+.review-engine { color: var(--qo-muted); font-size: .9rem; }

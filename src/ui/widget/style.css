@@ -348,3 +348,19 @@ body.is-hiding {
 body.details-only {
   transition: none;
 }
+.detail-provider { width: 100%; min-width: 0; }
+.detail-stat, .detail-updated {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
+  color: #c7d6df;
+}
+.detail-stat strong, .detail-updated > span:last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.detail-updated { margin-top: 4px; font-size: .9em; color: #9fb3c4; }
+.detail-empty { color: #9fb3c4; }
+.theme-light .detail-stat, .theme-light .detail-updated { color: #334155; }
