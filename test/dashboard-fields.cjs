@@ -154,7 +154,7 @@ app.whenReady().then(async () => {
       null,
     );
     const layouts = [];
-    for (const width of [480, 640, 1100, 1500]) {
+    for (const width of [480, 640, 840, 1100, 1500]) {
       dashboard.setSize(width, 820);
       await evaluate(
         "location.hash='appearance';scrollTo({top:0,behavior:'instant'});true",
@@ -166,6 +166,23 @@ app.whenReady().then(async () => {
       assert.equal(layout.cards, 2);
       assert.equal(layout.overflow, false);
       assert.equal(layout.escaped, false);
+      const alignment = await evaluate(`(() => {
+        const grid = document.querySelector('#appearance .form-grid');
+        const controls = [...grid.children].filter(el => el.tagName === 'LABEL')
+          .map(label => label.querySelector('input,select'));
+        const twoColumns = getComputedStyle(grid).gridTemplateColumns.split(' ').length === 2;
+        const center = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
+        const paired = !twoColumns || controls.every((control, index) => index % 2 ||
+          !controls[index + 1] || Math.abs(center(control) - center(controls[index + 1])) < 1);
+        const colors = [...document.querySelectorAll('.color-card-controls')].every(row => {
+          const inputs = [...row.querySelectorAll('input')];
+          return getComputedStyle(row).gridTemplateColumns.split(' ').length === 1 ||
+            Math.abs(center(inputs[0]) - center(inputs[1])) < 1;
+        });
+        return { paired, colors };
+      })()`);
+      assert.equal(alignment.paired, true, 'Appearance controls must share row centers at ' + width);
+      assert.equal(alignment.colors, true, 'Provider color controls must share row centers at ' + width);
       layouts.push({ width, ...layout });
       await capture('appearance-' + width + '.png');
     }
