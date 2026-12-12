@@ -84,3 +84,9 @@ In 3.0.2, ring/logo pickers preview while dragging and save when the color is co
 A saved tracking preference is retained during a connection failure so recovery can happen automatically. Its switch is gray until verified again, and it can still be turned off. Green indicates a verified connection. An observed percentage is a provider snapshot; “Last quota; refresh pending” means refresh failed, while “Waiting for new data” means the quota window expired. These states do not themselves mean that the account was logged out.
 
 Ring consumption defaults to clockwise from the top, matching the application mark. **Appearance → Ring consumption** retains the previous counterclockwise option. The preview uses the same direction as the widget. Quota details use label/value rows across the card width and omit windows the provider does not report; if no supported window is present, the card says “No quota details”.
+
+## Countdown and optional orb effects
+
+The compact widget displays the selected quota window's reset countdown, including minutes in multi-day windows. A local 60-second clock updates the text even when the provider observation is unchanged; it does not generate quota data or account requests. Expired windows still wait for a new observation. Details and preview use the same reset formatter.
+
+**Customize → Appearance → Orb animation** offers Static, Turbo, Energy, Orbit and Football. These decorations do not alter the arc, percentage or provider logo. Static is the default. Effects stop with reduced-motion preferences and pause while the widget is hidden.

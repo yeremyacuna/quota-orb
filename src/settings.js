@@ -54,6 +54,7 @@ const DEFAULTS = Object.freeze({
     widgetScale: 1,
     orientation: 'horizontal',
     ringDirection: 'clockwise',
+    orbEffect: 'none',
   },
   behavior: {
     flyoutAutoDismiss: true,
@@ -190,6 +191,9 @@ function validateSettings(input = {}) {
   d.appearance.ringDirection = a.ringDirection === 'counterclockwise'
     ? 'counterclockwise'
     : 'clockwise';
+  d.appearance.orbEffect = ['none', 'turbo', 'energy', 'orbit', 'football'].includes(a.orbEffect)
+    ? a.orbEffect
+    : 'none';
   d.behavior.flyoutAutoDismiss = bool(b.flyoutAutoDismiss, true);
   d.behavior.flyoutCloseSeconds = num(b.flyoutCloseSeconds, 2, 1, 30);
   d.behavior.shortcutsEnabled = bool(b.shortcutsEnabled, false);

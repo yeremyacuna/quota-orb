@@ -1,0 +1,40 @@
+/* Decorative effects never rotate the provider logo or alter the quota arc. */
+[data-orb-effect] :is(.ring, .preview-orb) { isolation: isolate; }
+[data-orb-effect]:not([data-orb-effect='none']) :is(.ring, .preview-orb)::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+[data-orb-effect='turbo'] :is(.ring, .preview-orb)::after {
+  border: 1px dashed var(--provider-accent, #8ab4f8);
+  opacity: .65;
+  animation: orb-spin 4s linear infinite;
+}
+[data-orb-effect='energy'] :is(.ring, .preview-orb)::after {
+  box-shadow: 0 0 9px 3px var(--provider-accent, #8ab4f8);
+  animation: orb-glow 2.4s ease-in-out infinite alternate;
+}
+[data-orb-effect='orbit'] :is(.ring, .preview-orb)::after {
+  border: 2px solid transparent;
+  border-top-color: var(--provider-accent, #8ab4f8);
+  animation: orb-spin 6s linear infinite;
+}
+[data-orb-effect='football'] :is(.ring, .preview-orb)::after {
+  content: '⚽';
+  inset: auto -4px -2px auto;
+  width: 16px;
+  height: 16px;
+  font-size: 13px;
+  line-height: 16px;
+  animation: orb-ball 2s ease-in-out infinite alternate;
+}
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-glow { from { opacity: .15; } to { opacity: .65; } }
+@keyframes orb-ball { to { transform: translateY(-3px) rotate(25deg); } }
+.effects-paused [data-orb-effect] :is(.ring, .preview-orb)::after,
+body.is-hiding [data-orb-effect] :is(.ring, .preview-orb)::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  [data-orb-effect] :is(.ring, .preview-orb)::after { animation: none !important; }
+}

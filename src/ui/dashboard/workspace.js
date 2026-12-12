@@ -31,7 +31,7 @@
   const labels = () => ({
     home: words('Overview', 'Inicio'),
     setup: words('Connections', 'Conexiones'),
-    appearance: words('Appearance', 'Apariencia'),
+    appearance: words('Customize', 'Personalizar'),
     behavior: words('App settings', 'Ajustes'),
     jobs: words('Review queue', 'Cola de revisiones'),
     about: words('Help and updates', 'Ayuda y actualizaciones'),
@@ -606,6 +606,16 @@
       };
       const index = jobs.jobs.findIndex((item) => item.id === job.id);
       byId('job-list').children[index].append(button);
+      const exportButton = document.createElement('button');
+      exportButton.textContent = words('Export Markdown', 'Exportar Markdown');
+      exportButton.dataset.exportJob = job.id;
+      exportButton.onclick = async () => {
+        const result = await bridge.jobsAction('export', { id: job.id });
+        byId('job-status').textContent = result?.exported
+          ? words('Report exported.', 'Informe exportado.')
+          : words('Export cancelled or unavailable.', 'Exportación cancelada o no disponible.');
+      };
+      byId('job-list').children[index].append(exportButton);
     }
     byId('job-status').textContent = jobs.paused
       ? words(

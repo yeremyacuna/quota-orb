@@ -179,10 +179,14 @@ app.whenReady().then(async () => {
           return getComputedStyle(row).gridTemplateColumns.split(' ').length === 1 ||
             Math.abs(center(inputs[0]) - center(inputs[1])) < 1;
         });
-        return { paired, colors };
+        const panel = document.getElementById('provider-colors');
+        const form = document.querySelector('#appearance .two-col');
+        const edges = Math.abs(panel.getBoundingClientRect().left - form.getBoundingClientRect().left) < 1;
+        return { paired, colors, edges };
       })()`);
       assert.equal(alignment.paired, true, 'Appearance controls must share row centers at ' + width);
       assert.equal(alignment.colors, true, 'Provider color controls must share row centers at ' + width);
+      assert.equal(alignment.edges, true, 'Provider colors must align with the appearance form at ' + width);
       layouts.push({ width, ...layout });
       await capture('appearance-' + width + '.png');
     }
@@ -235,6 +239,22 @@ app.whenReady().then(async () => {
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(initial) + ')');
     dashboard.setSize(1080, 760);
     await wait(150);
+    const animated = structuredClone(initial);
+    animated.appearance.orbEffect = 'energy';
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(animated) + ')');
+    await wait(150);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"), 'orb-glow');
+    const debuggerClient = dashboard.webContents.debugger;
+    debuggerClient.attach('1.3');
+    try {
+      await debuggerClient.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      assert.equal(await evaluate("getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"), 'none');
+    } finally {
+      await debuggerClient.sendCommand('Emulation.setEmulatedMedia', { features: [] });
+      debuggerClient.detach();
+    }
+    await evaluate('quotaOrb.saveSettings(' + JSON.stringify(initial) + ')');
+    await wait(100);
     const controls = await evaluate(
       "[...document.querySelectorAll('[data-path]')].map(element=>({path:element.dataset.path,type:element.type,options:element.options?[...element.options].map(option=>option.value):null,min:element.min,max:element.max,step:element.step}))",
     );

@@ -432,6 +432,19 @@ function registerIpc() {
           return null;
         return jobQueue.add(request.job);
       }
+      if (request?.action === 'export') {
+        const job = jobQueue.state().jobs.find((item) => item.id === request.id);
+        if (!job || ['queued', 'waiting', 'running'].includes(job.status)) return null;
+        const choice = await dialog.showSaveDialog(dashboard, {
+          title: 'Exportar informe de revisión',
+          defaultPath: 'QuotaOrb-review-' + job.id + '.md',
+          filters: [{ name: 'Markdown', extensions: ['md'] }],
+        });
+        if (choice.canceled || !choice.filePath) return { exported: false };
+        const { reviewMarkdown } = require('./review-report');
+        fs.writeFileSync(choice.filePath, reviewMarkdown(job), { encoding: 'utf8', mode: 0o600 });
+        return { exported: true };
+      }
       if (request?.action === 'approve') {
         const job = jobQueue
           .state()

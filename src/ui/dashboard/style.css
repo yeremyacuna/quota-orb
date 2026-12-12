@@ -1407,3 +1407,19 @@ button:disabled {
   line-height: 1.4;
 }
 .color-card-controls input { justify-self: end; margin: 0; }
+
+/* Align provider controls in the same row; avoid a mostly empty footer for arrows. */
+.provider-row { grid-template-columns: 36px 145px minmax(0, 1fr) auto; grid-template-areas: 'toggle name meta actions'; align-items: start; }
+.provider-row > .switch, .provider-row > .provider-name { margin-top: 4px; }
+.provider-row > .actions { margin: 0; align-self: start; }
+.provider-row > .actions .move { width: 30px; height: 30px; }
+@container (max-width: 1000px) {
+  .provider-row { grid-template-columns: 36px minmax(110px, 145px) minmax(0, 1fr); grid-template-areas: 'toggle name actions' '. meta meta'; row-gap: 8px; }
+}
+@container (max-width: 570px) {
+  .provider-row { grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: 'toggle name' 'meta meta' 'actions actions'; }
+  .provider-row > .actions { justify-content: flex-start; }
+}
+/* The colors section shares the appearance panel's left and right content edges. */
+#appearance .provider-colors { padding: 0; background: transparent; }
+#appearance .two-col { margin-top: 24px; }

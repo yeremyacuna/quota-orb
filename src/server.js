@@ -27,6 +27,7 @@ const STATIC = new Map([
   ['/flyout/app.js', 'flyout/app.js'],
   ['/flyout/style.css', 'flyout/style.css'],
   ['/shared/tokens.css', 'shared/tokens.css'],
+  ['/shared/orb-effects.css', 'shared/orb-effects.css'],
   ['/shared/logos.js', 'shared/logos.js'],
   ['/shared/usage-state.js', 'shared/usage-state.js'],
 ]);

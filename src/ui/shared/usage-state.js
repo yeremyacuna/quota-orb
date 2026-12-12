@@ -46,7 +46,7 @@
     const minutes = Math.max(1, Math.floor((seconds * 1000 - now) / 60000));
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor((minutes % 1440) / 60);
-    if (days) return `${days} d ${hours} h`;
+    if (days) return `${days} d ${hours} h ${minutes % 60} min`;
     if (hours) return `${hours} h ${minutes % 60} min`;
     return `${minutes} min`;
   }

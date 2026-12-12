@@ -22,3 +22,9 @@ Restarting always pauses the queue and clears approvals. A task interrupted by a
 ## Local request preview
 
 **Preview request** shows the selected folder, quota threshold, timeout and request text before adding anything to the queue. It is a local text preview: it neither starts a model nor consumes tokens. Adding a job and authorizing execution remain separate steps. The review engine is currently Codex only; connecting Claude or Antigravity quota does not provide an executor for those tools.
+
+## Export a portable report
+
+A finished, failed or cancelled job offers **Export Markdown**. The dashboard asks for a destination through the native save dialog. The file includes the request, folder, result, execution duration, and any recorded official five-hour quota observations before and after execution. Result text is fenced so literal markup remains text.
+
+The first later fresh official observation is recorded even when the queue is paused; cached observations from before completion are excluded. If none has arrived yet, the report says so. The observations are not an exact cost attributable to the task, especially when other activity or a reset happens between them. Exporting never starts another model turn and sends no report to a remote service.

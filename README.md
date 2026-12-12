@@ -183,6 +183,7 @@ quota-orb/
 │   ├── activation.js             # Provider connection and activation guards
 │   ├── updates.js                # Verified release checks and downloads
 │   ├── jobs.js                   # Explicitly authorized review queue
+│   ├── review-report.js          # Portable Markdown review reports
 │   ├── server.js                 # Loopback-only assets and usage endpoints
 │   ├── history.js                # Timestamped quota observations
 │   ├── metrics.js                # Provider-window selection and metrics

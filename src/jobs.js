@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { quotaObservation } = require('./review-report');
 
 // Quota gates the next review; it cannot predict or limit the cost of one review.
 function quotaReady(snapshot, minimum, now = Date.now()) {
@@ -93,6 +94,17 @@ function createJobQueue(
     return state();
   }
   async function tick(snapshot) {
+    const observation = quotaObservation(snapshot);
+    let recorded = false;
+    for (const previous of jobs) {
+      if (previous.awaitingAfter && quotaReady(snapshot, 0, now()) &&
+          observation.observedAt > previous.finishedAt) {
+        previous.quotaAfter = observation;
+        previous.awaitingAfter = false;
+        recorded = true;
+      }
+    }
+    if (recorded) save();
     if (paused || active) return;
     const job = jobs.find(
       (item) => item.approved && ['queued', 'waiting'].includes(item.status),
@@ -112,6 +124,8 @@ function createJobQueue(
     active = job.id;
     controller = new AbortController();
     job.status = 'running';
+    job.startedAt = now();
+    job.quotaBefore = observation;
     save();
     try {
       const result = await execute(job, controller.signal);
@@ -124,6 +138,7 @@ function createJobQueue(
       paused = true; // Failures require review; there is no paid automatic retry.
     } finally {
       job.finishedAt = now();
+      job.awaitingAfter = true;
       active = null;
       controller = null;
       requireObservationAfter = now();

@@ -58,6 +58,8 @@
       textScale: 'Text scale',
       orientation: 'Orientation',
       ringDirection: 'Ring consumption',
+      orbEffect: 'Orb animation',
+      effectNone: 'Static', effectTurbo: 'Turbo', effectEnergy: 'Energy', effectOrbit: 'Orbit', effectFootball: 'Football',
       clockwise: 'Clockwise',
       counterclockwise: 'Counterclockwise',
       horizontal: 'Horizontal',
@@ -164,6 +166,8 @@
       textScale: 'Tamaño del texto',
       orientation: 'Orientación',
       ringDirection: 'Consumo del aro',
+      orbEffect: 'Animación del orbe',
+      effectNone: 'Estático', effectTurbo: 'Turbo', effectEnergy: 'Energía', effectOrbit: 'Órbita', effectFootball: 'Fútbol',
       clockwise: 'Horario',
       counterclockwise: 'Antihorario',
       horizontal: 'Horizontal',
@@ -615,6 +619,7 @@
   function preview() {
     const appearance = settings.appearance;
     const panel = document.getElementById('preview');
+    panel.dataset.orbEffect = appearance.orbEffect || 'none';
     const sample = panel.querySelector('.preview-sample');
     const light = appearance.theme === 'light';
     panel.style.background = light
@@ -634,9 +639,6 @@
           const metric = QuotaUsage.metric(provider);
           const value = metric.status === 'ok' ? metric.remaining : 0;
           const color = QuotaUsage.providerColor(provider, settings);
-          const weekly = provider.weekly
-            ? QuotaUsage.percentage({ metric: provider.weekly })
-            : '-';
           return (
             '<article class="preview-provider" data-id="' +
             provider.id +
@@ -657,9 +659,7 @@
             '</small><span class="preview-name">' +
             provider.name +
             '</span><small>' +
-            weekly +
-            ' ' +
-            tr('weeklyShort') +
+            QuotaUsage.resetText(metric.resetsAt, settings.behavior.language) +
             '</small></article>'
           );
         })
@@ -673,6 +673,7 @@
       const provider = providers.find(
         (provider) => provider.id === card.dataset.id,
       );
+      card.style.setProperty('--provider-accent', QuotaUsage.providerColor(provider, settings));
       card.querySelector('.preview-logo').style.color =
         QuotaUsage.readableColor(
           appearance.providerLogoColors[provider.id] || '#ffffff',

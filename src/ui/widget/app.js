@@ -38,23 +38,13 @@
       raw = value == null ? 0 : value,
       off = C * (1 - raw / 100),
       stroke = QuotaUsage.providerColor(p, settings);
-    const secondary =
-      u.label === 'week'
-        ? p.weekly?.status === 'ok'
-          ? (es() ? 'Reinicio · ' : 'Reset · ') + fmt(p.weekly.resetsAt)
-          : es()
-            ? 'Esperando dato'
-            : 'Waiting for data'
-        : p.weekly?.status === 'ok'
-          ? pct(p.weekly.remaining) +
-            '% ' +
-            (es() ? 'sem' : 'wk') +
-            ' · ' +
-            fmt(p.weekly.resetsAt)
-          : es()
-            ? 'sin datos'
-            : 'no data';
-    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="${QuotaUsage.ringTransform(settings.appearance.ringDirection)}" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${QuotaUsage.windowLabel(u.label, settings.behavior.language)}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${secondary}</div></article>`;
+    const secondary = u.status === 'ok'
+      ? '↻ ' + fmt(u.resetsAt)
+      : (es() ? 'Esperando dato' : 'Waiting for data');
+    const weekSummary = u.label !== 'week' && p.weekly?.status === 'ok'
+      ? ' · ' + pct(p.weekly.remaining) + '% ' + (es() ? 'sem' : 'wk')
+      : '';
+    return `<article class="provider ${p.stale ? 'stale' : ''}" data-id="${p.id}" aria-label="${QuotaUsage.summary(p, settings.behavior.language)}"><div class="ring"><svg viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="${R}"/><circle class="arc" cx="26" cy="26" r="${R}" transform="${QuotaUsage.ringTransform(settings.appearance.ringDirection)}" stroke="${stroke}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><span class="logo">${QuotaLogos.svg(p.id, p.name)}</span></div><div class="pct">${value == null ? '—' : value + '%'}</div><div class="label">${QuotaUsage.windowLabel(u.label, settings.behavior.language)}${weekSummary}${u.status !== 'ok' ? (es() ? ' · esperando' : ' · waiting') : p.stale ? (es() ? ' · obsoleto' : ' · stale') : ''}</div><div class="weekly">${secondary}</div></article>`;
   }
   function detailCard(provider) {
     const rows = [
@@ -142,6 +132,7 @@
     if (a.theme === 'minimal') w.classList.add('theme-minimal');
     w.classList.toggle('vertical', a.orientation === 'vertical');
     document.documentElement.lang = s.behavior.language;
+    w.dataset.orbEffect = a.orbEffect || 'none';
     if (last) render(last);
   }
   async function refresh() {
@@ -221,6 +212,15 @@
   quotaOrb.onSettings(apply);
   quotaOrb.onUsage(render);
   quotaOrb.onUsageRefresh(refresh);
+  // A local clock updates reset text without creating quota observations or network reads.
+  const clock = setInterval(() => {
+    if (last && settings && !document.hidden) render(last);
+  }, 60000);
+  window.addEventListener('unload', () => clearInterval(clock));
+  document.addEventListener('visibilitychange', () => {
+    document.body.classList.toggle('effects-paused', document.hidden);
+    if (!document.hidden && last && settings) render(last);
+  });
   quotaOrb
     .getSettings()
     .then(apply)

@@ -53,6 +53,7 @@ jobsModule.createJobQueue = (directory, options) => {
   return queue;
 };
 dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [fixture] });
+dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(output, 'review.md') });
 dialog.showMessageBox = async (_owner, options) => {
   assert.ok(options.message.includes('cuota'));
   assert.ok(options.detail.includes(fixture));
@@ -141,6 +142,14 @@ app.whenReady().then(async () => {
     await running;
     await wait(100);
     assert.equal(queue.state().jobs[0].status, 'completed');
+    await queue.tick(observed(75));
+    await evaluate("document.querySelector('[data-export-job]').click();true");
+    await wait(100);
+    const exported = fs.readFileSync(path.join(output, 'review.md'), 'utf8');
+    assert.ok(exported.includes('Antes: 80%'));
+    assert.ok(exported.includes('Después: 75%'));
+    assert.ok(exported.includes('<script>window.injected=true</script>'));
+    assert.equal(executions, 1, 'Exporting must not execute another review');
     await evaluate(
       "document.querySelector('#job-list details').open=true;true",
     );
@@ -168,6 +177,7 @@ app.whenReady().then(async () => {
     const report = {
       synthetic: true,
       realModelTurns: 0,
+      markdownExport: true,
       confirmations,
       executions,
       waitingForQuota: true,
