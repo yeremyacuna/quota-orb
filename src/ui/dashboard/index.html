@@ -222,8 +222,8 @@
                   data-path="appearance.fontScale" /></label
               ><label
                 ><span data-i18n="ringDirection">Ring consumption</span><select data-path="appearance.ringDirection"><option value="clockwise" data-i18n="clockwise">Clockwise</option><option value="counterclockwise" data-i18n="counterclockwise">Counterclockwise</option></select></label><label
-                ><span data-i18n="orbEffect">Orb animation</span><select data-path="appearance.orbEffect"><option value="none" data-i18n="effectNone">Static</option><option value="turbo" data-i18n="effectTurbo">Turbo</option><option value="energy" data-i18n="effectEnergy">Energy</option><option value="orbit" data-i18n="effectOrbit">Orbit</option><option value="football" data-i18n="effectFootball">Football</option></select></label><label
-                ><span data-i18n="orientation">Orientation</span
+                ><span data-i18n="orbEffect">Orb animation</span><select data-path="appearance.orbEffect"><option value="none" data-i18n="effectNone">Static</option><option value="turbo" data-i18n="effectTurbo">Turbo</option><option value="energy" data-i18n="effectEnergy">Energy</option><option value="orbit" data-i18n="effectOrbit">Orbit</option><option value="football" data-i18n="effectFootball">Football</option><option value="dragon" data-i18n="effectDragon">Dragon aura</option><option value="anime" data-i18n="effectAnime">Anime spark</option><option value="racing" data-i18n="effectRacing">Racing</option><option value="custom" data-i18n="effectCustom">Your animation</option></select></label><label
+                ><span data-i18n="orbSpeed">Animation duration (seconds)</span><input type="range" min="1" max="10" step="0.5" data-path="appearance.orbSpeed"></label><label><span data-i18n="orbIntensity">Effect intensity</span><input type="range" min="0.2" max="1" step="0.1" data-path="appearance.orbIntensity"></label><label><span data-i18n="orbSymbol">Animation symbol</span><select data-path="appearance.orbSymbol"><option value="star">&#11088;</option><option value="bolt">&#9889;</option><option value="ball">&#9917;</option><option value="car">&#127950;</option><option value="dragon">&#128009;</option></select></label><label><span data-i18n="orientation">Orientation</span
                 ><select data-path="appearance.orientation">
                   <option value="horizontal" data-i18n="horizontal">
                     Horizontal
@@ -432,6 +432,7 @@
               ><strong id="encryption">—</strong>
             </div>
           </div>
+          <div id="support-project"><button id="open-support" data-i18n="supportProject">Support Quota Orb on Ko-fi</button><p class="setup-note" data-i18n="supportNote">Visit the creator page. Contributions will be available once payment setup is complete.</p></div>
           <button id="copy-diagnostic">Copy safe diagnostic</button>
           <p id="diagnostic-help" class="setup-note"></p>
           <span id="toast" role="status"></span>

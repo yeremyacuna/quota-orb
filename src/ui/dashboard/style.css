@@ -1423,3 +1423,8 @@ button:disabled {
 /* The colors section shares the appearance panel's left and right content edges. */
 #appearance .provider-colors { padding: 0; background: transparent; }
 #appearance .two-col { margin-top: 24px; }
+
+/* Keep switch and identity on the same top baseline at every breakpoint. */
+.provider-row > .switch { align-self: start; margin-top: 7px; }
+.provider-row > .provider-name { align-self: start; margin-top: 4px; }
+#support-project { margin-top: 18px; }

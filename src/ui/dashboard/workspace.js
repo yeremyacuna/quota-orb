@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const profileSymbols = {circle:'\u25cf',star:'\u2b50',bolt:'\u26a1',moon:'\ud83c\udf19',ball:'\u26bd',car:'\ud83c\udfce\ufe0f',dragon:'\ud83d\udc09'};
   const bridge = window.quotaOrb;
   let settings;
   let usage;
@@ -168,7 +169,7 @@
       words('Appearance profiles', 'Perfiles de apariencia') +
       '</h3><div class="actions"><input id="profile-name" maxlength="40" placeholder="' +
       words('Profile name', 'Nombre del perfil') +
-      '"><button id="profile-save">' +
+      '"><select id="profile-symbol" aria-label="Profile symbol">' + Object.entries(profileSymbols).map(([key, symbol]) => '<option value="' + key + '">' + symbol + '</option>').join('') + '</select><button id="profile-save">' +
       words('Save current', 'Guardar actual') +
       '</button><select id="profile-select" aria-label="Profiles">' +
       settings.appearanceProfiles
@@ -177,7 +178,7 @@
             '<option value="' +
             index +
             '">' +
-            escape(profile.name) +
+            (profileSymbols[profile.symbol] || '●') + ' ' + escape(profile.name) +
             '</option>',
         )
         .join('') +
@@ -199,10 +200,12 @@
         });
     byId('profile-save').onclick = () => {
       const name = byId('profile-name').value.trim();
+      const symbol = byId('profile-symbol').value;
       if (!name || settings.appearanceProfiles.length >= 8) return;
       save((next) =>
         next.appearanceProfiles.push({
           name,
+          symbol,
           appearance: next.appearance,
           appAppearance: next.appAppearance,
         }),

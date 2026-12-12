@@ -244,6 +244,21 @@ app.whenReady().then(async () => {
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(animated) + ')');
     await wait(150);
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"), 'orb-glow');
+    for (const effect of ['football','dragon','anime','racing','custom']) {
+      animated.appearance.orbEffect = effect;
+      animated.appearance.orbSpeed = 2;
+      animated.appearance.orbSymbol = 'dragon';
+      await evaluate('quotaOrb.saveSettings(' + JSON.stringify(animated) + ')');
+      await wait(80);
+      const effectStyle = await evaluate("(()=>{const s=getComputedStyle(document.querySelector('.preview-orb'),'::after');return {name:s.animationName,duration:s.animationDuration,content:s.content}})()");
+      assert.notEqual(effectStyle.name,'none',effect);
+      assert.equal(effectStyle.duration,'2s',effect);
+      if(effect==='football') assert.ok(effectStyle.content.includes('\u26bd'));
+      if(effect==='custom') assert.ok(effectStyle.content.includes('\ud83d\udc09'));
+    }
+    assert.equal(await evaluate("document.getElementById('profile-symbol').options.length"),7);
+    const toggleOffsets = await evaluate("[...document.querySelectorAll('.provider-row')].map(row=>{const a=row.querySelector('.switch').getBoundingClientRect(),b=row.querySelector('.provider-name').getBoundingClientRect();return Math.abs(a.y+a.height/2-b.y-b.height/2)})");
+    assert.ok(toggleOffsets.every(offset=>offset<3));
     const debuggerClient = dashboard.webContents.debugger;
     debuggerClient.attach('1.3');
     try {
@@ -480,6 +495,8 @@ app.whenReady().then(async () => {
     const widget = BrowserWindow.getAllWindows().find((win) =>
       win.webContents.getURL().endsWith('/widget/'),
     );
+    const centering = await widget.webContents.executeJavaScript("[...document.querySelectorAll('.provider')].map(card=>{const strip=document.querySelector('.providers').getBoundingClientRect(),a=card.querySelector('.ring').getBoundingClientRect(),b=card.querySelector('.weekly').getBoundingClientRect();return {offset:Math.abs((a.top+b.bottom)/2-(strip.top+strip.bottom)/2),top:a.top-strip.top,bottom:strip.bottom-b.bottom}})");
+    assert.ok(centering.every(card=>card.offset<3 && card.top>=6 && card.bottom>=6));
     const screen = require('electron').screen;
     const originalCursor = screen.getCursorScreenPoint;
     screen.getCursorScreenPoint = () => ({ x: widget.getBounds().x + 10, y: widget.getBounds().y + 10 });
@@ -505,6 +522,14 @@ app.whenReady().then(async () => {
       assert.equal(layout.overflow, false);
       assert.equal(layout.fullWidth, true);
       assert.equal(layout.aligned, true);
+      details.showInactive();
+      await wait(100);
+      assert.equal(await details.webContents.executeJavaScript("document.hidden"),false);
+      const firstCountdown = await details.webContents.executeJavaScript("document.querySelector('.detail-stat strong').textContent");
+      const laterCountdown = await details.webContents.executeJavaScript("new Promise(resolve=>setTimeout(()=>resolve(document.querySelector('.detail-stat strong').textContent),2200))");
+      console.log(JSON.stringify({firstCountdown,laterCountdown,clock:await details.webContents.executeJavaScript('({now:Date.now(),hidden:document.hidden})')}));
+      assert.match(firstCountdown, /\d+ s/);
+      assert.notEqual(firstCountdown,laterCountdown);
       await widget.webContents.executeJavaScript('quotaOrb.closeDetails()');
     } finally {
       screen.getCursorScreenPoint = originalCursor;

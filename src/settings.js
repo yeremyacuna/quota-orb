@@ -55,6 +55,9 @@ const DEFAULTS = Object.freeze({
     orientation: 'horizontal',
     ringDirection: 'clockwise',
     orbEffect: 'none',
+    orbSpeed: 3,
+    orbIntensity: 0.6,
+    orbSymbol: 'star',
   },
   behavior: {
     flyoutAutoDismiss: true,
@@ -106,6 +109,7 @@ function validateSettings(input = {}) {
         });
         return {
           name: p.name.slice(0, 40),
+          symbol: ['circle','star','bolt','moon','ball','car','dragon'].includes(p.symbol) ? p.symbol : 'circle',
           appearance: valid.appearance,
           appAppearance: valid.appAppearance,
         };
@@ -191,9 +195,12 @@ function validateSettings(input = {}) {
   d.appearance.ringDirection = a.ringDirection === 'counterclockwise'
     ? 'counterclockwise'
     : 'clockwise';
-  d.appearance.orbEffect = ['none', 'turbo', 'energy', 'orbit', 'football'].includes(a.orbEffect)
+  d.appearance.orbEffect = ['none', 'turbo', 'energy', 'orbit', 'football', 'dragon', 'anime', 'racing', 'custom'].includes(a.orbEffect)
     ? a.orbEffect
     : 'none';
+  d.appearance.orbSpeed = num(a.orbSpeed, 3, 1, 10);
+  d.appearance.orbIntensity = num(a.orbIntensity, 0.6, 0.2, 1);
+  d.appearance.orbSymbol = ['star','bolt','ball','car','dragon'].includes(a.orbSymbol) ? a.orbSymbol : 'star';
   d.behavior.flyoutAutoDismiss = bool(b.flyoutAutoDismiss, true);
   d.behavior.flyoutCloseSeconds = num(b.flyoutCloseSeconds, 2, 1, 30);
   d.behavior.shortcutsEnabled = bool(b.shortcutsEnabled, false);

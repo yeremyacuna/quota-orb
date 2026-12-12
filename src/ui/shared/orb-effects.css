@@ -1,40 +1,46 @@
-/* Decorative effects never rotate the provider logo or alter the quota arc. */
+/* Effects decorate a fixed, centered ring; provider artwork and quota stay still. */
 [data-orb-effect] :is(.ring, .preview-orb) { isolation: isolate; }
-[data-orb-effect]:not([data-orb-effect='none']) :is(.ring, .preview-orb)::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  pointer-events: none;
+[data-orb-effect] :is(.ring, .preview-orb)::after {
+  content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  opacity: var(--orb-intensity, .6); animation-duration: var(--orb-speed, 3s);
+  animation-iteration-count: infinite;
 }
 [data-orb-effect='turbo'] :is(.ring, .preview-orb)::after {
-  border: 1px dashed var(--provider-accent, #8ab4f8);
-  opacity: .65;
-  animation: orb-spin 4s linear infinite;
+  border: 1px dashed var(--provider-accent, #8ab4f8); animation-name: orb-spin; animation-timing-function: linear;
 }
 [data-orb-effect='energy'] :is(.ring, .preview-orb)::after {
-  box-shadow: 0 0 9px 3px var(--provider-accent, #8ab4f8);
-  animation: orb-glow 2.4s ease-in-out infinite alternate;
+  inset: 0; box-shadow: 0 0 5px 2px var(--provider-accent, #8ab4f8); animation-name: orb-glow; animation-timing-function: ease-in-out;
 }
 [data-orb-effect='orbit'] :is(.ring, .preview-orb)::after {
-  border: 2px solid transparent;
-  border-top-color: var(--provider-accent, #8ab4f8);
-  animation: orb-spin 6s linear infinite;
+  border: 2px solid transparent; border-top-color: var(--provider-accent, #8ab4f8); animation-name: orb-spin; animation-timing-function: linear;
 }
 [data-orb-effect='football'] :is(.ring, .preview-orb)::after {
-  content: '⚽';
-  inset: auto -4px -2px auto;
-  width: 16px;
-  height: 16px;
-  font-size: 13px;
-  line-height: 16px;
-  animation: orb-ball 2s ease-in-out infinite alternate;
+  content: '\26BD'; inset: auto -3px 0 auto; width: 19px; height: 19px;
+  font-size: 17px; line-height: 19px; animation-name: orb-ball; animation-timing-function: ease-in-out;
+}
+[data-orb-effect='dragon'] :is(.ring, .preview-orb)::after {
+  inset: 0; border: 2px solid #ffb52e; box-shadow: 0 0 5px #ff761b, inset 0 0 4px #ffe47a;
+  animation-name: orb-aura; animation-timing-function: ease-in-out;
+}
+[data-orb-effect='anime'] :is(.ring, .preview-orb)::after {
+  content: '\2726'; color: #f5b4ff; font-size: 25px; line-height: 24px;
+  animation-name: orb-spark; animation-timing-function: ease-in-out;
+}
+[data-orb-effect='racing'] :is(.ring, .preview-orb)::after {
+  border: 3px solid transparent; border-top-color: #ff674b; border-bottom-color: #ffe08a;
+  animation-name: orb-spin; animation-timing-function: cubic-bezier(.4,0,.6,1);
+}
+[data-orb-effect='custom'] :is(.ring, .preview-orb)::after {
+  content: var(--orb-symbol, '\2B50'); inset: auto -3px 0 auto; width: 20px; height: 20px;
+  font-size: 18px; line-height: 20px; animation-name: orb-ball; animation-timing-function: ease-in-out;
 }
 @keyframes orb-spin { to { transform: rotate(360deg); } }
-@keyframes orb-glow { from { opacity: .15; } to { opacity: .65; } }
-@keyframes orb-ball { to { transform: translateY(-3px) rotate(25deg); } }
+@keyframes orb-glow { 50% { opacity: .2; box-shadow: 0 0 2px 1px var(--provider-accent, #8ab4f8); } }
+@keyframes orb-ball { 50% { transform: translate(-10px, -12px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+@keyframes orb-aura { 50% { transform: scale(1.06); opacity: .3; } }
+@keyframes orb-spark { 50% { transform: rotate(30deg) scale(.65); opacity: .2; } }
 .effects-paused [data-orb-effect] :is(.ring, .preview-orb)::after,
 body.is-hiding [data-orb-effect] :is(.ring, .preview-orb)::after { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  [data-orb-effect] :is(.ring, .preview-orb)::after { animation: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { [data-orb-effect] :is(.ring, .preview-orb)::after { animation: none !important; } }
+
+[data-orb-effect='none'] :is(.ring, .preview-orb)::after { display: none; }

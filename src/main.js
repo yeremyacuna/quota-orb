@@ -659,6 +659,10 @@ function registerIpc() {
       dashboard.setFullScreen(!dashboard.isFullScreen());
       return dashboard.isFullScreen();
     }
+    if (request.name === 'openSupport' && role === 'dashboard') {
+      await shell.openExternal('https://ko-fi.com/yeremyacu');
+      return true;
+    }
     if (request.name === 'refresh') return refresh(true);
     if (request.name === 'toggleLockPosition' && role === 'flyout') {
       const next = settingsStore.get();

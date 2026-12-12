@@ -291,6 +291,7 @@ test('review executor passes restrictive CLI flags and sends the prompt through 
       assert.ok(args.includes('--ephemeral'));
       assert.equal(args[args.indexOf('--sandbox') + 1], 'read-only');
       assert.equal(options.shell, undefined);
+      assert.equal(options.cwd, 'synthetic-target');
       const child = new EventEmitter();
       child.stdin = new PassThrough();
       child.stdout = new PassThrough();

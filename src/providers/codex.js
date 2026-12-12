@@ -439,7 +439,8 @@ async function executeReview(job, signal, directory, spawnProcess = spawn) {
           output,
           '-',
         ],
-        { cwd: working, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
+        // The selected folder is the sandbox's review root; output stays in a separate temporary directory.
+        { cwd: job.folder, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
       );
       const timer = setTimeout(
         () => finish(new Error('Review timed out')),

@@ -41,8 +41,15 @@
       return es ? 'Error de actualización' : 'Update failed';
     return es ? 'Sin datos' : 'No data';
   }
-  function resetText(seconds, language = 'en', now = Date.now()) {
+  function resetText(seconds, language = 'en', now = Date.now(), showSeconds = false) {
     if (!Number.isFinite(seconds) || seconds * 1000 <= now) return '-';
+    if (showSeconds) {
+      const total = Math.max(0, Math.ceil(seconds - now / 1000));
+      const days = Math.floor(total / 86400);
+      const hours = Math.floor(total % 86400 / 3600);
+      const minutes = Math.floor(total % 3600 / 60);
+      return `${days ? days + ' d ' : ''}${days || hours ? hours + ' h ' : ''}${minutes} min ${total % 60} s`;
+    }
     const minutes = Math.max(1, Math.floor((seconds * 1000 - now) / 60000));
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor((minutes % 1440) / 60);

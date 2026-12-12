@@ -25,7 +25,7 @@ function dimensions(
     width: Math.min(area.width - 16, Math.round(columns * cardWidth)),
     height: Math.min(
       area.height - 16,
-      Math.round((rows * (112 + textExtra * 50) + 16) * scale),
+      Math.round((rows * (112 + textExtra * 50) + 24) * scale),
     ),
   };
 }

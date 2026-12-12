@@ -107,7 +107,7 @@ body.is-hiding {
   inset: 0 0 auto;
   width: 100%;
   height: calc(var(--compact-height, 100%) - 2px);
-  padding: 8px 6px;
+  padding: 12px 6px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 8px;
@@ -125,6 +125,7 @@ body.is-hiding {
   grid-template-rows:
     54px calc(22px * var(--qo-font-scale)) calc(14px * var(--qo-font-scale))
     calc(16px * var(--qo-font-scale));
+  align-content: center;
   justify-items: center;
   align-items: center;
 }

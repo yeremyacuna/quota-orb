@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  document.getElementById('open-support').addEventListener('click', () => quotaOrb.action('openSupport'));
   let settings,
     catalog = [],
     usage = null,
@@ -59,6 +60,9 @@
       orientation: 'Orientation',
       ringDirection: 'Ring consumption',
       orbEffect: 'Orb animation',
+      effectDragon: 'Dragon aura', effectAnime: 'Anime spark', effectRacing: 'Racing', effectCustom: 'Your animation',
+      orbSpeed: 'Animation duration (seconds)', orbIntensity: 'Effect intensity', orbSymbol: 'Animation symbol',
+      supportProject: 'Support Quota Orb on Ko-fi', supportNote: 'Visit the creator page. Contributions will be available once payment setup is complete.',
       effectNone: 'Static', effectTurbo: 'Turbo', effectEnergy: 'Energy', effectOrbit: 'Orbit', effectFootball: 'Football',
       clockwise: 'Clockwise',
       counterclockwise: 'Counterclockwise',
@@ -167,6 +171,9 @@
       orientation: 'Orientación',
       ringDirection: 'Consumo del aro',
       orbEffect: 'Animación del orbe',
+      effectDragon: 'Aura de dragón', effectAnime: 'Destello anime', effectRacing: 'Carrera', effectCustom: 'Tu animación',
+      orbSpeed: 'Duración de animación (segundos)', orbIntensity: 'Intensidad del efecto', orbSymbol: 'Símbolo de animación',
+      supportProject: 'Apoya Quota Orb en Ko-fi', supportNote: 'Visita la página del creador. Los aportes estarán disponibles cuando se configure el método de cobro.',
       effectNone: 'Estático', effectTurbo: 'Turbo', effectEnergy: 'Energía', effectOrbit: 'Órbita', effectFootball: 'Fútbol',
       clockwise: 'Horario',
       counterclockwise: 'Antihorario',
@@ -620,6 +627,9 @@
     const appearance = settings.appearance;
     const panel = document.getElementById('preview');
     panel.dataset.orbEffect = appearance.orbEffect || 'none';
+    panel.style.setProperty('--orb-speed', appearance.orbSpeed + 's');
+    panel.style.setProperty('--orb-intensity', appearance.orbIntensity);
+    panel.style.setProperty('--orb-symbol', JSON.stringify(({star:'\u2b50',bolt:'\u26a1',ball:'\u26bd',car:'\ud83c\udfce\ufe0f',dragon:'\ud83d\udc09'})[ appearance.orbSymbol] || '\u2b50'));
     const sample = panel.querySelector('.preview-sample');
     const light = appearance.theme === 'light';
     panel.style.background = light

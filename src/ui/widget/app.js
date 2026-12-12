@@ -53,7 +53,7 @@
     ].filter(([, window]) => window?.status === 'ok' && Number.isFinite(window.remaining));
     const details = rows.map(([label, window]) =>
       '<div class="detail-stat"><span>' + label + '</span><strong>' +
-      pct(window.remaining) + '% · ' + fmt(window.resetsAt) + '</strong></div>',
+      pct(window.remaining) + '% · ' + QuotaUsage.resetText(window.resetsAt, settings.behavior.language, Date.now(), true) + '</strong></div>',
     ).join('');
     return `<article class="detail-provider" data-id="${provider.id}">
       <div class="detail-name"><span class="detail-logo">${QuotaLogos.svg(provider.id, provider.name)}</span><strong>${provider.name}</strong></div>
@@ -133,6 +133,9 @@
     w.classList.toggle('vertical', a.orientation === 'vertical');
     document.documentElement.lang = s.behavior.language;
     w.dataset.orbEffect = a.orbEffect || 'none';
+    w.style.setProperty('--orb-speed', a.orbSpeed + 's');
+    w.style.setProperty('--orb-intensity', a.orbIntensity);
+    w.style.setProperty('--orb-symbol', JSON.stringify(({star:'\u2b50',bolt:'\u26a1',ball:'\u26bd',car:'\ud83c\udfce\ufe0f',dragon:'\ud83d\udc09'})[ a.orbSymbol] || '\u2b50'));
     if (last) render(last);
   }
   async function refresh() {
@@ -214,8 +217,13 @@
   quotaOrb.onUsageRefresh(refresh);
   // A local clock updates reset text without creating quota observations or network reads.
   const clock = setInterval(() => {
-    if (last && settings && !document.hidden) render(last);
-  }, 60000);
+    if (last && settings && !document.hidden) {
+      if (detailsOnly) {
+        document.getElementById('detail-list').innerHTML = QuotaUsage.visibleProviders(last, settings).map(detailCard).join('');
+        paintLogos();
+      } else if (new Date().getSeconds() === 0) render(last);
+    }
+  }, 1000);
   window.addEventListener('unload', () => clearInterval(clock));
   document.addEventListener('visibilitychange', () => {
     document.body.classList.toggle('effects-paused', document.hidden);
