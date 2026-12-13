@@ -121,16 +121,45 @@ function createMacIcon()
   return Buffer.concat([header, chunk, png]);
 }
 
+// Give Windows a native drawing at each size instead of scaling one large bitmap.
+function createWindowsIcon()
+{
+  const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+  const images = sizes.map((size) => createIcon(size, true));
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(1, 2); // ICO image type.
+  header.writeUInt16LE(sizes.length, 4);
+
+  let offset = header.length + sizes.length * 16;
+  const entries = sizes.map((size, index) =>
+  {
+    const entry = Buffer.alloc(16);
+    entry[0] = size === 256 ? 0 : size; // Zero represents 256 pixels in ICO.
+    entry[1] = entry[0];
+    entry.writeUInt16LE(1, 4); // One color plane.
+    entry.writeUInt16LE(32, 6); // RGBA: 32 bits per pixel.
+    entry.writeUInt32LE(images[index].length, 8);
+    entry.writeUInt32LE(offset, 12);
+    offset += images[index].length;
+    return entry;
+  });
+
+  return Buffer.concat([header, ...entries, ...images]);
+}
+
 // Importing pure drawing helpers does not overwrite existing assets.
 if (require.main === module) 
 {
   const assets = path.join(__dirname, '..', 'assets');
 
   fs.writeFileSync(path.join(assets, 'tray.png'), createIcon(32, false));
-  fs.writeFileSync(path.join(assets, 'app.png'), createIcon(256, true));
+  fs.writeFileSync(path.join(assets, 'tray@2x.png'), createIcon(64, false));
+  fs.writeFileSync(path.join(assets, 'tray@3x.png'), createIcon(96, false));
+  fs.writeFileSync(path.join(assets, 'app.png'), createIcon(1024, true));
+  fs.writeFileSync(path.join(assets, 'app.ico'), createWindowsIcon());
   fs.writeFileSync(path.join(assets, 'app.icns'), createMacIcon());
 
-  console.log('assets/tray.png, assets/app.png and assets/app.icns written');
+  console.log('Application PNG, multi-size Windows ICO, macOS ICNS and tray PNGs written');
 }
 
-module.exports = { calculateChecksum, createChunk, createIcon, createMacIcon };
+module.exports = { calculateChecksum, createChunk, createIcon, createMacIcon, createWindowsIcon };

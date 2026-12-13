@@ -13,6 +13,9 @@ flowchart LR
 
 AI Space supports Ask, Review and Create modes, available official clients, bounded conversation follow-ups, file proposals and pending-task ordering.
 
+<details>
+<summary>Official clients and execution restrictions</summary>
+
 ## Providers
 
 - Codex uses the official CLI and existing official authentication. Each task runs in a temporary read-only directory with shell, browser, image viewing, integrations, hooks and agent delegation features disabled. It receives explicit text snapshots rather than asking the CLI to read the selected source folder.
@@ -22,6 +25,9 @@ AI Space supports Ask, Review and Create modes, available official clients, boun
 Official reference: [Antigravity launch commands](https://antigravity.google/docs/cheatsheet/), [Antigravity permissions](https://antigravity.google/docs/permissions/), [Codex CLI](https://developers.openai.com/codex/cli/reference/), [Claude CLI](https://code.claude.com/docs/en/cli-reference).
 
 These are cloud-backed clients, not local offline models. Execution can consume the selected provider's quota. Account and provider permissions remain those of the official client; no bypass flags are used.
+
+
+</details>
 
 ## Example: generate files
 
@@ -41,11 +47,17 @@ Text files such as HTML, CSS, JavaScript, Python, Markdown, JSON and SVG are sup
 Choose Review, enable file sharing, select a folder and mark the text files to send. Unmarked files are not read into the model prompt. The bounded picker lists up to 30 files through five subdirectory levels; it skips hidden entries, symlinks, build/dependency folders and common sensitive filenames. Each file is limited to 32 KiB and the selection to 128 KiB. This filter cannot recognize every secret, so inspect your selection. The final native confirmation lists the shared files. Source code is not modified.
 
 
+<details>
+<summary>Conversation context and task ordering</summary>
+
 ## Conversation and ordering
 
 Continue conversation creates a new draft with up to four recent user/assistant context entries from the same provider, with each entry bounded to 8,000 characters. It never sends automatically. Switching providers clears the follow-up link. New conversation starts an independent draft. Every sent turn remains a separate local task card.
 
 Drag cards or use their Up/Down controls to reorder pending work. Reordering never runs a model; it is rejected while a task is active. Each new task requires its own native authorization. Startup always pauses work. Saved task records remain readable and exportable.
+
+
+</details>
 
 ## Time and quota limits
 

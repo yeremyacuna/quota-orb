@@ -15,6 +15,9 @@ The dashboard separates Overview, Connections, Customize, App settings, AI Space
 Preference export includes appearance, language, refresh/stale thresholds, window selection and notification rules. It excludes secrets, accounts/provider activation, paths, prompts, startup and shortcut permissions, and Claude renewal permission. Import uses a native file picker and explicit confirmation; existing excluded settings are preserved.
 
 
+<details>
+<summary>Settings reference and defaults</summary>
+
 ## Dashboard
 
 Open the desktop or Start-menu shortcut to show Dashboard. A normal second launch focuses the existing Dashboard. Login startup uses `--hidden` for widget and tray only.
@@ -41,6 +44,12 @@ Open the desktop or Start-menu shortcut to show Dashboard. A normal second launc
 
 Quota checks run continuously. The validator clears the legacy paused flag; do not rely on a persistent pause setting.
 
+
+</details>
+
+<details>
+<summary>Widget placement, hover and history details</summary>
+
 ## Hover, placement, and history
 
 Hover opens after 900 ms. Details use a separate, lazily created transparent window with the compact widget’s width, above or below as space permits. The original orb window never resizes or moves during opening/closing, preventing its old surface from flashing at the wrong position. Details fade for 220 ms and are destroyed after closing. The pointer can cross the small gap between windows; leaving both dismisses details after a short delay. Corner placement leaves two logical pixels at each edge, excluding the taskbar.
@@ -48,6 +57,9 @@ Hover opens after 900 ms. Details use a separate, lazily created transparent win
 The tray flyout is 320 logical pixels wide. Provider switches enable/disable tracking directly, the refresh button checks quota, and the prominent button shows/hides the widget. Position/appearance and history are collapsed initially; expanding them preserves the tray-side edge. An example with three providers measures 320 × 378 pixels at standard text scale.
 
 The tray flyout fades and closes on focus loss/outside click or after the pointer stays outside for one second. **Free** (Spanish: **Libre**) means no corner anchor: retain a manually chosen position. It does not mean screen center.
+
+
+</details>
 
 ## App updates
 
@@ -66,6 +78,9 @@ Electron's `userData` directory contains `settings.json` (schema version 4), `hi
 Claude is available under **Add another provider**. Migration from older settings removes its inactive automatically inserted entry, while retaining active Claude connections. Adding any new provider requires a fresh successful quota check, including an addition with tracking disabled. The main-process guard also rejects unverified additions sent directly through IPC. Connection checks work while tracking is disabled; a quick-panel activation is verified before the switch turns on.
 
 Optional keys are entered in Dashboard and passed to the main process for `safeStorage` encryption. Saving fails when OS encryption is unavailable. Quota Orb reads Claude credentials from the official location but does not directly rewrite them; the official CLI may update its own storage during renewal.
+
+<details>
+<summary>Development-only environment variables</summary>
 
 ## Development variables
 
@@ -89,6 +104,9 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 Demo mode skips Claude account-state reads and the Codex session watcher. Combine it with capture mode, `QUOTA_ORB_NO_AUTOSTART=1`, and `QUOTA_ORB_NO_REFRESH=1` for isolated native visual checks. See the [image catalog](../images/catalog.md) for the isolated browser preview method.
 
 See [provider limitations](providers.md) for observation freshness and source availability.
+
+
+</details>
 
 ## Per-provider window preference
 

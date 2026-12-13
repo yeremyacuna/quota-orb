@@ -2,9 +2,6 @@ name: Publish macOS v4 installers
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/mac-v4-installers.yml']
 
 permissions:
   contents: write
@@ -26,7 +23,7 @@ jobs:
       - name: Apply portable test expectation without changing application source
         env:
           VALIDATION_SHA: ${{ github.sha }}
-        run: git show "$VALIDATION_SHA:test/ai-files.test.js" > test/ai-files.test.js
+        run: git show "$VALIDATION_SHA:test/unit/workspace/ai-files.test.js" | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>process.stdout.write(s.replaceAll('../../../src/','../src/')))" > test/ai-files.test.js
       - uses: actions/setup-node@v5
         with:
           node-version: 22

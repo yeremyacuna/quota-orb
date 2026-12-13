@@ -8,7 +8,7 @@ This is a concise record for the checked-in application and documentation. It di
 
 | Check | Scope |
 |:---:|:---:|
-| Unit suite | All 113 tests passed: synthetic provider parsing, state, settings, windows, file permissions, task execution, updates and resource generation. |
+| Unit suite | All 115 tests passed: synthetic provider parsing, state, settings, windows, file permissions, task execution, updates and resource generation. This includes native-size Windows icon representations and high-resolution PNG checks. |
 | Native dashboard | Field persistence, activation guards, provider logos, colors and window layouts in an isolated Windows profile. |
 | Native AI Space | Fake clients, native confirmation stubs, bounded sharing, safe generated files, follow-up context and English/Spanish layouts. Zero real model turns. |
 | Responsive controls | Time/quota geometry at five widths in English and Spanish; 42 native dashboard route/width checks and keyboard/skip-link checks passed. |

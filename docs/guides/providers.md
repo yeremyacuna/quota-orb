@@ -27,6 +27,9 @@ Tracking uses official clients or provider-specific APIs where implemented. Cata
 
 </div>
 
+<details>
+<summary>Provider data and authentication details</summary>
+
 ## Data and privacy
 
 Only enabled live adapters are queried. Codex Local mode avoids an account request; its official account mode and Antigravity use their official clients to query the backend without starting model turns. Appearance changes do not trigger account queries. Claude delegates credential renewal to the official CLI, with a ten-minute attempt cooldown; a Haiku request can consume tokens. Renewal defaults to disabled for new profiles; existing saved preferences are preserved and can be changed in Dashboard.
@@ -34,6 +37,9 @@ Only enabled live adapters are queried. Codex Local mode avoids an account reque
 OpenRouter keys are accepted through Dashboard, validated in IPC, encrypted by `safeStorage`, and removable through Forget. Stored keys are not returned to the renderer. The Antigravity query was exercised with the laptop's existing official login; no credentials were extracted or transferred.
 
 Official Antigravity reference: [Model quotas](https://antigravity.google/docs/cli/commands/usage/). The duplicate Gemini CLI adapter has been removed; Antigravity is the only Google quota provider. API-key billing quotas must not be substituted for subscription quotas.
+
+
+</details>
 
 ## Historical research references
 
@@ -53,8 +59,14 @@ Before adding a live adapter, verify its supported source, authorization model, 
 
 Only implemented readers can be activated. Use Check connection after completing official sign-in or entering an OpenRouter management key. A successful read-only probe unlocks the tracking switch. Unsupported providers cannot be activated through the dashboard, flyout or a full settings write. Missing credentials/CLI disable tracking; network failures preserve a previously configured selection. Readiness probes never opt into Claude renewal. OpenRouter credits remain separate from five-hour and weekly quotas.
 
+<details>
+<summary>How Codex refresh behaves during a task</summary>
+
 ## Codex refresh while working
 
 Account mode normally caches a successful query for 30 seconds. Session-file change notifications now request a fresh official query during activity, with a minimum five-second interval. The watcher uses file-change metadata only and does not read message content. Continuous writes no longer postpone refresh indefinitely. Failed account requests retain their 30-second backoff. Local mode still shows only recorded observations and cannot poll the account.
 
 Only percentages actually returned by Codex are displayed. If the service publishes the same value during a turn, the widget retains that value until a newer one is available; it never interpolates consumption. Codex quota is distinct from ordinary ChatGPT chat usage. The official protocol documents account/rateLimits/read and account/rateLimits/updated; it does not guarantee an account percentage update for each streamed token. See [Codex App Server](https://developers.openai.com/codex/app-server/).
+
+
+</details>

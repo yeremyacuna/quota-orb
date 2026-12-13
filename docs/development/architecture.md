@@ -1,5 +1,7 @@
 # 🧩 Architecture
 
+<p align="center"><img src="../images/current/stack/javascript.svg" alt="javascript" /> <img src="../images/current/stack/nodejs.svg" alt="nodejs" /> <img src="../images/current/stack/electron.svg" alt="electron" /> <img src="../images/current/stack/git.svg" alt="git" /></p>
+
 The Electron main process owns provider access, persisted state and native windows. The renderers display validated snapshots and request narrowly defined actions through the preload bridge.
 
 

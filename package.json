@@ -9,15 +9,15 @@
     "postinstall": "node node_modules/electron/install.js && node tools/electron-doctor.js --postinstall",
     "doctor": "node tools/electron-doctor.js",
     "start": "electron .",
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test \"test/unit/*/*.test.js\"",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:linux": "electron-builder --linux --x64 --publish never",
     "security:check": "node tools/check-secrets.js",
-    "test:desktop": "electron test/dashboard-fields.cjs",
-    "test:queue-desktop": "electron test/ai-space-desktop.cjs",
-    "test:responsive": "electron test/dashboard-responsive.cjs"
+    "test:desktop": "electron test/desktop/dashboard-fields.cjs",
+    "test:queue-desktop": "electron test/desktop/ai-space-desktop.cjs",
+    "test:responsive": "electron test/desktop/dashboard-responsive.cjs"
   },
 
   "author": "yeremyacuna",

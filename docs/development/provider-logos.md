@@ -1,4 +1,4 @@
-# Provider logo generator, step by step
+# 📱Provider logo generator, step by step
 
 
 ```mermaid

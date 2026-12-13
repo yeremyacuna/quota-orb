@@ -1,5 +1,7 @@
 # Development and packaging
 
+<p align="center"><img src="../images/current/stack/javascript.svg" alt="javascript" /> <img src="../images/current/stack/nodejs.svg" alt="nodejs" /> <img src="../images/current/stack/electron.svg" alt="electron" /> <img src="../images/current/stack/git.svg" alt="git" /></p>
+
 
 ```mermaid
 flowchart LR
@@ -68,13 +70,19 @@ Only src/, assets/ and runtime package.json are included by the packaging allowl
 - app.ico remains the external Windows shell/installer resource.
 - app.icns adds a high-resolution macOS representation from the same existing drawing algorithm.
 
-make-icon.js generates the PNGs and macOS resource when run directly; importing its pure helpers does not write files. It does not regenerate the existing Windows ICO. Keep all icon resources consistent if intentionally changing the artwork.
+make-icon.js generates the PNGs and macOS resource when run directly; importing its pure helpers does not write files. It also regenerates the multi-size Windows ICO and high-DPI tray representations. Keep all icon resources consistent if intentionally changing the artwork.
+
+<details>
+<summary>Troubleshoot an incomplete Electron installation</summary>
 
 ## Troubleshooting
 
 The doctor checks path.txt and the platform's executable, including Electron.app/Contents/MacOS/Electron on macOS. It checks file presence, not the integrity of the full download. For an interrupted installation, use the supported Node version, inspect the platform's Electron cache and reinstall dependencies. On Windows, the cache commonly lives at %LOCALAPPDATA%/electron/Cache. If needed, run node node_modules/electron/install.js.
 
 See [configuration](configuration.md), [provider boundaries](providers.md), [privacy](privacy-and-security.md) and [architecture](../development/architecture.md) for details that are intentionally kept out of the root README.
+
+
+</details>
 
 ## Download boundaries
 

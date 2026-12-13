@@ -30,3 +30,5 @@ The installed Simple Icons package exports siClaude, siClaudecode, siAnthropic, 
 The Google Antigravity drawing comes from [Boxicons Core's brand SVG](https://github.com/box-icons/boxicons-core/blob/main/svg/brands/bx-google-antigravity.svg). Its [MIT notice](../../src/ui/shared/BOXICONS-LICENSE.txt) is bundled alongside the drawing and included in the application package. Provider names and marks remain their owners' trademarks. Other variants use the installed Simple Icons package.
 
 The generator in tools/generate-provider-logos.js wraps vector path data into shared SVG markup and writes src/ui/shared/logos.js. It does not contact provider accounts. The selector accepts only bundled variants assigned to each provider; it does not load arbitrary SVG URLs or user code.
+
+See the [bundled drawing gallery](../images/catalog.md#provider-drawings) for every available variant. The documentation assets illustrate the choices; runtime drawings remain owned by the shared application helper.

@@ -25,7 +25,7 @@ flowchart LR
 | Customize the widget | [Orb effects and profiles](guides/orb-personalization.md) · [Logo choices](guides/logo-variants.md) |
 | Understand data access | [Privacy and security](guides/privacy-and-security.md) |
 | Run, check and package the source | [Development](guides/development.md) · [Tools](guides/tools.md) |
-| Study how it works | [Architecture](development/architecture.md) · [Code style](development/code-style.md) · [Logo generation](development/provider-logos.md) |
+| Study how it works | [Architecture](development/architecture.md) · [Contributing code](development/code-style.md) · [Logo generation](development/provider-logos.md) |
 | See priorities and verified limits | [Roadmap](development/roadmap.md) · [Verification](reports/verification.md) |
 | Browse current screenshots | [Image catalog](images/catalog.md) |
 
@@ -39,6 +39,6 @@ flowchart LR
 
 - Keep public documentation in English, with screenshots and diagrams beside the steps they explain.
 - Describe behavior without tying guide titles or image directories to a release number.
-- Put current screenshots under `images/current/`; keep personal reports and learning PDFs outside Git.
+- Keep current screenshots under `images/current/`; exclude generated build artifacts and local diagnostic output from Git.
 - Preserve required third-party license files beside the assets that use them. An empty documentation license folder is unnecessary.
 - [Return to the project overview](../README.md).
