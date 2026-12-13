@@ -1,40 +1,44 @@
-# Documentation
+# 📚 Quota Orb documentation
 
-Documentation for the local Quota Orb 3.2.3 implementation, reviewed on December 12, 2026 (America/Lima). Public releases and the installed version can differ.
+Understand the application, use its features and make focused changes. These pages describe the checked-in implementation; screenshots use synthetic data rather than personal accounts.
 
-| Read this | For |
-|---|---|
-| [Development tools](guides/tools.md) | What each tool produces, its runtime boundary and the moved capture script. |
-| [Provider logo variants](guides/logo-variants.md) | Visual choices, bundled sources and unchanged quota readers. |
-| [Learning code style](development/code-style.md) | Gradual Allman braces, readable steps and preserved user comments. |
-| [Configuration](guides/configuration.md) | Dashboard settings, local storage, and development variables. |
-| [Development and packaging](guides/development.md) | npm commands, package files, platform formats and build verification limits. |
-| [Privacy and security](guides/privacy-and-security.md) | Data-flow diagrams, local storage, permissions, updates and private reports. |
-| [AI Space](guides/ai-space.md) | Ask, review, generate files, permissions, provider clients and observed limits. |
-| [Review queue, legacy](guides/review-queue.md) | Historical 3.1.x Codex workflow and limitations. |
-| [3.2.3 connection alignment](reports/verification-3.2.3.md) | Equal control edges and responsive connection-step buttons. |
-| [3.2.2 connections and spacing](reports/verification-3.2.2.md) | Relocated logo picker, local Ko-fi mark and measured AI Space spacing. |
-| [3.2.1 logo choices verification](reports/verification-3.2.1.md) | Shared logo selection, preserved learning tools and native tests. |
-| [3.2.0 AI Space verification](reports/verification-3.2.0.md) | Real Codex generation, Antigravity responses, permission tests and limits. |
-| [3.0.3 responsive review](reports/responsive-v3.0.3.md) | Compact six-tile navigation, logo, keyboard access and native screenshots at seven widths. |
-| [3.0.2 release verification](reports/release-v3.0.2.md) | Activation gates, responsive color controls, branding and public update testing. |
-| [Installed 3.0.1](reports/installation-v3.0.1.md) | Authorized upgrade, installed checks and remaining debugger cleanup. |
-| [UI review and screenshots](reports/ui-review-v3.0.1.md) | 3.0.1 provider visibility, colors, title bar, queue tests and complete image gallery. |
-| [Workspace verification](reports/workspace-v3.md) | Local 3.0.0 evidence and limitations. |
-| [Providers](guides/providers.md) | What each adapter implements and which limits remain unknown. |
-| [Architecture](development/architecture.md) | Processes, modules, data flow, and security boundaries. |
-| [Roadmap](development/roadmap.md) | Priorities and acceptance criteria for the next changes. |
-| [Verification](reports/verification.md) | Recorded evidence, checks in this documentation pass, and untested behavior. |
-| [Original audit](reports/audit-v1.0.1.md) | Historical findings for v1.0.1; not the current implementation. |
-| [Image catalog](images/catalog.md) | Current synthetic previews and archived screenshots. |
 
-## Organization
+```mermaid
+flowchart LR
+  Start[Choose your goal] --> Use[Use the application]
+  Start --> Build[Understand the source]
+  Start --> Check[Check the evidence]
+  Use --> Guides[Feature guides]
+  Build --> Development[Architecture and code style]
+  Check --> Report[Verification record]
+```
 
-- `guides/`: instructions for using and configuring the current application.
-- `development/`: how the application works and what should change next.
-- `reports/`: dated evidence and explicitly historical reports.
-- `images/`: previews and their provenance, separate from written guides.
 
-The root [README](../README.md) introduces the product. This index navigates the detailed documentation; other Markdown files are topic documents, not competing project READMEs.
+## 🧭 Find your next step
 
-Keep documentation in English. Update the relevant guide when behavior changes, record what was actually tested, and keep historical findings clearly dated. Screenshots must use synthetic data and state whether they verify browser rendering or native Electron behavior.
+<div align="center">
+
+| Goal | Read |
+|:---:|:---:|
+| Connect accounts and understand quota | [Providers](guides/providers.md) · [Configuration](guides/configuration.md) |
+| Ask, review and create files | [AI Space](guides/ai-space.md) · [Task queue](guides/review-queue.md) |
+| Customize the widget | [Orb effects and profiles](guides/orb-personalization.md) · [Logo choices](guides/logo-variants.md) |
+| Understand data access | [Privacy and security](guides/privacy-and-security.md) |
+| Run, check and package the source | [Development](guides/development.md) · [Tools](guides/tools.md) |
+| Study how it works | [Architecture](development/architecture.md) · [Code style](development/code-style.md) · [Logo generation](development/provider-logos.md) |
+| See priorities and verified limits | [Roadmap](development/roadmap.md) · [Verification](reports/verification.md) |
+| Browse current screenshots | [Image catalog](images/catalog.md) |
+
+</div>
+
+## 🖼️ Feature preview
+
+<p align="center"><img src="images/current/dashboard-jobs.png" alt="AI Space with synthetic data" width="980" /></p>
+
+## 🛠️ Keep these pages useful
+
+- Keep public documentation in English, with screenshots and diagrams beside the steps they explain.
+- Describe behavior without tying guide titles or image directories to a release number.
+- Put current screenshots under `images/current/`; keep personal reports and learning PDFs outside Git.
+- Preserve required third-party license files beside the assets that use them. An empty documentation license folder is unnecessary.
+- [Return to the project overview](../README.md).

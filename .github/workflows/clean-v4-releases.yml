@@ -2,9 +2,6 @@ name: Clean application releases
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/clean-v4-releases.yml', '.github/scripts/clean-v4-releases.ps1']
 
 permissions:
   contents: write

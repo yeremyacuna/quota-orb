@@ -1,43 +1,74 @@
-const { app, BrowserWindow } = require('electron');
+const
+{
+  app,
+  BrowserWindow
+} = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, '.local', 'native-field-checks');
-fs.mkdirSync(output, { recursive: true });
+fs.mkdirSync(output,
+{
+  recursive: true
+});
 app.getVersion = () => require(path.join(root, 'package.json')).version;
 app.setPath('userData', path.join(output, 'profile'));
 app.disableHardwareAcceleration();
 process.env.QUOTA_ORB_DEMO = '1';
 process.env.QUOTA_ORB_NO_AUTOSTART = '1';
 process.env.QUOTA_ORB_NO_REFRESH = '1';
-const { validateSettings } = require(path.join(root, 'src/settings'));
-fs.mkdirSync(app.getPath('userData'), { recursive: true });
+const
+{
+  validateSettings
+} = require(path.join(root, 'src/settings'));
+fs.mkdirSync(app.getPath('userData'),
+{
+  recursive: true
+});
 fs.writeFileSync(
   path.join(app.getPath('userData'), 'settings.json'),
   JSON.stringify(
-    validateSettings({
-      behavior: { language: 'es', checkUpdates: false },
+    validateSettings(
+    {
+      behavior:
+      {
+        language: 'es',
+        checkUpdates: false
+      },
       providers: [
-        { id: 'codex', enabled: true },
-        { id: 'antigravity', enabled: true },
-      ],
-      providerMetrics: { antigravity: 'weekly' },
+      {
+        id: 'codex',
+        enabled: true
+      },
+      {
+        id: 'antigravity',
+        enabled: true
+      }, ],
+      providerMetrics:
+      {
+        antigravity: 'weekly'
+      },
     }),
   ),
 );
 const errors = [];
-app.on('web-contents-created', (_event, contents) => {
-  contents.on('console-message', (event) => {
+app.on('web-contents-created', (_event, contents) =>
+{
+  contents.on('console-message', (event) =>
+  {
     if (event.message?.includes('Uncaught')) errors.push(event.message);
   });
 });
 require(path.join(root, 'src/main'));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-app.whenReady().then(async () => {
-  try {
+app.whenReady().then(async () =>
+{
+  try
+  {
     let dashboard;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 60; i++)
+    {
       dashboard = BrowserWindow.getAllWindows().find((win) =>
         win.webContents.getURL().includes('/dashboard/'),
       );
@@ -47,72 +78,107 @@ app.whenReady().then(async () => {
     assert.ok(dashboard);
     dashboard.webContents.setBackgroundThrottling(false);
     await wait(1100);
-    const evaluate = async (expression) => {
-      try {
+    const evaluate = async (expression) =>
+    {
+      try
+      {
         return await dashboard.webContents.executeJavaScript(expression);
-      } catch (error) {
+      }
+      catch (error)
+      {
         throw new Error(
           'Renderer expression failed: ' +
-            expression.slice(0, 260) +
-            '\n' +
-            error.message,
+          expression.slice(0, 260) +
+          '\n' +
+          error.message,
         );
       }
     };
 
     const screenshots = process.env.QUOTA_ORB_TEST_SCREENSHOTS !== '0';
-    async function capture(name) {
+    async function capture(name)
+    {
       if (!screenshots) return;
-      fs.writeFileSync(path.join(output, name), (await dashboard.webContents.capturePage()).toPNG());
+      fs.writeFileSync(path.join(output, name), (await dashboard.webContents.capturePage())
+        .toPNG());
     }
     await wait(100);
-    dashboard.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'F12' });
+    dashboard.webContents.sendInputEvent(
+    {
+      type: 'keyDown',
+      keyCode: 'F12'
+    });
     await wait(350);
     assert.equal(dashboard.isFullScreen(), true);
     await capture('fullscreen.png');
-    dashboard.webContents.sendInputEvent({
+    dashboard.webContents.sendInputEvent(
+    {
       type: 'keyDown',
       keyCode: 'Escape',
     });
     await wait(350);
     assert.equal(dashboard.isFullScreen(), false);
-    assert.equal(await evaluate("!!document.querySelector('#catalog [data-add=claude]')"), true);
-    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    assert.equal(await evaluate("!!document.querySelector('#catalog [data-add=claude]')"),
+      true);
+    assert.equal(await evaluate(
+      "!!document.querySelector('#provider-list [data-id=claude]')"), false);
     await evaluate("document.querySelector('[data-add=claude]').click();true");
     await wait(450);
-    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
-    assert.equal(await evaluate("document.querySelector('[data-add=claude]').disabled"), true);
+    assert.equal(await evaluate(
+      "!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    assert.equal(await evaluate("document.querySelector('[data-add=claude]').disabled"),
+    true);
 
     // Reproduce the disabled-provider path instead of starting with a verified connection.
     await evaluate("quotaOrb.toggleProvider('codex',false)");
-    await evaluate("location.hash='setup';document.getElementById('setup-provider').value='codex';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
-    assert.equal(await evaluate("document.querySelector('[data-guide-check=codex]').disabled"), false);
+    await evaluate(
+      "location.hash='setup';document.getElementById('setup-provider').value='codex';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true"
+      );
+    assert.equal(await evaluate(
+      "document.querySelector('[data-guide-check=codex]').disabled"), false);
     await evaluate("document.querySelector('[data-guide-check=codex]').click();true");
     await wait(450);
-    assert.equal(await evaluate("quotaOrb.getProviderState().then(states=>states.find(p=>p.id==='codex').ready)"), true);
+    assert.equal(await evaluate(
+        "quotaOrb.getProviderState().then(states=>states.find(p=>p.id==='codex').ready)"),
+      true);
     await evaluate("document.querySelector('[data-guide-enable=codex]').click();true");
     await wait(450);
-    assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)"), true);
+    assert.equal(await evaluate(
+        "quotaOrb.getSettings().then(s=>s.providers.find(p=>p.id==='codex').enabled)"),
+      true);
     await capture('connection-verified.png');
     // Logo controls follow the selected provider under Connections.
-    assert.equal(await evaluate("!!document.querySelector('#appearance [data-logo-variant]')"), false);
-    await evaluate("document.getElementById('setup-provider').value='antigravity';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
-    assert.equal(await evaluate("document.querySelectorAll('#connection-logo [data-logo-variant]').length"), 3);
+    assert.equal(await evaluate(
+      "!!document.querySelector('#appearance [data-logo-variant]')"), false);
+    await evaluate(
+      "document.getElementById('setup-provider').value='antigravity';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true"
+      );
+    assert.equal(await evaluate(
+      "document.querySelectorAll('#connection-logo [data-logo-variant]').length"), 3);
     assert.equal(await evaluate("!!document.querySelector('#open-support svg path')"), true);
     // Logo selection persists without enabling another provider or changing its quota window.
-    await evaluate("document.querySelector('[data-logo-provider=antigravity][data-logo-variant=antigravity]').click();true");
+    await evaluate(
+      "document.querySelector('[data-logo-provider=antigravity][data-logo-variant=antigravity]').click();true"
+      );
     await wait(650);
     const logoSettings = await evaluate('quotaOrb.getSettings()');
     assert.equal(logoSettings.appearance.providerLogos.antigravity, 'antigravity');
     assert.equal(logoSettings.providerMetrics.antigravity, 'weekly');
-    await evaluate("document.getElementById('setup-provider').value='claude';document.getElementById('setup-provider').dispatchEvent(new Event('change'));document.querySelector('[data-logo-provider=claude][data-logo-variant=claudecode]').click();true");
+    await evaluate(
+      "document.getElementById('setup-provider').value='claude';document.getElementById('setup-provider').dispatchEvent(new Event('change'));document.querySelector('[data-logo-provider=claude][data-logo-variant=claudecode]').click();true"
+      );
     await wait(650);
-    assert.equal(await evaluate("quotaOrb.getSettings().then(s=>s.appearance.providerLogos.claude)"), 'claudecode');
-    assert.equal(await evaluate("!!document.querySelector('#provider-list [data-id=claude]')"), false);
-    const logoWidget = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('/widget/') && !win.webContents.getURL().includes('details'));
+    assert.equal(await evaluate(
+      "quotaOrb.getSettings().then(s=>s.appearance.providerLogos.claude)"), 'claudecode');
+    assert.equal(await evaluate(
+      "!!document.querySelector('#provider-list [data-id=claude]')"), false);
+    const logoWidget = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL()
+      .includes('/widget/') && !win.webContents.getURL().includes('details'));
     assert.ok(logoWidget);
-    assert.match(await logoWidget.webContents.executeJavaScript("document.querySelector('[data-id=antigravity] .logo').innerHTML"), /m19\.94/);
-    const persisted = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8'));
+    assert.match(await logoWidget.webContents.executeJavaScript(
+      "document.querySelector('[data-id=antigravity] .logo').innerHTML"), /m19\.94/);
+    const persisted = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'),
+      'settings.json'), 'utf8'));
     assert.equal(persisted.appearance.providerLogos.antigravity, 'antigravity');
     // Match both edges of all connection controls to the full-width guide card.
     await evaluate("location.hash='setup';true");
@@ -122,17 +188,25 @@ app.whenReady().then(async () => {
       await wait(80);
       for (const provider of ['codex', 'claude', 'antigravity'])
       {
-        await evaluate("document.getElementById('setup-provider').value='" + provider + "';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true");
+        await evaluate("document.getElementById('setup-provider').value='" + provider +
+          "';document.getElementById('setup-provider').dispatchEvent(new Event('change'));true"
+          );
         for (const expanded of [false, true])
         {
-          const geometry = await evaluate("(()=>{document.querySelector('.connection-logo-picker').open=" + expanded + ";const rect=(selector)=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right}};return {select:rect('#setup-provider'),logo:rect('.connection-logo-picker'),card:rect('#setup-cards .setup-card'),overflow:document.documentElement.scrollWidth>innerWidth,buttons:[...document.querySelectorAll('#setup-cards .actions button')].map(b=>b.getBoundingClientRect().width)}})()");
+          const geometry = await evaluate(
+            "(()=>{document.querySelector('.connection-logo-picker').open=" + expanded +
+            ";const rect=(selector)=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right}};return {select:rect('#setup-provider'),logo:rect('.connection-logo-picker'),card:rect('#setup-cards .setup-card'),overflow:document.documentElement.scrollWidth>innerWidth,buttons:[...document.querySelectorAll('#setup-cards .actions button')].map(b=>b.getBoundingClientRect().width)}})()"
+            );
           for (const name of ['select', 'logo'])
           {
-            assert.ok(Math.abs(geometry[name].left - geometry.card.left) < 1, name + ' left edge ' + width);
-            assert.ok(Math.abs(geometry[name].right - geometry.card.right) < 1, name + ' right edge ' + width);
+            assert.ok(Math.abs(geometry[name].left - geometry.card.left) < 1, name +
+              ' left edge ' + width);
+            assert.ok(Math.abs(geometry[name].right - geometry.card.right) < 1, name +
+              ' right edge ' + width);
           }
           assert.equal(geometry.overflow, false, provider + ' overflow ' + width);
-          assert.ok(Math.max(...geometry.buttons) - Math.min(...geometry.buttons) < 1, 'equal action widths ' + width);
+          assert.ok(Math.max(...geometry.buttons) - Math.min(...geometry.buttons) < 1,
+            'equal action widths ' + width);
         }
       }
     }
@@ -149,18 +223,22 @@ app.whenReady().then(async () => {
       'mistral',
     ];
     const requested = structuredClone(initial);
-    requested.providers = allIds.map((id) => ({ id, enabled: true }));
+    requested.providers = allIds.map((id) => (
+    {
+      id,
+      enabled: true
+    }));
     const guarded = await evaluate(
       'quotaOrb.saveSettings(' + JSON.stringify(requested) + ')',
     );
     for (const id of [
-      'claude',
-      'openrouter',
-      'grok',
-      'opencode',
-      'deepseek',
-      'mistral',
-    ])
+        'claude',
+        'openrouter',
+        'grok',
+        'opencode',
+        'deepseek',
+        'mistral',
+      ])
       assert.equal(
         guarded.providers.some((p) => p.id === id),
         false,
@@ -197,7 +275,8 @@ app.whenReady().then(async () => {
       null,
     );
     const layouts = [];
-    for (const width of [480, 640, 840, 1100, 1500]) {
+    for (const width of [480, 640, 840, 1100, 1500])
+    {
       dashboard.setSize(width, 820);
       await evaluate(
         "location.hash='appearance';scrollTo({top:0,behavior:'instant'});true",
@@ -227,10 +306,17 @@ app.whenReady().then(async () => {
         const edges = Math.abs(panel.getBoundingClientRect().left - form.getBoundingClientRect().left) < 1;
         return { paired, colors, edges };
       })()`);
-      assert.equal(alignment.paired, true, 'Appearance controls must share row centers at ' + width);
-      assert.equal(alignment.colors, true, 'Provider color controls must share row centers at ' + width);
-      assert.equal(alignment.edges, true, 'Provider colors must align with the appearance form at ' + width);
-      layouts.push({ width, ...layout });
+      assert.equal(alignment.paired, true, 'Appearance controls must share row centers at ' +
+        width);
+      assert.equal(alignment.colors, true,
+        'Provider color controls must share row centers at ' + width);
+      assert.equal(alignment.edges, true,
+        'Provider colors must align with the appearance form at ' + width);
+      layouts.push(
+      {
+        width,
+        ...layout
+      });
       await capture('appearance-' + width + '.png');
     }
     const originalColor = (await evaluate('quotaOrb.getSettings()')).appearance
@@ -248,7 +334,7 @@ app.whenReady().then(async () => {
     );
     assert.equal(
       (await evaluate('quotaOrb.getSettings()')).appearance.providerColors
-        .codex,
+      .codex,
       originalColor,
       'Colors commit on change',
     );
@@ -270,12 +356,12 @@ app.whenReady().then(async () => {
     await wait(300);
     assert.equal(
       (await evaluate('quotaOrb.getSettings()')).appearance.providerColors
-        .codex,
+      .codex,
       '#147abc',
     );
     assert.equal(
       (await evaluate('quotaOrb.getSettings()')).appearance.providerLogoColors
-        .codex,
+      .codex,
       '#f59e0b',
     );
     await capture('appearance-live-colors.png');
@@ -286,29 +372,52 @@ app.whenReady().then(async () => {
     animated.appearance.orbEffect = 'energy';
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(animated) + ')');
     await wait(150);
-    assert.equal(await evaluate("getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"), 'orb-glow');
-    for (const effect of ['football','dragon','anime','racing','custom']) {
+    assert.equal(await evaluate(
+        "getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"),
+      'orb-glow');
+    for (const effect of ['football', 'dragon', 'anime', 'racing', 'custom'])
+    {
       animated.appearance.orbEffect = effect;
       animated.appearance.orbSpeed = 2;
       animated.appearance.orbSymbol = 'dragon';
       await evaluate('quotaOrb.saveSettings(' + JSON.stringify(animated) + ')');
       await wait(80);
-      const effectStyle = await evaluate("(()=>{const s=getComputedStyle(document.querySelector('.preview-orb'),'::after');return {name:s.animationName,duration:s.animationDuration,content:s.content}})()");
-      assert.notEqual(effectStyle.name,'none',effect);
-      assert.equal(effectStyle.duration,'2s',effect);
-      if(effect==='football') assert.ok(effectStyle.content.includes('\u26bd'));
-      if(effect==='custom') assert.ok(effectStyle.content.includes('\ud83d\udc09'));
+      const effectStyle = await evaluate(
+        "(()=>{const s=getComputedStyle(document.querySelector('.preview-orb'),'::after');return {name:s.animationName,duration:s.animationDuration,content:s.content}})()"
+        );
+      assert.notEqual(effectStyle.name, 'none', effect);
+      assert.equal(effectStyle.duration, '2s', effect);
+      if (effect === 'football') assert.ok(effectStyle.content.includes('\u26bd'));
+      if (effect === 'custom') assert.ok(effectStyle.content.includes('\ud83d\udc09'));
     }
-    assert.equal(await evaluate("document.getElementById('profile-symbol').options.length"),7);
-    const toggleOffsets = await evaluate("[...document.querySelectorAll('.provider-row')].map(row=>{const a=row.querySelector('.switch').getBoundingClientRect(),b=row.querySelector('.provider-name').getBoundingClientRect();return Math.abs(a.y+a.height/2-b.y-b.height/2)})");
-    assert.ok(toggleOffsets.every(offset=>offset<3));
+    assert.equal(await evaluate("document.getElementById('profile-symbol').options.length"),
+      7);
+    const toggleOffsets = await evaluate(
+      "[...document.querySelectorAll('.provider-row')].map(row=>{const a=row.querySelector('.switch').getBoundingClientRect(),b=row.querySelector('.provider-name').getBoundingClientRect();return Math.abs(a.y+a.height/2-b.y-b.height/2)})"
+      );
+    assert.ok(toggleOffsets.every(offset => offset < 3));
     const debuggerClient = dashboard.webContents.debugger;
     debuggerClient.attach('1.3');
-    try {
-      await debuggerClient.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-      assert.equal(await evaluate("getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"), 'none');
-    } finally {
-      await debuggerClient.sendCommand('Emulation.setEmulatedMedia', { features: [] });
+    try
+    {
+      await debuggerClient.sendCommand('Emulation.setEmulatedMedia',
+      {
+        features: [
+        {
+          name: 'prefers-reduced-motion',
+          value: 'reduce'
+        }]
+      });
+      assert.equal(await evaluate(
+        "getComputedStyle(document.querySelector('.preview-orb'),'::after').animationName"
+        ), 'none');
+    }
+    finally
+    {
+      await debuggerClient.sendCommand('Emulation.setEmulatedMedia',
+      {
+        features: []
+      });
       debuggerClient.detach();
     }
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(initial) + ')');
@@ -347,13 +456,15 @@ app.whenReady().then(async () => {
 
     const get = (value, key) =>
       key.split('.').reduce((result, part) => result?.[part], value);
-    const set = (value, key, next) => {
+    const set = (value, key, next) =>
+    {
       const keys = key.split('.');
       const last = keys.pop();
       keys.reduce((result, part) => result[part], value)[last] = next;
     };
     const fieldChecks = [];
-    for (const control of controls) {
+    for (const control of controls)
+    {
       const before = await evaluate('quotaOrb.getSettings()');
       const current = get(before, control.path);
       let value;
@@ -363,8 +474,8 @@ app.whenReady().then(async () => {
       else if (control.type === 'color') value = '#345678';
       else
         value =
-          Number(current) +
-          (control.step && control.step !== 'any' ? Number(control.step) : 1);
+        Number(current) +
+        (control.step && control.step !== 'any' ? Number(control.step) : 1);
       const expected = structuredClone(before);
       set(expected, control.path, value);
       const validated = require(
@@ -372,17 +483,17 @@ app.whenReady().then(async () => {
       ).validateSettings(expected);
       await evaluate(
         '(()=>{const element=document.querySelector(' +
-          JSON.stringify('[data-path="' + control.path + '"]') +
-          ');' +
-          (control.type === 'checkbox'
-            ? 'element.checked='
-            : 'element.value=') +
-          JSON.stringify(value) +
-          ';element.dispatchEvent(new Event("input",{bubbles:true}));' +
-          (control.type === 'color'
-            ? 'element.dispatchEvent(new Event("change",{bubbles:true}));'
-            : '') +
-          'return true})()',
+        JSON.stringify('[data-path="' + control.path + '"]') +
+        ');' +
+        (control.type === 'checkbox' ?
+          'element.checked=' :
+          'element.value=') +
+        JSON.stringify(value) +
+        ';element.dispatchEvent(new Event("input",{bubbles:true}));' +
+        (control.type === 'color' ?
+          'element.dispatchEvent(new Event("change",{bubbles:true}));' :
+          '') +
+        'return true})()',
       );
       await wait(320);
       const actual = await evaluate('quotaOrb.getSettings()');
@@ -429,12 +540,13 @@ app.whenReady().then(async () => {
       false,
     );
     advancedChecks.push('flyoutAutoDismiss');
-    for (const key of ['background', 'surface', 'text', 'accent']) {
+    for (const key of ['background', 'surface', 'text', 'accent'])
+    {
       const selector = '[data-app-color="' + key + '"]';
       await evaluate(
         '(()=>{const element=document.querySelector(' +
-          JSON.stringify(selector) +
-          ');element.value="#456789";element.dispatchEvent(new Event("change"));return true})()',
+        JSON.stringify(selector) +
+        ');element.value="#456789";element.dispatchEvent(new Event("change"));return true})()',
       );
       await wait(120);
       assert.equal(
@@ -451,8 +563,11 @@ app.whenReady().then(async () => {
     await wait(120);
     assert.deepEqual(
       (await evaluate('quotaOrb.getSettings()')).behavior.notifications
-        .providers.codex,
-      { enabled: true, levels: [80, 20] },
+      .providers.codex,
+      {
+        enabled: true,
+        levels: [80, 20]
+      },
     );
     advancedChecks.push('providerAlerts');
     await evaluate(
@@ -481,28 +596,46 @@ app.whenReady().then(async () => {
       true,
       'Changing settings must preserve an unsent review',
     );
-    console.log(JSON.stringify({ fieldChecks, draftPreserved }));
+    console.log(JSON.stringify(
+    {
+      fieldChecks,
+      draftPreserved
+    }));
     fs.writeFileSync(
       path.join(output, 'fields.json'),
-      JSON.stringify({ fieldChecks, draftPreserved }, null, 2),
+      JSON.stringify(
+      {
+        fieldChecks,
+        draftPreserved
+      }, null, 2),
     );
     await evaluate('quotaOrb.saveSettings(' + JSON.stringify(baseline) + ')');
     await wait(100);
-    const report = { pages: [], native: true, synthetic: true, screenshots };
+    const report = {
+      pages: [],
+      native: true,
+      synthetic: true,
+      screenshots
+    };
     for (const page of [
-      'home',
-      'setup',
-      'appearance',
-      'behavior',
-      'jobs',
-      'about',
-    ]) {
+        'home',
+        'setup',
+        'appearance',
+        'behavior',
+        'jobs',
+        'about',
+      ])
+    {
       await evaluate('location.hash=' + JSON.stringify(page));
       await wait(100);
       const visible = await evaluate(
         "[...document.querySelectorAll('main > section')].filter(el=>!el.hidden).map(el=>el.id)",
       );
-      report.pages.push({ page, visible });
+      report.pages.push(
+      {
+        page,
+        visible
+      });
       assert.ok(visible.length <= 2);
       await capture(page + '.png');
     }
@@ -538,19 +671,29 @@ app.whenReady().then(async () => {
     const widget = BrowserWindow.getAllWindows().find((win) =>
       win.webContents.getURL().endsWith('/widget/'),
     );
-    const centering = await widget.webContents.executeJavaScript("[...document.querySelectorAll('.provider')].map(card=>{const strip=document.querySelector('.providers').getBoundingClientRect(),a=card.querySelector('.ring').getBoundingClientRect(),b=card.querySelector('.weekly').getBoundingClientRect();return {offset:Math.abs((a.top+b.bottom)/2-(strip.top+strip.bottom)/2),top:a.top-strip.top,bottom:strip.bottom-b.bottom}})");
-    assert.ok(centering.every(card=>card.offset<3 && card.top>=6 && card.bottom>=6));
+    const centering = await widget.webContents.executeJavaScript(
+      "[...document.querySelectorAll('.provider')].map(card=>{const strip=document.querySelector('.providers').getBoundingClientRect(),a=card.querySelector('.ring').getBoundingClientRect(),b=card.querySelector('.weekly').getBoundingClientRect();return {offset:Math.abs((a.top+b.bottom)/2-(strip.top+strip.bottom)/2),top:a.top-strip.top,bottom:strip.bottom-b.bottom}})"
+      );
+    assert.ok(centering.every(card => card.offset < 3 && card.top >= 6 && card.bottom >= 6));
     const screen = require('electron').screen;
     const originalCursor = screen.getCursorScreenPoint;
-    screen.getCursorScreenPoint = () => ({ x: widget.getBounds().x + 10, y: widget.getBounds().y + 10 });
-    try {
+    screen.getCursorScreenPoint = () => (
+    {
+      x: widget.getBounds().x + 10,
+      y: widget.getBounds().y + 10
+    });
+    try
+    {
       await widget.webContents.executeJavaScript('quotaOrb.widgetHover(true, 260)');
       await wait(400);
-      const details = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('?details=1'));
+      const details = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL()
+        .includes('?details=1'));
       assert.ok(details);
       const snapshot = await evaluate("fetch('/api/usage').then(r=>r.json())");
       snapshot.updatedAt = Date.now() + 1;
-      snapshot.providers.find((p) => p.id === 'antigravity').fiveHour = { status: 'nodata' };
+      snapshot.providers.find((p) => p.id === 'antigravity').fiveHour = {
+        status: 'nodata'
+      };
       details.webContents.send('usage:update', snapshot);
       await wait(70);
       const layout = await details.webContents.executeJavaScript(`(() => {
@@ -567,14 +710,25 @@ app.whenReady().then(async () => {
       assert.equal(layout.aligned, true);
       details.showInactive();
       await wait(100);
-      assert.equal(await details.webContents.executeJavaScript("document.hidden"),false);
-      const firstCountdown = await details.webContents.executeJavaScript("document.querySelector('.detail-stat strong').textContent");
-      const laterCountdown = await details.webContents.executeJavaScript("new Promise(resolve=>setTimeout(()=>resolve(document.querySelector('.detail-stat strong').textContent),2200))");
-      console.log(JSON.stringify({firstCountdown,laterCountdown,clock:await details.webContents.executeJavaScript('({now:Date.now(),hidden:document.hidden})')}));
+      assert.equal(await details.webContents.executeJavaScript("document.hidden"), false);
+      const firstCountdown = await details.webContents.executeJavaScript(
+        "document.querySelector('.detail-stat strong').textContent");
+      const laterCountdown = await details.webContents.executeJavaScript(
+        "new Promise(resolve=>setTimeout(()=>resolve(document.querySelector('.detail-stat strong').textContent),2200))"
+        );
+      console.log(JSON.stringify(
+      {
+        firstCountdown,
+        laterCountdown,
+        clock: await details.webContents.executeJavaScript(
+          '({now:Date.now(),hidden:document.hidden})')
+      }));
       assert.match(firstCountdown, /\d+ s/);
-      assert.notEqual(firstCountdown,laterCountdown);
+      assert.notEqual(firstCountdown, laterCountdown);
       await widget.webContents.executeJavaScript('quotaOrb.closeDetails()');
-    } finally {
+    }
+    finally
+    {
       screen.getCursorScreenPoint = originalCursor;
     }
     const forbidden = await widget.webContents.executeJavaScript(
@@ -618,11 +772,15 @@ app.whenReady().then(async () => {
       JSON.stringify(report, null, 2),
     );
     console.log(JSON.stringify(report));
-  } catch (error) {
+  }
+  catch (error)
+  {
     console.error(error.stack);
     fs.writeFileSync(path.join(output, 'failure.txt'), error.stack);
     process.exitCode = 1;
-  } finally {
+  }
+  finally
+  {
     if (process.exitCode) app.exit(process.exitCode);
     else app.quit();
   }

@@ -3,9 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const zlib = require('node:zlib');
-const { calculateChecksum, createMacIcon } = require('../tools/make-icon');
+const
+{
+  calculateChecksum,
+  createMacIcon
+} = require('../tools/make-icon');
 
-test('macOS icon wraps a valid high-resolution PNG from the existing drawing', () => {
+test('macOS icon wraps a valid high-resolution PNG from the existing drawing', () =>
+{
   assert.equal(calculateChecksum(Buffer.from('123456789')), 0xcbf43926);
   const generated = createMacIcon();
   const icon = fs.readFileSync(require('node:path').join(__dirname, '../assets/app.icns'));
@@ -19,20 +24,26 @@ test('macOS icon wraps a valid high-resolution PNG from the existing drawing', (
   assert.equal(png.readUInt32BE(20), 1024);
   let offset = 8;
   const data = [];
-  while (offset < png.length) {
+  while (offset < png.length)
+  {
     const size = png.readUInt32BE(offset);
-    assert.equal(calculateChecksum(png.subarray(offset + 4, offset + 8 + size)), png.readUInt32BE(offset + 8 + size));
-    if (png.toString('ascii', offset + 4, offset + 8) === 'IDAT') data.push(png.subarray(offset + 8, offset + 8 + size));
+    assert.equal(calculateChecksum(png.subarray(offset + 4, offset + 8 + size)), png
+      .readUInt32BE(offset + 8 + size));
+    if (png.toString('ascii', offset + 4, offset + 8) === 'IDAT') data.push(png.subarray(
+      offset + 8, offset + 8 + size));
     offset += size + 12;
   }
   assert.equal(offset, png.length);
   const generatedPng = generated.subarray(16);
   const generatedData = [];
-  for (let position = 8; position < generatedPng.length;) {
+  for (let position = 8; position < generatedPng.length;)
+  {
     const size = generatedPng.readUInt32BE(position);
-    if (generatedPng.toString('ascii', position + 4, position + 8) === 'IDAT') generatedData.push(generatedPng.subarray(position + 8, position + 8 + size));
+    if (generatedPng.toString('ascii', position + 4, position + 8) === 'IDAT') generatedData
+      .push(generatedPng.subarray(position + 8, position + 8 + size));
     position += size + 12;
   }
   // Compression bytes may differ between Node/zlib versions; pixels must agree.
-  assert.deepEqual(zlib.inflateSync(Buffer.concat(data)), zlib.inflateSync(Buffer.concat(generatedData)));
+  assert.deepEqual(zlib.inflateSync(Buffer.concat(data)), zlib.inflateSync(Buffer.concat(
+    generatedData)));
 });

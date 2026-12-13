@@ -5,17 +5,22 @@ const assert = require('node:assert/strict');
 const manifest = require('../package.json');
 const lock = require('../package-lock.json');
 
-test('package metadata and lockfile describe the same application', () => {
+test('package metadata and lockfile describe the same application', () =>
+{
   assert.equal(lock.name, manifest.name);
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[''].version, manifest.version);
   assert.deepEqual(lock.packages[''].devDependencies, manifest.devDependencies);
-  assert.deepEqual(lock.packages[''].dependencies || {}, manifest.dependencies || {});
+  assert.deepEqual(lock.packages[''].dependencies ||
+  {}, manifest.dependencies ||
+  {});
 });
 
-test('registry dependency versions match their resolved tarballs', () => {
+test('registry dependency versions match their resolved tarballs', () =>
+{
   // Bumping the app version must never rewrite dependency versions in the lockfile.
-  for (const [packagePath, dependency] of Object.entries(lock.packages)) {
+  for (const [packagePath, dependency] of Object.entries(lock.packages))
+  {
     if (!dependency.resolved?.startsWith('https://registry.npmjs.org/')) continue;
     const url = new URL(dependency.resolved);
     if (url.hostname !== 'registry.npmjs.org') continue;

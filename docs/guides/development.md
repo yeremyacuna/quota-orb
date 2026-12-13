@@ -1,5 +1,15 @@
 # Development and packaging
 
+
+```mermaid
+flowchart LR
+  Checkout[Repository checkout] --> Install[npm ci]
+  Install --> Check[Doctor, tests and secret scan]
+  Check --> Run[npm start]
+  Check --> Package[Build on matching host OS]
+  Package --> Review[Review installer and checksum]
+```
+
 Use Node.js 22 LTS. End users install a release and do not need Node.js, Git or npm.
 
 ```powershell
@@ -20,23 +30,31 @@ tools/ contains development-time checks and resource generators. The manifest in
 
 ## Checks
 
+<div align="center">
+
 | Command | Purpose |
-|---|---|
+|:---:|:---:|
 | npm test | Unit and regression checks with synthetic fixtures. |
 | npm run security:check | Pattern-based file and Git-history secret check. |
 | npm run test:desktop | Native dashboard fields and color/layout checks on Windows. |
 | npm run test:responsive | Six dashboard pages at seven widths, using an isolated profile. |
-| npm run test:queue-desktop | Native queue states with a simulated executor; no real model turn. |
+| npm run test:queue-desktop | AI Space permissions, simulated clients, proposed files, context and responsive control geometry; no real model turn. |
+
+</div>
 
 The three native desktop scripts are Windows-tested development checks. They do not establish macOS/Linux UI compatibility. CodeQL statically analyzes the source for potential security issues; it does not execute or validate all application behavior.
 
 ## Package targets
 
+<div align="center">
+
 | Build host | Command | Output | Status |
-|---|---|---|---|
+|:---:|:---:|:---:|:---:|
 | Windows x64 | npm run dist:win | NSIS .exe | Established release target. |
 | macOS | npm run dist:mac | .dmg and .zip for the host architecture | Experimental build; no Apple notarization or physical Mac validation claimed. |
 | Linux x64 | npm run dist:linux | .AppImage and .deb | Experimental build; desktop integration is not physically validated. |
+
+</div>
 
 Build each target on its matching OS. The packages workflow compiles these targets independently and uploads artifacts to its GitHub Actions run; it does not publish a release or install on a user's machine. Run it manually or let relevant main-branch changes trigger it. Review the actual run results before claiming a format was built successfully.
 
@@ -57,3 +75,7 @@ make-icon.js generates the PNGs and macOS resource when run directly; importing 
 The doctor checks path.txt and the platform's executable, including Electron.app/Contents/MacOS/Electron on macOS. It checks file presence, not the integrity of the full download. For an interrupted installation, use the supported Node version, inspect the platform's Electron cache and reinstall dependencies. On Windows, the cache commonly lives at %LOCALAPPDATA%/electron/Cache. If needed, run node node_modules/electron/install.js.
 
 See [configuration](configuration.md), [provider boundaries](providers.md), [privacy](privacy-and-security.md) and [architecture](../development/architecture.md) for details that are intentionally kept out of the root README.
+
+## Download boundaries
+
+Published application downloads include Windows x64, Linux x64 and macOS Apple Silicon packages. macOS packages are not Apple-notarized. Native desktop behavior outside Windows still requires physical validation. The Windows updater does not install Linux or macOS packages.

@@ -17,10 +17,6 @@ for ($attempt = 0; $attempt -lt 20; $attempt++)
 foreach ($tag in @('v4.0.0', 'v4.0.1'))
 {
   $release = Invoke-RestMethod "$api/releases/tags/$tag" -Headers $headers
-  $body = Get-Content ".github/release-notes/$tag.md" -Raw -Encoding utf8
-  $payload = @{ name = "Quota Orb $($tag.Substring(1))"; body = $body } | ConvertTo-Json
-  Invoke-RestMethod "$api/releases/$($release.id)" -Headers $headers -Method Patch -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payload)) | Out-Null
-
   foreach ($asset in $release.assets | Where-Object { $_.name.StartsWith('QuotaOrb-SRC-v4-') })
   {
     Invoke-RestMethod "$api/releases/assets/$($asset.id)" -Headers $headers -Method Delete | Out-Null

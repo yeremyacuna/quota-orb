@@ -1,17 +1,28 @@
 # Configuration
 
-The local 3.0.0 dashboard uses separate pages. Connections contains a provider selector and its account controls. Appearance contains independent application colors and widget settings, plus up to eight named profiles. App settings contains the configurable quick-panel timeout, per-provider alerts, portable preferences and optional Ctrl+Alt+O/D/Q shortcuts. The sidebar footer displays the version. See [Review queue](review-queue.md) for optional Codex execution.
+<p align="center"><img src="../images/current/dashboard-behavior.png" alt="App settings; synthetic demonstration" width="900" /></p>
+
+```mermaid
+flowchart LR
+  Connections[Connections] --> Readiness[Verify provider readiness]
+  Settings[App settings] --> Validated[Validated local settings]
+  Customize[Customize] --> Validated
+  Validated --> Widget[Immediate widget changes]
+```
+
+The dashboard separates Overview, Connections, Customize, App settings, AI Space, and Help and updates. Use Connections for accounts and provider logos; Customize for appearance profiles; App settings for refresh, placement, permissions, alerts and portable preferences.
 
 Preference export includes appearance, language, refresh/stale thresholds, window selection and notification rules. It excludes secrets, accounts/provider activation, paths, prompts, startup and shortcut permissions, and Claude renewal permission. Import uses a native file picker and explicit confirmation; existing excluded settings are preserved.
 
-Reviewed against the 3.1.2 source on December 12, 2026 (America/Lima).
 
 ## Dashboard
 
 Open the desktop or Start-menu shortcut to show Dashboard. A normal second launch focuses the existing Dashboard. Login startup uses `--hidden` for widget and tray only.
 
+<div align="center">
+
 | Setting | Default and behavior |
-|---|---|
+|:---:|:---:|
 | Main metric | Observed five-hour or weekly quota only. Each provider can use the global choice or an explicit window in its Window selector. Missing windows stay unavailable; no silent fallback. |
 | Providers | Codex, Claude, and Antigravity disabled initially. The in-app connection guide explains installation, sign-in, enabling, and checking. Existing explicit preferences survive upgrades. |
 | Refresh | 30 seconds, validated between 15 and 3,600 seconds. This checks quota, not application updates. Official Codex and Antigravity queries cache repeated reads for 30 seconds; local observations are a separate offline mode. No Codex model turn is started. |
@@ -25,6 +36,8 @@ Open the desktop or Start-menu shortcut to show Dashboard. A normal second launc
 | Placement | Always-on-top, position memory, lock, click-through, and corner anchors. Dragging at least 3 pixels switches the anchor to None, so later refreshes keep the manually chosen position. A click or a locked widget does not detach. |
 | Visibility | Dashboard has explicit Show, Hide, and Recover position controls. Recover disables click-through, detaches the anchor, and centers the widget on the pointer's monitor. The widget X collapses details; the separate minus button hides the entire widget. Both fade for 220 ms. |
 | Codex source | Two explicit modes: Current official account (default), or Last local observation (offline). No silent fallback. An API-key billing account is not the subscription allowance. |
+
+</div>
 
 Quota checks run continuously. The validator clears the legacy paused flag; do not rely on a persistent pause setting.
 
@@ -56,8 +69,10 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 
 ## Development variables
 
+<div align="center">
+
 | Variable | Purpose |
-|---|---|
+|:---:|:---:|
 | `QUOTA_ORB_CODEX_EXECUTABLE` | Optional path to the official Codex CLI executable; Windows otherwise discovers the installed Codex app, then PATH. |
 | `QUOTA_ORB_ANTIGRAVITY_EXECUTABLE` | Optional absolute path to the official `agy` executable; otherwise uses the standard per-user location or PATH. |
 | `CODEX_HOME` | Codex directory override; otherwise `~/.codex`. |
@@ -69,6 +84,8 @@ Optional keys are entered in Dashboard and passed to the main process for `safeS
 | `QUOTA_ORB_DEMO=1` | Synthetic usage responses for visual inspection. |
 | `QUOTA_ORB_CAPTURE_DIR` | Native capture output directory; also selects a temporary Electron profile. |
 
+</div>
+
 Demo mode skips Claude account-state reads and the Codex session watcher. Combine it with capture mode, `QUOTA_ORB_NO_AUTOSTART=1`, and `QUOTA_ORB_NO_REFRESH=1` for isolated native visual checks. See the [image catalog](../images/catalog.md) for the isolated browser preview method.
 
 See [provider limitations](providers.md) for observation freshness and source availability.
@@ -77,9 +94,9 @@ See [provider limitations](providers.md) for observation freshness and source av
 
 `providerMetrics` stores optional `fiveHour` or `weekly` overrides keyed by provider ID. An absent key follows `primaryMetric`. For example, Antigravity can explicitly show Weekly when its current response contains no five-hour bucket; this never changes Codex’s selected window or invents a percentage. Window labels are localized consistently in Dashboard, widget, flyout, and tray tooltip. The user can change these choices independently of the app language.
 
-Windows 3.0.1 source uses a compact native-caption overlay without a visible window title. F11/F12 or the fullscreen button enter/leave fullscreen; Escape exits. The sidebar branding and bottom version remain. Overview follows the latest tracking settings and excludes unauthenticated providers. Connection errors remain in the provider configuration.
+The Windows dashboard uses a compact native-caption overlay without a visible window title. F11/F12 or the fullscreen button enter/leave fullscreen; Escape exits. The sidebar branding and bottom version remain. Overview follows the latest tracking settings and excludes unauthenticated providers. Connection errors remain in the provider configuration.
 
-In 3.0.2, ring/logo pickers preview while dragging and save when the color is committed. The normal ring color is overridden by warning and critical thresholds. Eight-provider cards reflow instead of sharing overflowing controls. Unsupported or unconfigured tracking switches remain disabled until connection verification.
+Ring/logo pickers preview while dragging and save when the color is committed. The normal ring color is overridden by warning and critical thresholds. Eight-provider cards reflow instead of sharing overflowing controls. Unsupported or unconfigured tracking switches remain disabled until connection verification.
 
 A saved tracking preference is retained during a connection failure so recovery can happen automatically. Its switch is gray until verified again, and it can still be turned off. Green indicates a verified connection. An observed percentage is a provider snapshot; “Last quota; refresh pending” means refresh failed, while “Waiting for new data” means the quota window expired. These states do not themselves mean that the account was logged out.
 
@@ -97,7 +114,7 @@ These application preferences do not grant Codex access to files or change Windo
 
 - Close after pointer leaves: closes the quick panel after the configured 1-30 second delay outside it. Moving back inside keeps it open. This does not hide the widget or close the dashboard.
 - Keyboard shortcuts: Ctrl+Alt+O toggles the widget, Ctrl+Alt+D opens the dashboard, and Ctrl+Alt+Q opens the quick panel. These are global shortcuts while the app runs; a conflict is reported if another app owns one.
-- Provider alerts: percentage thresholds separated by commas, for example 15, 5. Requires the main Threshold notifications switch, which takes priority over provider rules starting in 3.1.2. Notifications fire on a downward threshold crossing, not at every refresh.
+- Provider alerts: percentage thresholds separated by commas, for example 15, 5. Requires the main Threshold notifications switch, which takes priority over provider rules when evaluating alerts. Notifications fire on a downward threshold crossing, not at every refresh.
 - Portable preferences: native JSON export/import for appearance, profiles, language, quota windows, refresh/stale settings and alerts. Authentication, provider activation, review folders/prompts/results, startup, shortcuts and Claude renewal permissions stay local. Import validates the document and requires confirmation before replacing included preferences.
 
 Pausing the review queue does not pause quota updates. A stale observation means that freshness is uncertain; it does not imply logout, an exhausted quota or 0% remaining. Click-through sends pointer clicks to the window below the widget, so disable it from Dashboard if you need to drag or hover the widget. Recover position also disables click-through and returns the widget to a visible position.

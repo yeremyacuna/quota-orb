@@ -4,22 +4,34 @@ const test = require('node:test'),
   fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os');
-const { createJobQueue, canStart } = require('../src/jobs');
-function observation(now, remaining) {
+const
+{
+  createJobQueue,
+  canStart
+} = require('../src/jobs');
+
+function observation(now, remaining)
+{
   return {
     providers: [
+    {
+      id: 'antigravity',
+      enabled: true,
+      stale: false,
+      source: 'Antigravity official CLI - Gemini group',
+      updatedAt: now,
+      metric:
       {
-        id: 'antigravity',
-        enabled: true,
-        stale: false,
-        source: 'Antigravity official CLI - Gemini group',
-        updatedAt: now,
-        metric: { status: 'ok', remaining, resetsAt: 999999, label: 'week' },
+        status: 'ok',
+        remaining,
+        resetsAt: 999999,
+        label: 'week'
       },
-    ],
+    }, ],
   };
 }
-test('workspace quota gate uses the chosen provider and requires explicit opt-out', () => {
+test('workspace quota gate uses the chosen provider and requires explicit opt-out', () =>
+{
   const job = {
     workspace: true,
     provider: 'antigravity',
@@ -28,29 +40,49 @@ test('workspace quota gate uses the chosen provider and requires explicit opt-ou
   };
   assert.equal(canStart(observation(100000, 40), job, 100000), true);
   assert.equal(canStart(observation(100000, 20), job, 100000), false);
-  assert.equal(canStart({}, job, 100000), false);
-  assert.equal(canStart({}, { ...job, requireQuota: false }, 100000), true);
+  assert.equal(canStart(
+  {}, job, 100000), false);
+  assert.equal(canStart(
+  {},
+  {
+    ...job,
+    requireQuota: false
+  }, 100000), true);
 });
-test('observed quota stop preserves a partial answer and reorder does not run work', async (t) => {
+test('observed quota stop preserves a partial answer and reorder does not run work', async (t) =>
+{
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'quotaorb-ai-queue-'));
-  t.after(() => {
+  t.after(() =>
+  {
     assert.equal(path.dirname(directory), os.tmpdir());
-    fs.rmSync(directory, { recursive: true, force: true });
+    fs.rmSync(directory,
+    {
+      recursive: true,
+      force: true
+    });
   });
   let now = 100000,
     calls = 0;
-  const queue = createJobQueue(directory, {
+  const queue = createJobQueue(directory,
+  {
     now: () => now,
-    execute: (_job, signal) => {
+    execute: (_job, signal) =>
+    {
       calls++;
       return new Promise((resolve) =>
         signal.addEventListener('abort', () =>
-          resolve({ result: 'Received text', partial: true, stopReason: 'quota' }),
+          resolve(
+          {
+            result: 'Received text',
+            partial: true,
+            stopReason: 'quota'
+          }),
         ),
       );
     },
   });
-  queue.add({
+  queue.add(
+  {
     workspace: true,
     provider: 'antigravity',
     mode: 'ask',
@@ -70,7 +102,12 @@ test('observed quota stop preserves a partial answer and reorder does not run wo
   assert.equal(queue.state().jobs[0].result, 'Received text');
   assert.equal(calls, 1);
   assert.equal(queue.state().paused, true);
-  queue.add({ workspace: true, prompt: 'Next', folder: '' });
+  queue.add(
+  {
+    workspace: true,
+    prompt: 'Next',
+    folder: ''
+  });
   const ids = queue
     .state()
     .jobs.map((job) => job.id)

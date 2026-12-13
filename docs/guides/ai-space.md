@@ -1,6 +1,17 @@
 # AI Space
 
-AI Space replaces the review-only queue in local version 3.2.0. It has Ask, Review and Create modes, an official-client picker, a Gemini model selector for Antigravity, local conversation follow-ups, examples and pending-task reordering. The rest of the dashboard and widget are unchanged.
+<p align="center"><img src="../images/current/dashboard-jobs.png" alt="AI Space; synthetic demonstration" width="900" /></p>
+
+```mermaid
+flowchart LR
+  Choose[Choose provider and mode] --> Share[Select text and permissions]
+  Share --> Prepare[Preview and prepare]
+  Prepare --> Confirm[Native confirmation]
+  Confirm --> Response[Read response]
+  Response --> Save[Approve proposed files separately]
+```
+
+AI Space supports Ask, Review and Create modes, available official clients, bounded conversation follow-ups, file proposals and pending-task ordering.
 
 ## Providers
 
@@ -29,13 +40,12 @@ Text files such as HTML, CSS, JavaScript, Python, Markdown, JSON and SVG are sup
 
 Choose Review, enable file sharing, select a folder and mark the text files to send. Unmarked files are not read into the model prompt. The bounded picker lists up to 30 files through five subdirectory levels; it skips hidden entries, symlinks, build/dependency folders and common sensitive filenames. Each file is limited to 32 KiB and the selection to 128 KiB. This filter cannot recognize every secret, so inspect your selection. The final native confirmation lists the shared files. Source code is not modified.
 
-The file-read authorization failures observed in 3.1.x belong to the legacy CLI-driven review path. The new snapshot path is a different, explicit sharing permission; it neither weakens the CLI sandbox nor retries those blocked shell reads.
 
 ## Conversation and ordering
 
 Continue conversation creates a new draft with up to four recent user/assistant context entries from the same provider, with each entry bounded to 8,000 characters. It never sends automatically. Switching providers clears the follow-up link. New conversation starts an independent draft. Every sent turn remains a separate local task card.
 
-Drag cards or use their Up/Down controls to reorder pending work. Reordering never runs a model; it is rejected while a task is active. Each new task requires its own native authorization. Startup always pauses work. Legacy review records remain readable and exportable.
+Drag cards or use their Up/Down controls to reorder pending work. Reordering never runs a model; it is rejected while a task is active. Each new task requires its own native authorization. Startup always pauses work. Saved task records remain readable and exportable.
 
 ## Time and quota limits
 

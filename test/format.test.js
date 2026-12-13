@@ -1,14 +1,16 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const {
+const
+{
   colorFor,
   formatReset,
   clampPct,
   toEpochSeconds,
 } = require('../src/lib/format');
 
-test('colorFor thresholds (remaining %)', () => {
+test('colorFor thresholds (remaining %)', () =>
+{
   assert.strictEqual(colorFor(100), '#34d399');
   assert.strictEqual(colorFor(40.5), '#34d399');
   assert.strictEqual(colorFor(40), '#fbbf24');
@@ -17,7 +19,8 @@ test('colorFor thresholds (remaining %)', () => {
   assert.strictEqual(colorFor(0), '#f87171');
 });
 
-test('formatReset', () => {
+test('formatReset', () =>
+{
   const now = Date.UTC(2026, 0, 1);
   const at = (ms) => (now + ms) / 1000;
   const H = 3600e3,
@@ -32,7 +35,8 @@ test('formatReset', () => {
   assert.strictEqual(formatReset(null, now), '—');
 });
 
-test('clampPct / toEpochSeconds', () => {
+test('clampPct / toEpochSeconds', () =>
+{
   assert.strictEqual(clampPct(120), 100);
   assert.strictEqual(clampPct(-5), 0);
   assert.strictEqual(clampPct('abc'), null);

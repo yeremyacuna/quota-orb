@@ -1,5 +1,7 @@
 # Privacy and security
 
+<p align="center"><img src="../images/current/dashboard-permissions.png" alt="AI Space sharing controls; synthetic demonstration" width="900" /></p>
+
 Quota Orb separates account observations, local preferences and explicitly authorized model requests. This guide describes the current boundaries and how to report a problem.
 
 ## Data flow
@@ -17,8 +19,10 @@ flowchart LR
 
 ## What is stored or sent
 
+<div align="center">
+
 | Feature | Boundary |
-|---|---|
+|:---:|:---:|
 | Codex quota | Official CLI account query without a model turn, or separately selected local quota metadata. No manual credential inspection. |
 | Antigravity quota | Official CLI usage query; ordinary refresh does not send a prompt. |
 | Claude quota | Token used only for Anthropic's HTTPS usage endpoint. Stored credentials are not returned to the interface or directly rewritten by Quota Orb. Optional official CLI renewal can consume tokens and update the CLI's own credentials. |
@@ -26,6 +30,8 @@ flowchart LR
 | Preferences | Validated settings stored locally; exported preferences exclude secrets, activation, executable paths, startup/shortcut permissions and Claude renewal permissions. |
 | Quota history | Local timestamps and observed percentages; separate from conversation history. |
 | AI Space | After native confirmation, the selected official client sends the request and explicitly selected text snapshots to its provider (OpenAI, Google or Anthropic). This can consume quota. Prompts, paths, bounded context and results remain as unencrypted local text in userData/jobs.json until removed. |
+
+</div>
 
 Optional keys pass through the dashboard when entered. After storage, decrypted saved keys are not returned to the renderer. Credentials are excluded from logs and diagnostics.
 
@@ -41,7 +47,7 @@ flowchart LR
 
 Startup clears approvals. AI Space uses an app-owned working directory and provider-specific tool restrictions. Codex tasks are ephemeral; other official clients can retain their own history. Only explicitly selected text files are snapshotted for the request. File proposals are shown as escaped code, not executed. Saving requires another folder selection and native confirmation and creates a fresh subfolder without overwriting existing files.
 
-Time/output limits and cancellation apply to the owned process. A quota threshold only gates startup. The optional observed-drop stop is approximate, not a token budget; concurrent activity and in-flight work can exceed it. Cancellation cannot reverse consumed quota. Delete saved results when no longer needed; deleting a card does not delete provider records or context already copied into follow-ups. See the [AI Space guide](ai-space.md) and [historical review queue guide](review-queue.md).
+Time/output limits and cancellation apply to the owned process. A quota threshold only gates startup. The optional observed-drop stop is approximate, not a token budget; concurrent activity and in-flight work can exceed it. Cancellation cannot reverse consumed quota. Delete saved results when no longer needed; deleting a card does not delete provider records or context already copied into follow-ups. See the [AI Space guide](ai-space.md) and [task queue guide](review-queue.md).
 
 ## Interface and network boundaries
 

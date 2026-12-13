@@ -58,18 +58,18 @@ Percentages reflect provider data; they are not exact remaining-token counters.
 ## 🖼️ Preview
 
 <p align="center">
-  <img src="docs/images/review-3.0.3/home-1100.png" alt="Quota Orb dashboard with synthetic quota data" width="1100" />
+  <img src="docs/images/current/dashboard-providers.png" alt="Quota Orb dashboard with synthetic quota data" width="1100" />
 </p>
 
 <table>
   <thead><tr><th align="center">Compact widget</th><th align="center">Quota details</th></tr></thead>
   <tbody><tr>
     <td align="center"><img src="docs/images/current/widget.png" alt="Compact quota rings with synthetic data" width="320" /></td>
-    <td align="center"><img src="docs/images/current/widget-hover.png" alt="Separate quota details with synthetic data" width="460" /></td>
+    <td align="center"><img src="docs/images/current/widget-details.png" alt="Separate quota details with synthetic data" width="460" /></td>
   </tr></tbody>
 </table>
 
-All preview values are synthetic. [Screenshot gallery and provenance](docs/images/catalog.md) · [Compact layouts](docs/reports/responsive-v3.0.3.md)
+All preview values are synthetic. [Screenshot gallery and provenance](docs/images/catalog.md) · [Compact layouts](docs/reports/verification.md)
 
 <a id="getting-started"></a>
 
@@ -105,14 +105,14 @@ macOS DMG/ZIP and Linux AppImage/DEB targets are experimental. The packages work
 
 | Logo | Provider | Integration | Data |
 |:---:|---|---|---|
-| <img src="docs/images/providers/codex.svg" alt="Codex logo" width="26" height="26" /> | **Codex** | Implemented | Official account rate limits or separately selected local observations. |
-| <img src="docs/images/providers/antigravity.svg" alt="Antigravity logo" width="26" height="26" /> | **Antigravity** | Implemented | Gemini-group quota reported by the official CLI. |
-| <img src="docs/images/providers/claude.svg" alt="Claude logo" width="26" height="26" /> | **Claude** | Experimental | Usage from an authenticated official CLI session. |
-| <img src="docs/images/providers/openrouter.svg" alt="OpenRouter logo" width="26" height="26" /> | **OpenRouter** | Experimental | Account credits with a configured encrypted management key. |
-| <img src="docs/images/providers/grok.svg" alt="Grok / xAI logo" width="26" height="26" /> | **Grok / xAI** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/opencode.svg" alt="OpenCode logo" width="26" height="26" /> | **OpenCode** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/deepseek.svg" alt="DeepSeek logo" width="26" height="26" /> | **DeepSeek** | Catalog only | Tracking integration is not implemented. |
-| <img src="docs/images/providers/mistral.svg" alt="Mistral logo" width="26" height="26" /> | **Mistral** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/current/providers/codex.svg" alt="Codex logo" width="26" height="26" /> | **Codex** | Implemented | Official account rate limits or separately selected local observations. |
+| <img src="docs/images/current/providers/antigravity.svg" alt="Antigravity logo" width="26" height="26" /> | **Antigravity** | Implemented | Gemini-group quota reported by the official CLI. |
+| <img src="docs/images/current/providers/claude.svg" alt="Claude logo" width="26" height="26" /> | **Claude** | Experimental | Usage from an authenticated official CLI session. |
+| <img src="docs/images/current/providers/openrouter.svg" alt="OpenRouter logo" width="26" height="26" /> | **OpenRouter** | Experimental | Account credits with a configured encrypted management key. |
+| <img src="docs/images/current/providers/grok.svg" alt="Grok / xAI logo" width="26" height="26" /> | **Grok / xAI** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/current/providers/opencode.svg" alt="OpenCode logo" width="26" height="26" /> | **OpenCode** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/current/providers/deepseek.svg" alt="DeepSeek logo" width="26" height="26" /> | **DeepSeek** | Catalog only | Tracking integration is not implemented. |
+| <img src="docs/images/current/providers/mistral.svg" alt="Mistral logo" width="26" height="26" /> | **Mistral** | Catalog only | Tracking integration is not implemented. |
 
 Unsupported or unconfigured tracking stays disabled. [Provider details and limitations](docs/guides/providers.md)
 

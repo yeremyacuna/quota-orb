@@ -1,5 +1,13 @@
 # Code style for guided learning
 
+
+```mermaid
+flowchart LR
+  Read[Understand the existing block] --> Edit[Focused readable edit]
+  Edit --> Preserve[Preserve comments and behavior]
+  Preserve --> Check[Run relevant checks]
+```
+
 Use this style for newly written or deliberately edited JavaScript blocks. Existing files are converted gradually as they are studied; do not run a repository-wide formatter.
 
 - Put function and control-flow opening braces on a separate line (Allman style). Closing braces align with the start of their block; they are not centered on the page.

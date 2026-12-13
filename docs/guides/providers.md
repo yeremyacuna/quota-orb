@@ -1,9 +1,21 @@
 # Providers
 
-Implementation inventory reviewed on December 9, 2026, for source version 2.2.0. Antigravity quota documentation and a real signed CLI query were verified in this pass; other historical external research dates from October 10, 2026. Manual means Quota Orb has no live quota adapter for that provider, not that no API could ever exist.
+<p align="center"><img src="../images/current/dashboard-setup.png" alt="Connection setup; synthetic demonstration" width="900" /></p>
+
+```mermaid
+flowchart LR
+  Install[Install official tool] --> Login[Sign in officially]
+  Login --> Verify[Check readiness]
+  Verify --> Enable[Enable supported tracking]
+  Enable --> Window[Choose an actual quota window]
+```
+
+Tracking uses official clients or provider-specific APIs where implemented. Catalog-only entries are visible guidance, not enabled quota integrations.
+
+<div align="center">
 
 | Provider | Implementation | Source and limitation |
-|---|---|---|
+|:---:|:---:|:---:|
 | Codex | Official CLI or explicit local mode | First calls the official app-server `account/rateLimits/read` using the installed Codex login. No model turn is started and no credentials are manually read. In separately selected Local mode, reads bounded JSONL tails under `CODEX_HOME/sessions` or `~/.codex/sessions`. Selects 300-minute and 10,080-minute windows. Observed JSONL fields are not a stable public API. |
 | Antigravity | Official CLI | Executes `agy usage --json` with a 20-second timeout, bounded output, and a 30-second cache. Reads only the Gemini model group, with numeric remaining fractions and valid reset times. Missing/count-only/expired windows never become 0% or 100%. The CLI may return weekly quota without a five-hour bucket. An explicit per-provider Weekly choice displays that actual quota. Concurrent failures retain useful status during the cooldown; cached successes keep their original observation time and become stale on failure. The CLI handles its own authentication; raw output and credentials are never exposed to renderers. |
 | Claude | Experimental | Reads official CLI OAuth state and calls `api.anthropic.com/api/oauth/usage`. Supports modern `seven_day.utilization` and a legacy weekly shape. The endpoint is undocumented; account-specific legacy semantics remain unverified. |
@@ -12,6 +24,8 @@ Implementation inventory reviewed on December 9, 2026, for source version 2.2.0.
 | OpenCode | Manual | Registry entry and guidance only. No live quota request. |
 | DeepSeek | Manual | Registry entry and guidance only. No live quota request. |
 | Mistral | Manual | Registry entry and guidance only. No live quota request. |
+
+</div>
 
 ## Data and privacy
 
@@ -35,7 +49,7 @@ These links preserve the earlier research trail; they are not a claim of fresh e
 
 Before adding a live adapter, verify its supported source, authorization model, percentage semantics, reset behavior, and missing-data handling with synthetic fixtures. See the [roadmap](../development/roadmap.md).
 
-## Activation guard (3.0.2)
+## Activation guard
 
 Only implemented readers can be activated. Use Check connection after completing official sign-in or entering an OpenRouter management key. A successful read-only probe unlocks the tracking switch. Unsupported providers cannot be activated through the dashboard, flyout or a full settings write. Missing credentials/CLI disable tracking; network failures preserve a previously configured selection. Readiness probes never opt into Claude renewal. OpenRouter credits remain separate from five-hour and weekly quotas.
 
