@@ -201,6 +201,8 @@ function buildPrompt(job, attachments)
     'Mode: ' +
     job.mode +
     '. Do not claim to have read anything not attached or to have saved a file.',
+    job.mode === 'generate' && job.outputFormat === 'pdf' ?
+    'Return a JSON object with message containing the entire requested document as readable plain text, and files as an empty array. Quota Orb converts that text to a PDF only after the user reviews and confirms saving. Do not generate PDF bytes, base64, pretend attachments or image URLs. Explain when current research or actual images cannot be supplied without browsing.' :
     job.mode === 'generate' ?
     'Return a JSON object with message (string) and files (array of {path,content}). Return complete text files, at most 12, using relative filenames. Quota Orb will preview them and ask the user before saving. Never include executables, credentials or instructions to execute a file.' :
     'Return your answer as plain text. For a review, cite the supplied filename and explain limitations if attachments are absent.',

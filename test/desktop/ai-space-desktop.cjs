@@ -58,10 +58,17 @@ for (const id of ['codex', 'antigravity', 'claude'])
     id === 'claude' ? null : 'synthetic-client';
   if (id === 'antigravity')
     client.workspaceModels = async () => ['gemini-test-low'];
+  if (id === 'codex')
+    client.workspaceModels = async () => ['codex-test'];
   client.executeWorkspace = async (job, prompt) =>
   {
     calls++;
     lastPrompt = prompt;
+    if (job.prompt === 'Synthetic timeout') return {
+      result: '',
+      partial: true,
+      stopReason: 'timeout'
+    };
     return {
       result: job.mode === 'generate' ?
         JSON.stringify(
@@ -76,8 +83,7 @@ for (const id of ['codex', 'antigravity', 'claude'])
             path: 'styles.css',
             content: 'body { color: blue; }'
           }, ],
-        }) :
-        'Example review response',
+        }) : 'Example review response',
       partial: false,
     };
   };
@@ -87,10 +93,11 @@ dialog.showOpenDialog = async () => (
   canceled: false,
   filePaths: [fixture]
 });
-dialog.showSaveDialog = async () => (
+dialog.showSaveDialog = async (_window, options) => (
 {
   canceled: false,
-  filePath: path.join(output, 'report.md'),
+  filePath: path.join(output, options.filters?.[0]?.extensions.includes('pdf') ?
+    'document.pdf' : 'report.md'),
 });
 dialog.showMessageBox = async () =>
 {
@@ -196,7 +203,7 @@ app.whenReady().then(async () =>
       assert.equal(overflow, false, 'overflow ' + width);
       const spacing = await evaluate(
         "(()=>{const note=document.querySelector('.ai-storage-note');const layout=document.querySelector('.ai-layout');const heading=document.querySelector('.ai-heading');const badge=document.querySelector('.ai-private');return {gap:layout.getBoundingClientRect().top-note.getBoundingClientRect().bottom,headingGap:parseFloat(getComputedStyle(heading).gap),lineHeight:parseFloat(getComputedStyle(note).lineHeight)/parseFloat(getComputedStyle(note).fontSize),badgeInside:badge.getBoundingClientRect().right<=heading.getBoundingClientRect().right+1}})()"
-        );
+      );
       assert.ok(spacing.gap >= 16, 'storage note needs breathing room at ' + width);
       assert.ok(spacing.headingGap >= 16, 'heading spacing at ' + width);
       assert.ok(spacing.lineHeight >= 1.6, 'readable note at ' + width);
@@ -209,7 +216,7 @@ app.whenReady().then(async () =>
     await wait(300);
     await evaluate(
       "document.querySelector('.ai-limits').scrollIntoView({ block: 'center', behavior: 'instant' })"
-      );
+    );
     await wait(150);
     const limitClip = await evaluate(`(() => {
       const limits = document.querySelector('.ai-limits');
@@ -342,6 +349,78 @@ app.whenReady().then(async () =>
       (await evaluate("quotaOrb.jobsAction('state')")).jobs[0].id,
       ids[0],
     );
+    // Validate real Electron PDF rendering and the same dashboard IPC used by users.
+    const pdfPath = path.join(output, 'document.pdf');
+    if (fs.existsSync(pdfPath)) fs.unlinkSync(pdfPath);
+    const pdfSaved = await evaluate(
+      'quotaOrb.workspaceAction("pdf",{id:' + JSON.stringify(id) + '})',
+    );
+    assert.equal(pdfSaved.exported, true);
+    assert.equal(fs.readFileSync(pdfPath).subarray(0, 5).toString(), '%PDF-');
+    const originalPdf = fs.readFileSync(pdfPath);
+    const overwrite = await evaluate(
+      'quotaOrb.workspaceAction("pdf",{id:' + JSON.stringify(id) + '})',
+    );
+    assert.ok(overwrite.error);
+    assert.deepEqual(fs.readFileSync(pdfPath), originalPdf);
+    assert.equal(await widget.webContents.executeJavaScript(
+      'quotaOrb.workspaceAction("pdf",{id:' + JSON.stringify(id) + '})'), null);
+
+    await evaluate(`(() => {
+      const time = document.querySelector('#job-timeout');
+      time.value = '130';
+      time.dispatchEvent(new Event('input'));
+    })()`);
+    assert.match(await evaluate("document.querySelector('#ai-limit-note').textContent"),
+      /130/);
+    assert.doesNotMatch(await evaluate(
+      "document.querySelector('#ai-limit-note').textContent"), /120/);
+    await evaluate("document.querySelector('#ai-gate').click()");
+    assert.equal(await evaluate(
+      "document.querySelector('#job-minimum').disabled && document.querySelector('#ai-drop').disabled"
+    ), true);
+    await evaluate("document.querySelector('.ai-help-button').focus()");
+    assert.equal(await evaluate("document.querySelector('#help-time').hidden"), false);
+    await evaluate(
+      "document.querySelector('.ai-help-button').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"
+    );
+    assert.equal(await evaluate("document.querySelector('#help-time').hidden"), true);
+
+    const stoppedInput = {
+      ...generation,
+      provider: 'codex',
+      model: 'codex-test',
+      prompt: 'Synthetic timeout',
+      timeoutSeconds: 130
+    };
+    state = await evaluate('quotaOrb.workspaceAction("add",{job:' + JSON.stringify(
+      stoppedInput) + '})');
+    const stoppedId = state.jobs.at(-1).id;
+    await evaluate('quotaOrb.workspaceAction("approve",{id:' + JSON.stringify(stoppedId) +
+      '})');
+    for (let i = 0; i < 60; i++)
+    {
+      state = await evaluate("quotaOrb.jobsAction('state')");
+      if (state.jobs.find(job => job.id === stoppedId).status === 'partial') break;
+      await wait(80);
+    }
+    const stopped = state.jobs.find(job => job.id === stoppedId);
+    assert.equal(stopped.result, '');
+    assert.equal(stopped.stopReason, 'timeout');
+    assert.equal(stopped.model, 'codex-test');
+    await wait(100);
+    const cardSelector = '[data-job="' + stoppedId + '"]';
+    assert.match(await evaluate('document.querySelector(' + JSON.stringify(cardSelector) +
+      ').textContent'), /sin respuesta recibida/);
+    assert.equal(await evaluate('document.querySelector(' + JSON.stringify(cardSelector +
+      ' [data-export]') + ').disabled'), true);
+    assert.ok((await evaluate('quotaOrb.workspaceAction("pdf",{id:' + JSON.stringify(
+      stoppedId) + '})')).error);
+    await evaluate('document.querySelector(' + JSON.stringify(cardSelector +
+      ' [data-retry]') + ').click()');
+    assert.equal(await evaluate("document.querySelector('#job-prompt').value"),
+      'Synthetic timeout');
+    assert.equal(calls, 3, 'preparing another attempt never sends it');
     const initial = await evaluate('quotaOrb.getSettings()');
     await evaluate(
       'quotaOrb.saveSettings(' +
@@ -381,6 +460,12 @@ app.whenReady().then(async () =>
       followupContext: true,
       englishAndSpanish: true,
       widgetIPCRejected: true,
+      pdfRendered: true,
+      pdfOverwriteRejected: true,
+      emptyTimeoutExplained: true,
+      manualRetryOnly: true,
+      dynamicTimeExplanation: true,
+      keyboardTooltips: true,
     };
     fs.writeFileSync(
       path.join(output, 'result.json'),

@@ -2,8 +2,14 @@
 {
   'use strict';
   const bridge = window.quotaOrb;
+  document.addEventListener('pointerdown', event =>
+  {
+    for (const wrapper of document.querySelectorAll('.ai-help'))
+      if (!wrapper.contains(event.target)) wrapper.querySelector('[role=tooltip]').hidden =
+        true;
+  });
   let sharedPaths = new Set();
-  let selectedGeminiModel = '';
+  const selectedModels = {};
   let settings,
     state = {
       paused: true,
@@ -52,6 +58,7 @@
         'ai-gate',
         'ai-drop',
         'ai-model',
+        'ai-format',
       ])
     {
       const input = $(id);
@@ -111,18 +118,99 @@
       .join('');
     if (capabilities.some((item) => item.id === selected && item.available))
       $('ai-provider').value = selected;
-    const model = selectedGeminiModel || $('ai-model').value;
-    $('ai-model').innerHTML = (
-        capabilities.find((item) => item.id === 'antigravity')?.models || []
-      )
-      .map((name) => '<option>' + escape(name) + '</option>')
-      .join('');
-    const models =
-      capabilities.find((item) => item.id === 'antigravity')?.models || [];
-    $('ai-model').value = models.includes(model) ?
-      model :
-      models.find((name) => name.endsWith('-low')) || models[0] || '';
+
     paintMode();
+  }
+
+  function help(id, label, explanation)
+  {
+    return `<span class="ai-help"><button type="button" class="ai-help-button" aria-label="${escape(text('Help: ', 'Ayuda: ') + label)}" aria-describedby="help-${id}">?</button><span role="tooltip" class="ai-tooltip" id="help-${id}" hidden>${escape(explanation)}</span></span>`;
+  }
+
+  function bindHelp()
+  {
+    for (const wrapper of document.querySelectorAll('.ai-help'))
+    {
+      const button = wrapper.querySelector('button');
+      const tooltip = wrapper.querySelector('[role=tooltip]');
+      const hide = () =>
+      {
+        tooltip.hidden = true;
+      };
+      const show = () =>
+      {
+        tooltip.hidden = false;
+        tooltip.style.width = Math.min(320, innerWidth - 32) + 'px';
+        const box = button.getBoundingClientRect();
+        tooltip.style.left = Math.max(16, Math.min(box.left, innerWidth - tooltip.offsetWidth -
+          16)) + 'px';
+        tooltip.style.top = Math.max(8, box.bottom + 8 + tooltip.offsetHeight > innerHeight ?
+          box.top - tooltip.offsetHeight - 8 : box.bottom + 8) + 'px';
+      };
+      wrapper.onmouseenter = show;
+      wrapper.onmouseleave = hide;
+      button.onfocus = show;
+      button.onblur = hide;
+      button.onclick = show;
+      button.onkeydown = event =>
+      {
+        if (event.key === 'Escape')
+        {
+          hide();
+          event.preventDefault();
+        }
+      };
+    }
+  }
+
+  function paintModels()
+  {
+    const provider = $('ai-provider').value;
+    const models = capabilities.find(item => item.id === provider)?.models || [];
+    const previous = selectedModels[provider] || '';
+    $('ai-model-name').textContent = provider === 'codex' ? text('Codex model', 'Modelo Codex') :
+      text('Gemini model', 'Modelo Gemini');
+    $('ai-model-label').hidden = !['codex', 'antigravity'].includes(provider);
+    $('ai-model').innerHTML = (provider === 'codex' ?
+        `<option value="">${text('Official client default', 'Predeterminado del cliente oficial')}</option>` :
+        '') +
+      models.map(name => `<option value="${escape(name)}">${escape(name)}</option>`).join('');
+    $('ai-model').value = models.includes(previous) ? previous : provider === 'codex' ? '' :
+      models.find(name => name.endsWith('-low')) || models[0] || '';
+    selectedModels[provider] = $('ai-model').value;
+  }
+
+  function updateLimits()
+  {
+    const seconds = Number($('job-timeout').value);
+    $('ai-minutes').textContent = Number.isFinite(seconds) ? (seconds / 60).toFixed(1) + ' min' :
+      '';
+    $('ai-limit-note').textContent = text('The client stops after ',
+        'El cliente se detiene al llegar a ') + seconds +
+      text(
+        ' seconds. This does not guarantee a complete response or file. Only received text can be kept. The observed quota stop is approximate, not an exact token budget.',
+        ' segundos. Esto no garantiza una respuesta o archivo completo. Solo se puede conservar el texto recibido. El freno por cuota observada es aproximado; no es un presupuesto exacto de tokens.'
+      );
+    const enabled = $('ai-gate').checked;
+    $('job-minimum').disabled = !enabled;
+    $('ai-drop').disabled = !enabled;
+    if (!enabled) $('ai-drop').value = '0';
+  }
+
+  function stopExplanation(job)
+  {
+    const received = !!job.result?.trim();
+    const reason = job.stopReason === 'timeout' ? text('Time limit reached: ',
+        'Tiempo máximo alcanzado: ') + job.timeoutSeconds + ' s. ' :
+      job.stopReason === 'quota' ? text('Stopped after the observed quota drop. ',
+        'Detenida por la caída observada de cuota. ') : text('Task stopped. ',
+        'Tarea detenida. ');
+    return reason + (received ? text('Received text was preserved and may be incomplete.',
+        'Se conservó el texto recibido; puede estar incompleto.') :
+      text(
+        'The client sent no response text. There is no document to save. Prepare a shorter request or review the time limit; nothing is retried automatically.',
+        'El cliente no envió texto de respuesta. No hay documento para guardar. Prepara una solicitud más breve o revisa el tiempo máximo; no se reintenta automáticamente.'
+      ));
   }
 
   function mount(nextSettings)
@@ -164,14 +252,15 @@
         )
         .join('')}</div>
       <p class="ai-context ai-storage-note">${text('Messages, paths and responses are stored locally without encryption. Official clients may also retain their own history. Delete local records when no longer needed.', 'Los mensajes, rutas y respuestas se guardan localmente sin cifrar. Los clientes oficiales también pueden conservar su propio historial. Elimina los registros locales cuando ya no los necesites.')}</p><div class="ai-layout"><div class="ai-compose"><label>${text('Official provider', 'Proveedor oficial')}<select id="ai-provider"><option value="codex">Codex</option><option value="antigravity">Antigravity</option><option value="claude">Claude</option></select></label>
-      <label id="ai-model-label">${text('Gemini model', 'Modelo Gemini')}<select id="ai-model"></select></label><div class="ai-modes" role="group" aria-label="${text('Task type', 'Tipo de tarea')}">${['ask', 'review', 'generate'].map((mode) => `<button type="button" data-ai-mode="${mode}">${svg(mode)}${{ ask: text('Ask', 'Preguntar'), review: text('Review', 'Revisar'), generate: text('Create', 'Generar') }[mode]}</button>`).join('')}</div>
+      <label id="ai-model-label"><span id="ai-model-name">${text('Model', 'Modelo')}</span><select id="ai-model"></select></label><div class="ai-modes" role="group" aria-label="${text('Task type', 'Tipo de tarea')}">${['ask', 'review', 'generate'].map((mode) => `<button type="button" data-ai-mode="${mode}">${svg(mode)}${{ ask: text('Ask', 'Preguntar'), review: text('Review', 'Revisar'), generate: text('Generate', 'Generar') }[mode]}</button>`).join('')}</div>
       <select id="ai-mode" hidden><option value="ask">ask</option><option value="review">review</option><option value="generate">generate</option></select>
+      <label id="ai-format-label">${text('Output format', 'Formato de salida')}<select id="ai-format"><option value="text-files">${text('Text / code files', 'Archivos de texto / código')}</option><option value="pdf">${text('Text document (PDF)', 'Documento de texto (PDF)')}</option></select><small>${text('PDF is created locally from the received answer after review and save confirmation. No web research or image downloads.', 'El PDF se crea localmente con la respuesta recibida tras revisarla y confirmar el guardado. Sin investigación web ni descarga de imágenes.')}</small></label>
       <label>${text('Task title', 'Título de la tarea')}<input id="job-title" maxlength="100" placeholder="${text('My next idea', 'Mi próxima idea')}"></label>
       <label>${text('Your message', 'Tu mensaje')}<textarea id="job-prompt" rows="7" maxlength="12000" placeholder="${text('What would you like to do?', '¿Qué quieres hacer?')}"></textarea></label>
       <div class="ai-examples">${['ask', 'review', 'generate'].map((mode) => `<button data-example="${mode}" type="button">${text('Example: ', 'Ejemplo: ') + { ask: text('explain', 'explicar'), review: text('find errors', 'buscar errores'), generate: text('HTML + CSS', 'HTML + CSS') }[mode]}</button>`).join('')}</div>
       <p id="ai-context" class="ai-context"></p>
       <details class="ai-permissions" open><summary>${text('Files and permissions', 'Archivos y permisos')}</summary><label class="check"><input type="checkbox" id="ai-read">${text('Share selected text files with this provider', 'Compartir archivos de texto seleccionados con este proveedor')}</label><button id="job-folder">${text('Choose folder', 'Elegir carpeta')}</button><p id="job-folder-label"></p><div id="ai-files"></div><label class="check"><input type="checkbox" id="ai-create">${text('Allow saving generated file proposals after another confirmation', 'Permitir guardar propuestas generadas tras otra confirmación')}</label><small>${text('No shell access. No edits to existing files. Up to 30 text files; 32 KiB each and 128 KiB total. Hidden folders and sensitive filenames are excluded. Check the selection yourself.', 'Sin acceso a terminal. No se editan archivos existentes. Hasta 30 archivos de texto, 32 KiB cada uno y 128 KiB en total. Se excluyen carpetas ocultas y nombres sensibles. Revisa tú también la selección.')}</small></details>
-      <details class="ai-limits" open><summary>${text('Time and quota', 'Tiempo y cuota')}</summary><div class="workspace-grid"><label>${text('Time limit (seconds)', 'Tiempo máximo (segundos)')}<input id="job-timeout" type="number" min="30" max="600" value="120"><small id="ai-minutes"></small></label><label>${text('Minimum remaining quota (%)', 'Cuota restante mínima (%)')}<input id="job-minimum" type="number" min="15" max="100" value="30"></label></div><label class="check"><input id="ai-gate" type="checkbox" checked>${text('Wait for a fresh official quota observation before starting', 'Esperar una observación oficial reciente antes de iniciar')}</label><label>${text('Observed quota drop stop (0 = off)', 'Freno por caída observada de cuota (0 = apagado)')}<input id="ai-drop" type="number" min="0" max="20" step="1" value="0"></label><p>${text('A 120 s limit stops the client after two minutes and preserves any received text. A 1% observed-drop stop is approximate: refresh delays, other activity and in-flight usage can exceed it. This is not an exact token budget.', 'Un límite de 120 s detiene el cliente a los dos minutos y conserva el texto recibido. Un freno del 1% observado es aproximado: las consultas tardan, otras tareas consumen y el trabajo en curso puede superarlo. No es un presupuesto exacto de tokens.')}</p></details>
+      <details class="ai-limits" open><summary>${text('Time and quota', 'Tiempo y cuota')}</summary><div class="workspace-grid"><label><span>${text('Time limit (seconds)', 'Tiempo máximo (segundos)')} ${help('time', text('Time limit', 'Tiempo máximo'), text('Stops the official client after the configured duration (30–600 seconds). Waiting for quota happens before execution. A timeout can occur before any answer arrives; it does not guarantee a finished file.', 'Detiene el cliente oficial tras el tiempo configurado (30–600 segundos). La espera de cuota ocurre antes de ejecutar. El tiempo puede agotarse antes de recibir respuesta; no garantiza un archivo terminado.'))}</span><input id="job-timeout" type="number" min="30" max="600" value="120"><small id="ai-minutes"></small></label><label><span>${text('Minimum remaining quota (%)', 'Cuota restante mínima (%)')} ${help('minimum', text('Minimum remaining quota', 'Cuota restante mínima'), text('A start condition, not a spending budget. With 15, the task waits until at least 15% remains. Codex uses the official five-hour window; other providers use their reported window.', 'Es una condición para empezar, no un presupuesto de gasto. Con 15, la tarea espera a que quede al menos 15 %. Codex usa la ventana oficial de cinco horas; los otros proveedores usan su ventana informada.'))}</span><input id="job-minimum" type="number" min="15" max="100" value="30"></label></div><label class="check"><input id="ai-gate" type="checkbox" checked><span>${text('Check fresh official quota before starting', 'Comprobar cuota oficial reciente antes de iniciar')} ${help('gate', text('Fresh quota check', 'Comprobación de cuota reciente'), text('Waits for an official observation from the last 60 seconds that satisfies the minimum. Missing or stale data keeps the task waiting. Turning this off allows execution without checking remaining quota; usage is still charged by the provider.', 'Espera una lectura oficial de los últimos 60 segundos que cumpla el mínimo. Si falta o está obsoleta, la tarea espera. Desactivarlo permite ejecutar sin comprobar la cuota restante; el proveedor sigue contabilizando el uso.'))}</span></label><label><span>${text('Stop after observed quota drop (points; 0 = off)', 'Detener tras caída observada de cuota (puntos; 0 = apagado)')} ${help('drop', text('Observed quota drop', 'Caída observada de cuota'), text('With 2, requests stopping after official readings in the same reset cycle fall from 80% to 78%. Requires the fresh-quota check. Refresh delays, other tasks and in-flight work can exceed this target; it is not an exact token cap.', 'Con 2, solicita detener al observar que la cuota del mismo ciclo baja, por ejemplo, de 80 % a 78 %. Requiere comprobar cuota reciente. El retraso de consultas, otras tareas y trabajo en curso pueden superar ese valor; no es un límite exacto de tokens.'))}</span><input id="ai-drop" type="number" min="0" max="20" step="1" value="0"></label><p id="ai-limit-note"></p></details>
       <div class="actions"><button id="job-preview">${text('Preview', 'Vista previa')}</button><button id="job-add" class="primary">${svg('send')}${text('Prepare task', 'Preparar tarea')}</button><button id="ai-new">${text('New conversation', 'Nueva conversación')}</button></div><pre id="ai-preview" hidden></pre><p id="ai-feedback" role="status"></p></div>
       <div class="ai-conversations"><div class="ai-history-heading"><div><h3>${text('Conversations and tasks', 'Conversaciones y tareas')}</h3><p>${text('Drag cards to set pending-task order. Nothing sends without confirmation.', 'Arrastra tarjetas para ordenar tareas pendientes. Nada se envía sin confirmación.')}</p></div><button id="job-pause">${text('Pause starts', 'Pausar inicios')}</button></div><p id="job-status" role="status"></p><div id="ai-activity"></div><div id="job-list"></div></div></div>`;
     for (const [id, value] of Object.entries(saved))
@@ -188,7 +277,7 @@
       };
     $('ai-model').onchange = () =>
     {
-      selectedGeminiModel = $('ai-model').value;
+      selectedModels[$('ai-provider').value] = $('ai-model').value;
     };
     $('ai-provider').onchange = () =>
     {
@@ -196,12 +285,11 @@
       paintMode();
     };
     $('ai-create').onchange = paintMode;
-    $('job-timeout').oninput = () =>
-    {
-      $('ai-minutes').textContent =
-        (Number($('job-timeout').value) / 60).toFixed(1) + ' min';
-    };
-    $('job-timeout').oninput();
+    $('job-timeout').oninput = updateLimits;
+    $('ai-gate').onchange = updateLimits;
+    $('ai-format').onchange = paintMode;
+    updateLimits();
+    bindHelp();
     for (const button of document.querySelectorAll('[data-example]'))
       button.onclick = () =>
       {
@@ -250,6 +338,8 @@
     };
     $('job-add').onclick = async () =>
     {
+      if (!$('job-timeout').reportValidity() || !$('job-minimum').reportValidity() || !$(
+          'ai-drop').reportValidity()) return;
       const next = await bridge.workspaceAction('add',
       {
         job: readForm()
@@ -304,8 +394,9 @@
     return {
       workspace: true,
       provider: $('ai-provider').value,
-      model: $('ai-provider').value === 'antigravity' ? $('ai-model').value : '',
+      model: ['codex', 'antigravity'].includes($('ai-provider').value) ? $('ai-model').value : '',
       mode: $('ai-mode').value,
+      outputFormat: $('ai-mode').value === 'generate' ? $('ai-format').value : 'text-files',
       title: $('job-title').value || $('job-prompt').value.slice(0, 60),
       prompt: $('job-prompt').value,
       minimum: Number($('job-minimum').value),
@@ -360,7 +451,8 @@
         'aria-pressed',
         String(button.dataset.aiMode === $('ai-mode').value),
       );
-    $('ai-model-label').hidden = $('ai-provider').value !== 'antigravity';
+    paintModels();
+    $('ai-format-label').hidden = $('ai-mode').value !== 'generate';
     $('ai-create').disabled = $('ai-mode').value !== 'generate';
     if ($('ai-create').disabled) $('ai-create').checked = false;
     $('ai-context').textContent = parentId ?
@@ -457,7 +549,7 @@
       {
         const files =
           job.mode === 'generate' ? proposal(job.result || '') : null;
-        return `<article class="job-card ai-task" data-job="${escape(job.id)}" draggable="${!state.active}"><div class="ai-task-heading"><span class="ai-task-provider">${escape(job.provider || 'codex')}</span><time>${new Date(job.createdAt).toLocaleDateString(settings.behavior.language)}</time><span aria-hidden="true">⠿</span></div><strong>${escape(job.title)}</strong><p>${escape(states[job.status] || job.status)} · ${job.workspace && !job.requireQuota ? text('No quota gate', 'Sin espera de cuota') : text('Minimum ', 'Mínimo ') + job.minimum + '%'}</p>${job.quotaBefore ? `<p class="ai-context">${text('Observed quota: ', 'Cuota observada: ') + percent(job.quotaBefore.remaining) + '% → ' + (job.quotaAfter ? percent(job.quotaAfter.remaining) + '%' : text('pending', 'pendiente'))}. ${text('Shared account activity; not exact task cost.', 'Actividad de la cuenta compartida; no es el coste exacto de la tarea.')}</p>` : ''}<details><summary>${text('Your message', 'Tu mensaje')}</summary><pre>${escape(job.prompt)}</pre></details>${job.result ? `<div class="ai-answer"><span>${text('Assistant', 'Asistente')}</span><pre>${escape(files ? files.message : job.result)}</pre></div>` : ''}${job.partial ? `<p class="ai-warning">${text('Stopped: ', 'Detenida: ') + escape(job.stopReason || '')}. ${text('Only received output is preserved; there may be no complete file.', 'Se conserva solo lo recibido; puede no haber un archivo completo.')}</p>` : ''}${files ? files.files.map((file) => `<details class="ai-file-proposal"><summary>${svg('generate')}${escape(file.path)}</summary><pre>${escape(file.content)}</pre></details>`).join('') : ''}<div class="actions">${['queued', 'waiting'].includes(job.status) ? `<button data-send="${escape(job.id)}" class="primary">${text('Confirm and send', 'Confirmar y enviar')}</button>` : ''}${['queued', 'waiting', 'running'].includes(job.status) ? `<button data-cancel="${escape(job.id)}">${text('Cancel', 'Cancelar')}</button>` : `<button data-export="${escape(job.id)}">Markdown</button><button data-remove="${escape(job.id)}">${text('Delete local record', 'Eliminar registro local')}</button>`}${job.workspace && job.result ? `<button data-follow="${escape(job.id)}">${text('Follow up', 'Continuar conversación')}</button>` : ''}${files?.files.length && job.allowCreate ? `<button data-create="${escape(job.id)}">${text('Create proposed files…', 'Crear archivos propuestos…')}</button>` : ''}<button data-up="${escape(job.id)}" aria-label="${text('Move up', 'Subir')}">↑</button><button data-down="${escape(job.id)}" aria-label="${text('Move down', 'Bajar')}">↓</button></div></article>`;
+        return `<article class="job-card ai-task" data-job="${escape(job.id)}" draggable="${!state.active}"><div class="ai-task-heading"><span class="ai-task-provider">${escape(job.provider || 'codex')}</span><time>${new Date(job.createdAt).toLocaleDateString(settings.behavior.language)}</time><span aria-hidden="true">⠿</span></div><strong>${escape(job.title)}</strong><p>${escape(job.partial && !job.result?.trim() ? text('Stopped — no response received', 'Detenida — sin respuesta recibida') : states[job.status] || job.status)} · ${job.workspace && !job.requireQuota ? text('No quota gate', 'Sin espera de cuota') : text('Minimum ', 'Mínimo ') + job.minimum + '%'}</p>${job.quotaBefore ? `<p class="ai-context">${text('Observed quota: ', 'Cuota observada: ') + percent(job.quotaBefore.remaining) + '% → ' + (job.quotaAfter ? percent(job.quotaAfter.remaining) + '%' : text('pending', 'pendiente'))}. ${text('Shared account activity; not exact task cost.', 'Actividad de la cuenta compartida; no es el coste exacto de la tarea.')}</p>` : ''}<details><summary>${text('Your message', 'Tu mensaje')}</summary><pre>${escape(job.prompt)}</pre></details>${job.result ? `<div class="ai-answer"><span>${text('Assistant', 'Asistente')}</span><pre>${escape(files ? files.message : job.result)}</pre></div>` : ''}${job.partial ? `<p class="ai-warning">${escape(stopExplanation(job))}</p>` : ''}${files ? files.files.map((file) => `<details class="ai-file-proposal"><summary>${svg('generate')}${escape(file.path)}</summary><pre>${escape(file.content)}</pre></details>`).join('') : ''}<div class="actions">${['queued', 'waiting'].includes(job.status) ? `<button data-send="${escape(job.id)}" class="primary">${text('Confirm and send', 'Confirmar y enviar')}</button>` : ''}${['queued', 'waiting', 'running'].includes(job.status) ? `<button data-cancel="${escape(job.id)}">${text('Cancel', 'Cancelar')}</button>` : `<button data-export="${escape(job.id)}" ${!job.result?.trim() ? 'disabled' : ''}>Markdown</button><button data-remove="${escape(job.id)}">${text('Delete local record', 'Eliminar registro local')}</button>`}${job.workspace && job.result ? `<button data-follow="${escape(job.id)}">${text('Follow up', 'Continuar conversación')}</button>` : ''}${job.workspace && job.mode === 'generate' && job.allowCreate && job.result?.trim() && ['completed', 'partial'].includes(job.status) ? `<button data-pdf="${escape(job.id)}">${text('Review and save PDF', 'Revisar y guardar PDF')}</button>` : ''}${['partial', 'failed', 'interrupted'].includes(job.status) ? `<button data-retry="${escape(job.id)}">${text('Prepare again', 'Preparar de nuevo')}</button>` : ''}${files?.files.length && job.allowCreate ? `<button data-create="${escape(job.id)}">${text('Create proposed files…', 'Crear archivos propuestos…')}</button>` : ''}<button data-up="${escape(job.id)}" aria-label="${text('Move up', 'Subir')}">↑</button><button data-down="${escape(job.id)}" aria-label="${text('Move down', 'Bajar')}">↓</button></div></article>`;
       })
       .join('') ||
       `<div class="ai-empty">${svg('ask')}<h3>${text('Your next idea starts here', 'Tu próxima idea empieza aquí')}</h3><p>${text('Try an example, choose a provider and prepare a task.', 'Prueba un ejemplo, elige un proveedor y prepara una tarea.')}</p></div>`;
@@ -512,6 +604,50 @@
         $('ai-read').checked = false;
         paintMode();
         paintFiles();
+        $('job-prompt').focus();
+      };
+    for (const button of document.querySelectorAll('[data-pdf]'))
+      button.onclick = async () =>
+      {
+        button.disabled = true;
+        try
+        {
+          const next = await bridge.workspaceAction('pdf',
+          {
+            id: button.dataset.pdf
+          });
+          showMessage(next?.error || (next?.exported ? text('PDF saved.', 'PDF guardado.') :
+            text('PDF export cancelled.', 'Exportación PDF cancelada.')));
+        }
+        finally
+        {
+          button.disabled = false;
+        }
+      };
+    for (const button of document.querySelectorAll('[data-retry]'))
+      button.onclick = () =>
+      {
+        const job = state.jobs.find(item => item.id === button.dataset.retry);
+        parentId = null;
+        selection = null;
+        sharedPaths.clear();
+        $('ai-provider').value = job.provider || 'codex';
+        selectedModels[job.provider] = job.model || '';
+        $('ai-mode').value = job.mode || 'ask';
+        $('ai-format').value = job.outputFormat || 'text-files';
+        $('job-title').value = job.title;
+        $('job-prompt').value = job.prompt;
+        $('job-timeout').value = job.timeoutSeconds;
+        $('job-minimum').value = job.minimum;
+        $('ai-gate').checked = job.requireQuota !== false;
+        $('ai-drop').value = job.maximumDrop || 0;
+        $('ai-read').checked = false;
+        $('ai-create').checked = !!job.allowCreate;
+        paintMode();
+        paintFiles();
+        updateLimits();
+        showMessage(text('Draft restored. Review time and permissions; nothing was sent.',
+          'Borrador recuperado. Revisa tiempo y permisos; no se ha enviado nada.'));
         $('job-prompt').focus();
       };
     for (const button of document.querySelectorAll('[data-create]'))

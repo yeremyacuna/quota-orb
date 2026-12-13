@@ -163,25 +163,24 @@ function createJobQueue(
       createdAt: now(),
       result: '',
       ...(input.workspace ?
-        {
-          workspace: true,
-          provider: ['codex', 'antigravity', 'claude'].includes(input.provider) ?
-            input.provider :
-            'codex',
-          mode: ['ask', 'review', 'generate'].includes(input.mode) ?
-            input.mode :
-            'ask',
-          model: String(input.model || '').slice(0, 100),
-          language: input.language === 'es' ? 'es' : 'en',
-          readFiles: !!input.readFiles,
-          allowCreate: !!input.allowCreate,
-          requireQuota: input.requireQuota !== false,
-          maximumDrop: Math.max(0, Math.min(20, Number(input.maximumDrop) || 0)),
-          inputFiles: (input.inputFiles || []).slice(0, 30),
-          context: (input.context || []).slice(-4),
-          parentId: input.parentId || null,
-        } :
-        {}),
+      {
+        workspace: true,
+        provider: ['codex', 'antigravity', 'claude'].includes(input.provider) ?
+          input.provider : 'codex',
+        mode: ['ask', 'review', 'generate'].includes(input.mode) ?
+          input.mode : 'ask',
+        model: String(input.model || '').slice(0, 100),
+        outputFormat: input.outputFormat === 'pdf' ? 'pdf' : 'text-files',
+        language: input.language === 'es' ? 'es' : 'en',
+        readFiles: !!input.readFiles,
+        allowCreate: !!input.allowCreate,
+        requireQuota: input.requireQuota !== false,
+        maximumDrop: Math.max(0, Math.min(20, Number(input.maximumDrop) || 0)),
+        inputFiles: (input.inputFiles || []).slice(0, 30),
+        context: (input.context || []).slice(-4),
+        parentId: input.parentId || null,
+      } :
+      {}),
     };
     jobs.push(job);
     save();
@@ -284,7 +283,7 @@ function createJobQueue(
       controller = null;
       requireObservationAfter = now();
       if (!automatic) paused =
-      true; // Automatic batches still require a new official observation.
+        true; // Automatic batches still require a new official observation.
       save();
     }
   }

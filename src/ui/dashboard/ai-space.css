@@ -231,6 +231,49 @@
 .ai-warning {
   color: #ffc96b;
 }
+
+.ai-help
+{
+  display: inline-block;
+  vertical-align: middle;
+}
+.ai-help-button
+{
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+}
+.ai-tooltip
+{
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--qo-line, #62788a);
+  border-radius: 10px;
+  background: var(--app-surface, #111c29);
+  color: var(--qo-text, #f8fafc);
+  box-shadow: 0 8px 28px #0007;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.6;
+  white-space: normal;
+}
+.ai-tooltip[hidden]
+{
+  display: none;
+}
+#ai-format-label small
+{
+  color: var(--qo-muted);
+  line-height: 1.6;
+}
 @media (max-width: 1150px) {
   .ai-layout {
     grid-template-columns: 1fr;

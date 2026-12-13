@@ -26,6 +26,57 @@ function fakeClient(onInput)
     return child;
   };
 }
+
+test(
+  'Codex keeps received agent-message updates on timeout without exposing reasoning or duplicating items',
+  async () =>
+  {
+    const result = await runTextClient(
+      {
+        executable: 'fake',
+        args: [],
+        cwd: 'fixture',
+        prompt: 'hello',
+        signal: new AbortController().signal,
+        timeoutSeconds: 0.02,
+        outputFile: 'missing-synthetic-output',
+        jsonEvents: true
+      },
+      fakeClient(child =>
+      {
+        for (const event of [
+          {
+            type: 'item.updated',
+            item:
+            {
+              id: 'reason',
+              type: 'reasoning',
+              text: 'Private reasoning'
+            }
+          },
+          {
+            type: 'item.updated',
+            item:
+            {
+              id: 'answer',
+              type: 'agent_message',
+              text: 'Part'
+            }
+          },
+          {
+            type: 'item.updated',
+            item:
+            {
+              id: 'answer',
+              type: 'agent_message',
+              text: 'Partial document'
+            }
+          }, ]) child.stdout.write(JSON.stringify(event) + '\n');
+      }));
+    assert.equal(result.result, 'Partial document');
+    assert.equal(result.stopReason, 'timeout');
+    assert.equal(result.partial, true);
+  });
 test("timeout preserves received text and cancellation does not invent output", async () =>
 {
   const result = await runTextClient(
@@ -93,7 +144,7 @@ test("UTF-8 and Codex event output retain only assistant text", async () =>
 });
 
 test("Antigravity keeps assistant deltas on timeout and structured result on completion",
-async () =>
+  async () =>
   {
     const options = {
       executable: "fake",
@@ -167,7 +218,7 @@ async () =>
   });
 
 test("client errors without an assistant answer fail rather than appear as a partial success",
-async () =>
+  async () =>
   {
     await assert.rejects(
       runTextClient(
@@ -190,7 +241,7 @@ async () =>
   });
 
 test("Antigravity adapter uses stdin events without treating the next flag as a print prompt",
-async (t) =>
+  async (t) =>
   {
     const fs = require("node:fs"),
       path = require("node:path"),

@@ -171,10 +171,8 @@ async function setupExecutables()
   return {
     codex: await codexProvider.resolveExecutable(),
     claude: found.status === 0 ?
-      found.stdout.trim().split(/\r?\n/)[0] :
-      fs.existsSync(native) ?
-      native :
-      null,
+      found.stdout.trim().split(/\r?\n/)[0] : fs.existsSync(native) ?
+      native : null,
     antigravity: antigravityProvider.resolveExecutable(),
   };
 }
@@ -596,8 +594,7 @@ function registerIpc()
             id,
             available: !!(await client.workspaceExecutable()),
             models: client.workspaceModels ?
-              await client.workspaceModels() :
-              [],
+              await client.workspaceModels() : [],
           })),
         );
       }
@@ -673,6 +670,12 @@ function registerIpc()
                 'Los archivos seleccionados superan 128 KiB.',
               ),
             };
+          if (input.provider === 'codex' && input.model &&
+            !(await aiClients.codex.workspaceModels()).includes(input.model))
+            return {
+              error: words('Select an available Codex model or the client default.',
+                'Elige un modelo Codex disponible o el predeterminado del cliente.')
+            };
           if (!inputFiles.length)
             return {
               error: words(
@@ -690,19 +693,17 @@ function registerIpc()
             job.provider === input.provider &&
             job.result,
           );
-        const context = parent ?
-          [
-            ...(parent.context || []),
-            {
-              role: 'user',
-              text: parent.prompt.slice(0, 8000)
-            },
-            {
-              role: 'assistant',
-              text: parent.result.slice(0, 8000)
-            },
-          ].slice(-4) :
-          [];
+        const context = parent ? [
+          ...(parent.context || []),
+          {
+            role: 'user',
+            text: parent.prompt.slice(0, 8000)
+          },
+          {
+            role: 'assistant',
+            text: parent.result.slice(0, 8000)
+          },
+        ].slice(-4) : [];
         return jobQueue.add(
         {
           ...input,
@@ -759,6 +760,10 @@ function registerIpc()
             ' · ' +
             (job.model || 'default') +
             '\n' +
+            words('Output format: ', 'Formato de salida: ') +
+            (job.mode === 'generate' && job.outputFormat === 'pdf' ? 'PDF' :
+              words('Text / code', 'Texto / codigo')) +
+            '\n' +
             words('Shared files: ', 'Archivos compartidos: ') +
             (job.readFiles ?
               job.inputFiles
@@ -804,6 +809,64 @@ function registerIpc()
           {});
         }
         return jobQueue.state();
+      }
+      if (request.action === 'pdf')
+      {
+        const job = jobQueue.state().jobs.find(item => item.id === request.id && item
+          .workspace &&
+          item.mode === 'generate' && item.allowCreate && ['completed', 'partial'].includes(
+            item.status));
+        if (!job || !job.result?.trim())
+          return {
+            error: words('There is no received response to save as PDF.',
+              'No hay respuesta recibida para guardar como PDF.')
+          };
+        const choice = await dialog.showSaveDialog(dashboard,
+        {
+          title: words('Save response as PDF', 'Guardar respuesta como PDF'),
+          defaultPath: 'QuotaOrb-' + job.id + '.pdf',
+          filters: [
+          {
+            name: 'PDF',
+            extensions: ['pdf']
+          }],
+        });
+        if (choice.canceled || !choice.filePath) return {
+          exported: false
+        };
+        if (path.extname(choice.filePath).toLowerCase() !== '.pdf' || fs.existsSync(choice
+            .filePath))
+          return {
+            error: words(
+              'Choose a new filename ending in .pdf. Existing files are not overwritten.',
+              'Elige un nombre nuevo terminado en .pdf. No se sobrescriben archivos existentes.'
+            )
+          };
+        const answer = await dialog.showMessageBox(dashboard,
+        {
+          type: 'question',
+          defaultId: 0,
+          cancelId: 0,
+          buttons: [words('Cancel', 'Cancelar'), words('Save PDF', 'Guardar PDF')],
+          message: words('Save the received response as a text PDF?',
+            '¿Guardar la respuesta recibida como PDF de texto?'),
+          detail: words('Review the response before saving. No images are downloaded. ',
+              'Revisa la respuesta antes de guardar. No se descargan imágenes. ') +
+            (job.partial ? words('This response is incomplete.\n',
+              'Esta respuesta está incompleta.\n') : '\n') + choice.filePath,
+        });
+        if (answer.response !== 1) return {
+          exported: false
+        };
+        const bytes = await require('./workspace-pdf').renderJobPdf(job);
+        fs.writeFileSync(choice.filePath, bytes,
+        {
+          flag: 'wx',
+          mode: 0o600
+        });
+        return {
+          exported: true
+        };
       }
       if (request.action === 'create')
       {
@@ -1024,8 +1087,7 @@ function registerIpc()
     }
   });
   ipcMain.handle('providers:state', (event) => ['dashboard', 'flyout'].includes(senderRole(event)) ?
-    activationGuard.state() :
-    [],
+    activationGuard.state() : [],
   );
   ipcMain.handle('providers:check', async (event, id) =>
   {
@@ -1395,8 +1457,7 @@ if (primary)
           aiFiles.buildPrompt(job, aiFiles.snapshotInputs(job)),
           signal,
           stateDir,
-        ) :
-        codexProvider.executeReview(job, signal, stateDir),
+        ) : codexProvider.executeReview(job, signal, stateDir),
       changed: (state) =>
       {
         if (dashboard && !dashboard.isDestroyed())

@@ -104,20 +104,23 @@ function runTextClient(
       else if (!jsonEvents && !eventFormat) answer = output;
       if (jsonEvents && !answer)
       {
+        const messages = new Map();
+        let anonymous = 0;
         for (const line of output.split(/\r?\n/))
         {
           try
           {
             const event = JSON.parse(line);
             if (
-              event.type === "item.completed" &&
-              event.item?.type === "agent_message"
+              ["item.updated", "item.completed"].includes(event.type) &&
+              event.item?.type === "agent_message" && typeof event.item.text === "string"
             )
-              answer += event.item.text + "\n";
+              messages.set(event.item.id || 'anonymous-' + anonymous++, event.item.text);
           }
           catch
           {}
         }
+        answer = [...messages.values()].join('\n');
       }
       if (eventFormat === "antigravity")
       {

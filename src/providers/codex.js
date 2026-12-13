@@ -139,7 +139,7 @@ function readTail(file, bytes = TAIL_BYTES)
     fs.readSync(fd, buf, 0, buf.length, start);
     let text = buf.toString('utf8');
     if (start > 0) text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) :
-    ''; // drop partial first line
+      ''; // drop partial first line
     return text;
   }
   catch
@@ -266,8 +266,7 @@ function getCodexUsage(nowMs = Date.now(), staleMinutes = 30)
     return {
       ...weekly,
       status: [weekly, fiveHour].some((window) => window.status === 'ok') ?
-        'ok' :
-        'expired',
+        'ok' : 'expired',
       weekly,
       fiveHour,
       updatedAt: newest.observedAt,
@@ -295,11 +294,20 @@ let nextCheck = 0;
 let lastLiveCheck = 0;
 let liveFailed = false;
 
-function resolveExecutable()
+async function resolveExecutable()
 {
   if (process.env.QUOTA_ORB_CODEX_EXECUTABLE)
     return Promise.resolve(process.env.QUOTA_ORB_CODEX_EXECUTABLE);
   if (process.platform !== 'win32') return Promise.resolve('codex');
+  if (executablePromise)
+  {
+    const previousDiscovery = executablePromise;
+    const cachedExecutable = await previousDiscovery;
+    if (cachedExecutable && fs.existsSync(cachedExecutable)) return cachedExecutable;
+    // Official app updates can remove the versioned executable while Quota Orb stays open.
+    // Keep discovery shared when another caller has already started resolving its replacement.
+    if (executablePromise === previousDiscovery) executablePromise = undefined;
+  }
   if (!executablePromise)
   {
     executablePromise = new Promise((resolve) =>
@@ -339,7 +347,10 @@ function resolveExecutable()
   return executablePromise;
 }
 
-function readAccountLimits(executable, spawnProcess = spawn, timeoutMs = 20000)
+function readAccountLimits(executable, spawnProcess = spawn, timeoutMs = 20000,
+  request = {
+    method: 'account/rateLimits/read'
+  })
 {
   return new Promise((resolve, reject) =>
   {
@@ -418,7 +429,7 @@ function readAccountLimits(executable, spawnProcess = spawn, timeoutMs = 20000)
           send(
           {
             id: 2,
-            method: 'account/rateLimits/read'
+            ...request
           });
         }
         else if (message.id === 2 && initialized)
@@ -472,8 +483,7 @@ function normalizeLimits(result, observedAt = Date.now(), now = Date.now())
     return null;
   return {
     status: [weekly, fiveHour].some((window) => window.status === 'ok') ?
-      'ok' :
-      'expired',
+      'ok' : 'expired',
     weekly,
     fiveHour,
     updatedAt: observedAt,
@@ -695,6 +705,56 @@ module.exports = {
 
 // Text-only tasks receive explicit snapshots; shell, integrations and edits stay disabled.
 module.exports.workspaceExecutable = resolveExecutable;
+let workspaceModelsCache;
+module.exports.workspaceModels = async function()
+{
+  if (process.env.QUOTA_ORB_DEMO === '1') return [];
+  const executable = await resolveExecutable();
+  if (!executable) return [];
+  if (workspaceModelsCache?.executable === executable && Date.now() - workspaceModelsCache.at <
+    900000)
+    return workspaceModelsCache.models;
+  try
+  {
+    const models = new Set();
+    let cursor = null;
+    for (let page = 0; page < 5; page++)
+    {
+      const result = await readAccountLimits(executable, spawn, 10000,
+      {
+        method: 'model/list',
+        params:
+        {
+          limit: 100,
+          includeHidden: false,
+          ...(cursor ?
+          {
+            cursor
+          } :
+          {})
+        },
+      });
+      for (const entry of result?.data || [])
+      {
+        if (!entry.hidden && typeof entry.model === 'string' &&
+          /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(entry.model))
+          models.add(entry.model);
+      }
+      if (!result?.nextCursor || result.nextCursor === cursor) break;
+      cursor = result.nextCursor;
+    }
+    workspaceModelsCache = {
+      executable,
+      at: Date.now(),
+      models: [...models]
+    };
+    return workspaceModelsCache.models;
+  }
+  catch
+  {
+    return [];
+  }
+};
 module.exports.executeWorkspace = async function(job, prompt, signal, directory)
 {
   const executable = await resolveExecutable();
@@ -716,6 +776,7 @@ module.exports.executeWorkspace = async function(job, prompt, signal, directory)
       jsonEvents: true,
       args: [
         'exec',
+        ...(job.model ? ['--model', job.model] : []),
         '--sandbox',
         'read-only',
         '--ignore-user-config',
