@@ -100,6 +100,38 @@ app.whenReady().then(async () => {
       ),
       true,
     );
+    const limitLayouts = [];
+    async function verifyLimitLayout(width, language)
+    {
+      const geometry = await evaluate(`(() => {
+        const rect = (selector) => {
+          const box = document.querySelector(selector).getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, height: box.height };
+        };
+        return {
+          timeout: rect('#job-timeout'),
+          minimum: rect('#job-minimum'),
+          hint: rect('#ai-minutes'),
+          labels: [...document.querySelectorAll('.ai-limits .workspace-grid > label')].map(label => label.getBoundingClientRect().top),
+          overflow: document.documentElement.scrollWidth > innerWidth
+        };
+      })()`);
+      const { timeout, minimum, hint } = geometry;
+      const sideBySide = Math.abs(geometry.labels[0] - geometry.labels[1]) < 1;
+      if (sideBySide)
+      {
+        assert.ok(Math.abs(timeout.top - minimum.top) < 1, 'aligned quota inputs ' + width + language);
+      }
+      else
+      {
+        assert.ok(minimum.top > hint.bottom, 'stacked fields have separate rows ' + width + language);
+      }
+      assert.equal(timeout.height, 38);
+      assert.equal(minimum.height, 38);
+      assert.ok(hint.top >= timeout.bottom + 4, 'hint has its own space');
+      assert.equal(geometry.overflow, false);
+      limitLayouts.push({ width, language, sideBySide, inputHeight: timeout.height });
+    }
     const layouts = [];
     for (const width of [420, 640, 900, 1280, 1600]) {
       dashboard.setSize(width, 850);
@@ -113,8 +145,22 @@ app.whenReady().then(async () => {
       assert.ok(spacing.headingGap >= 16, 'heading spacing at ' + width);
       assert.ok(spacing.lineHeight >= 1.6, 'readable note at ' + width);
       assert.equal(spacing.badgeInside, true, 'history badge fits at ' + width);
+      await verifyLimitLayout(width, 'es');
       layouts.push(width);
     }
+    dashboard.setSize(1000, 1000);
+    dashboard.show();
+    await wait(300);
+    await evaluate("document.querySelector('.ai-limits').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    await wait(150);
+    const limitClip = await evaluate(`(() => {
+      const limits = document.querySelector('.ai-limits');
+      const box = limits.getBoundingClientRect();
+      return { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(box.height) };
+    })()`);
+    console.log('Time/quota screenshot bounds', JSON.stringify(limitClip));
+    const limitImage = await dashboard.webContents.capturePage(limitClip);
+    fs.writeFileSync(path.join(output, 'time-quota-aligned.png'), limitImage.toPNG());
     dashboard.setSize(1400, 900);
     const folder = await evaluate("quotaOrb.workspaceAction('folder')");
     assert.equal(folder.folder, fixture);
@@ -250,12 +296,19 @@ app.whenReady().then(async () => {
       await evaluate("document.querySelector('#page-title').textContent"),
       'AI Space',
     );
+    for (const width of [420, 640, 900, 1280, 1600])
+    {
+      dashboard.setSize(width, 850);
+      await wait(70);
+      await verifyLimitLayout(width, 'en');
+    }
     const report = {
       synthetic: true,
       realModelTurns: 0,
       executions: calls,
       confirmations,
       layouts,
+      limitLayouts,
       readConsent: true,
       filesCreated: true,
       sourcePreserved: true,

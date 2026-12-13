@@ -145,6 +145,18 @@
   font-size: 12px;
   line-height: 1.6;
 }
+/* Share caption, input and hint rows so a hint never stretches the other input. */
+.ai-limits .workspace-grid > label
+{
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+.ai-limits .workspace-grid input
+{
+  height: 38px;
+  min-width: 0;
+}
 .ai-compose #job-add {
   display: inline-flex;
   align-items: center;
