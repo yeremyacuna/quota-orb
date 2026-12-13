@@ -1,0 +1,22 @@
+name: Clean application releases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/clean-v4-releases.yml', '.github/scripts/clean-v4-releases.ps1']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  clean:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Keep only application downloads and concise release notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/scripts/clean-v4-releases.ps1
