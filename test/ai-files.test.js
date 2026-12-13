@@ -25,7 +25,8 @@ test('file sharing is explicit, bounded and excludes sensitive and hidden paths'
   fs.writeFileSync(path.join(folder, 'secrets.json'), 'private');
   fs.mkdirSync(path.join(folder, '.git'));
   fs.writeFileSync(path.join(folder, '.git', 'config'), 'private');
-  assert.deepEqual(listInputs(folder), [path.join(folder, 'index.html')]);
+  // macOS resolves /var through /private/var; compare canonical paths on every OS.
+  assert.deepEqual(listInputs(folder), [fs.realpathSync(path.join(folder, 'index.html'))]);
   assert.deepEqual(
     snapshotInputs({ readFiles: false, folder, inputFiles: listInputs(folder) }),
     [],

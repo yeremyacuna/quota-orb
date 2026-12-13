@@ -1,0 +1,64 @@
+name: Publish macOS v4 installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-v4-installers.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [v4.0.0, v4.0.1]
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.tag }}
+          fetch-depth: 0
+      - name: Apply portable test expectation without changing application source
+        env:
+          VALIDATION_SHA: ${{ github.sha }}
+        run: git show "$VALIDATION_SHA:test/ai-files.test.js" > test/ai-files.test.js
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run security:check
+      - run: npm run dist:mac
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
+        with:
+          tag_name: ${{ matrix.tag }}
+          generate_release_notes: false
+          files: |
+            dist/*.dmg
+            dist/*.zip
+      - name: Update integrity manifest for every installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ matrix.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $api = 'https://api.github.com/repos/yeremyacuna/quota-orb'
+          $release = Invoke-RestMethod "$api/releases/tags/$env:RELEASE_TAG" -Headers $headers
+          $checksums = foreach ($asset in $release.assets | Where-Object { $_.name -match '\.(exe|deb|AppImage|dmg|zip)$' }) {
+            if ($asset.digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'Missing installer SHA-256 digest' }
+            "$($asset.digest.Substring(7))  $($asset.name)"
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt'
+          $checksums | Set-Content -LiteralPath $file -Encoding ascii
+          $old = $release.assets | Where-Object name -eq 'SHA256SUMS.txt'
+          if ($old) { Invoke-RestMethod "$api/releases/assets/$($old.id)" -Headers $headers -Method Delete | Out-Null }
+          $upload = $release.upload_url.Split('{')[0]
+          Invoke-RestMethod "$upload`?name=SHA256SUMS.txt" -Headers $headers -Method Post -ContentType 'application/octet-stream' -InFile $file | Out-Null
