@@ -706,17 +706,17 @@ module.exports = {
 // Text-only tasks receive explicit snapshots; shell, integrations and edits stay disabled.
 module.exports.workspaceExecutable = resolveExecutable;
 let workspaceModelsCache;
-module.exports.workspaceModels = async function()
+module.exports.workspaceModelCatalog = async function()
 {
   if (process.env.QUOTA_ORB_DEMO === '1') return [];
   const executable = await resolveExecutable();
   if (!executable) return [];
   if (workspaceModelsCache?.executable === executable && Date.now() - workspaceModelsCache.at <
     900000)
-    return workspaceModelsCache.models;
+    return workspaceModelsCache.catalog;
   try
   {
-    const models = new Set();
+    const models = new Map();
     let cursor = null;
     for (let page = 0; page < 5; page++)
     {
@@ -738,7 +738,25 @@ module.exports.workspaceModels = async function()
       {
         if (!entry.hidden && typeof entry.model === 'string' &&
           /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(entry.model))
-          models.add(entry.model);
+        {
+          const efforts = [...new Map((entry.supportedReasoningEfforts || [])
+            .filter(item => /^[a-z][a-z0-9_-]{0,31}$/.test(item.reasoningEffort || ''))
+            .map(item => [item.reasoningEffort,
+            {
+              value: item.reasoningEffort,
+              description: String(item.description || '').slice(0, 300),
+            }])).values()];
+          models.set(entry.model,
+          {
+            model: entry.model,
+            displayName: String(entry.displayName || entry.model).slice(0, 120),
+            isDefault: entry.isDefault === true,
+            reasoningEfforts: efforts,
+            defaultReasoningEffort: efforts.some(item => item.value === entry
+                .defaultReasoningEffort) ?
+              entry.defaultReasoningEffort : '',
+          });
+        }
       }
       if (!result?.nextCursor || result.nextCursor === cursor) break;
       cursor = result.nextCursor;
@@ -746,17 +764,56 @@ module.exports.workspaceModels = async function()
     workspaceModelsCache = {
       executable,
       at: Date.now(),
-      models: [...models]
+      catalog: [...models.values()]
     };
-    return workspaceModelsCache.models;
+    return workspaceModelsCache.catalog;
   }
   catch
   {
     return [];
   }
 };
+module.exports.workspaceModels = async function()
+{
+  return (await module.exports.workspaceModelCatalog()).map(item => item.model);
+};
+let workspaceToolsCache;
+module.exports.workspaceTools = async function()
+{
+  if (process.env.QUOTA_ORB_DEMO === '1') return {
+    webSearch: false,
+    imageGeneration: false
+  };
+  const executable = await resolveExecutable();
+  if (!executable) return {
+    webSearch: false,
+    imageGeneration: false
+  };
+  if (workspaceToolsCache?.executable === executable && Date.now() - workspaceToolsCache.at <
+    900000)
+    return workspaceToolsCache.value;
+  const value = await new Promise(resolve => execFile(executable, ['features', 'list'],
+    {
+      windowsHide: true,
+      timeout: 10000,
+      maxBuffer: 131072
+    }, (error, output) =>
+    resolve(
+    {
+      webSearch: true,
+      imageGeneration: !error && /^image_generation\s+stable\s+(true|false)\s*$/m.test(
+        output)
+    })));
+  workspaceToolsCache = {
+    executable,
+    at: Date.now(),
+    value
+  };
+  return value;
+};
 module.exports.executeWorkspace = async function(job, prompt, signal, directory)
 {
+  const startedAt = Date.now();
   const executable = await resolveExecutable();
   const working = fs.mkdtempSync(path.join(directory, 'ai-codex-'));
   const output = path.join(working, 'response.txt');
@@ -765,7 +822,7 @@ module.exports.executeWorkspace = async function(job, prompt, signal, directory)
     fs.writeFileSync(schema, JSON.stringify(require('../ai-files').artifactSchema));
   try
   {
-    return await require('../ai-runner').runTextClient(
+    const result = await require('../ai-runner').runTextClient(
     {
       executable,
       cwd: working,
@@ -773,10 +830,15 @@ module.exports.executeWorkspace = async function(job, prompt, signal, directory)
       signal,
       timeoutSeconds: job.timeoutSeconds,
       outputFile: output,
+      maximumOutputBytes: job.allowImages ? 16777216 : 524288,
       jsonEvents: true,
       args: [
+        ...(job.allowWeb ? ['--search'] : []),
         'exec',
         ...(job.model ? ['--model', job.model] : []),
+        ...(/^[a-z][a-z0-9_-]{0,31}$/.test(job.reasoningEffort || '') ? ['-c',
+          'model_reasoning_effort="' + job.reasoningEffort + '"'
+        ] : []),
         '--sandbox',
         'read-only',
         '--ignore-user-config',
@@ -803,7 +865,7 @@ module.exports.executeWorkspace = async function(job, prompt, signal, directory)
         'browser_use',
         '--disable',
         'computer_use',
-        '--disable',
+        job.allowImages ? '--enable' : '--disable',
         'image_generation',
         '--disable',
         'memory_tool',
@@ -812,13 +874,30 @@ module.exports.executeWorkspace = async function(job, prompt, signal, directory)
         '--disable',
         'tool_search',
         '-c',
-        'web_search="disabled"',
+        'web_search="' + (job.allowWeb ? 'live' : 'disabled') + '"',
         '--output-last-message',
         output,
         ...(job.mode === 'generate' ? ['--output-schema', schema] : []),
         '-',
       ],
     });
+    if (job.mode === 'generate' && (job.allowWeb || job.allowImages))
+    {
+      const media = await require('../ai-media').collectImages(job, result.result, directory,
+      {
+        working,
+        startedAt,
+        signal
+      });
+      return {
+        ...result,
+        ...media,
+        partial: result.partial || signal.aborted,
+        stopReason: signal.aborted ? (signal.reason === 'quota' ? 'quota' : 'cancelled') :
+          result.stopReason
+      };
+    }
+    return result;
   }
   finally
   {

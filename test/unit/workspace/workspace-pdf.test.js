@@ -59,3 +59,48 @@ test('PDF generation asks for document text instead of binary files or invented 
   }, []);
   assert.ok(ordinary.includes('Return complete text files'));
 });
+
+test('PDF embeds only received image data with captions and visible source attribution', () =>
+{
+  const html = pdfHTML(
+  {
+    title: 'Illustrated document',
+    language: 'es',
+    result: 'Before\n[[image:1]]\nAfter',
+    images: [
+    {
+      data: 'data:image/png;base64,aGVsbG8=',
+      caption: '<script>Caption</script>',
+      source: 'https://example.test/photo.jpg',
+      kind: 'web'
+    },
+    {
+      data: 'https://example.test/unfetched.jpg',
+      caption: 'Unfetched'
+    }],
+    mediaWarnings: ['Unavailable photo'],
+  });
+  assert.equal((html.match(/<img /g) || []).length, 1);
+  assert.ok(html.indexOf('Before') < html.indexOf('<figure>'));
+  assert.ok(html.indexOf('<figure>') < html.indexOf('After'));
+  assert.ok(html.includes('&lt;script&gt;Caption'));
+  assert.ok(html.includes('Fuente: https://example.test/photo.jpg'));
+  assert.ok(html.includes('Unavailable photo'));
+  assert.ok(!html.includes('src="https:'));
+});
+
+test('tool permissions are explicit and do not authorize shell execution or fake images', () =>
+{
+  const prompt = buildPrompt(
+  {
+    mode: 'generate',
+    outputFormat: 'pdf',
+    prompt: 'A visual document',
+    allowWeb: true,
+    allowImages: true
+  }, []);
+  assert.ok(prompt.includes('permits the official web-search tool'));
+  assert.ok(prompt.includes('permits the official image-generation tool'));
+  assert.ok(prompt.includes('shell execution are not authorized'));
+  assert.ok(prompt.includes('actual path returned by permitted image generation'));
+});

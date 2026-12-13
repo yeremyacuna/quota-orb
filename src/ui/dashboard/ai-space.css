@@ -83,6 +83,27 @@
   gap: 8px;
   margin: 16px 0;
 }
+.ai-compose-heading h3,
+.ai-history-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ai-compose-heading p,
+.ai-history-heading p,
+#ai-effort-label small {
+  margin: 8px 0 0;
+  color: var(--qo-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.ai-compose-heading {
+  display: block;
+  padding-bottom: 4px;
+}
+.ai-image-gallery figure { margin: 14px 0; }
+.ai-image-gallery img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
+.ai-image-gallery figcaption { font-size: 12px; margin-top: 8px; line-height: 1.6; }
+.ai-image-gallery small { display: block; color: var(--qo-muted); overflow-wrap: anywhere; }
 .ai-compose textarea {
   resize: vertical;
   min-height: 150px;

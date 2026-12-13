@@ -119,7 +119,25 @@ test(
             {
               data: [
               {
-                model: 'model-first'
+                model: 'model-first',
+                isDefault: true,
+                defaultReasoningEffort: 'medium',
+                supportedReasoningEfforts: [
+                {
+                  reasoningEffort: 'low',
+                  description: 'Fast'
+                },
+                {
+                  reasoningEffort: 'medium',
+                  description: 'Balanced'
+                },
+                {
+                  reasoningEffort: 'high',
+                  description: 'Deep'
+                },
+                {
+                  reasoningEffort: 'bad"value'
+                }]
               },
               {
                 model: 'hidden',
@@ -146,6 +164,12 @@ test(
       'model-second'
     ]);
     await fixture.client.workspaceModels();
+    const catalog = await fixture.client.workspaceModelCatalog();
+    assert.deepEqual(Array.from(catalog[0].reasoningEfforts, item => item.value), ['low',
+      'medium', 'high'
+    ]);
+    assert.equal(catalog[0].defaultReasoningEffort, 'medium');
+    assert.equal(catalog[0].isDefault, true);
     assert.equal(methods.filter(message => message.method === 'model/list').length, 2);
     assert.equal(methods.some(message => /turn|thread/.test(message.method)), false);
     fixture.replace('C:/official/new/codex.exe');
@@ -153,43 +177,91 @@ test(
     assert.equal(methods.filter(message => message.method === 'model/list').length, 4);
   });
 
-test('workspace execution forwards the chosen Codex model without granting tools', async () =>
-{
-  const fs = require('node:fs');
-  const directory = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),
-    'quota-model-'));
-  let options;
-  const fixture = executableFixture('C:/official/codex.exe', undefined, async value =>
+test(
+  'workspace execution forwards model, reasoning and explicitly permitted tools without granting shell access',
+  async () =>
   {
-    options = value;
-    return {
-      result: 'Response',
-      partial: false
-    };
+    const fs = require('node:fs');
+    const directory = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),
+      'quota-model-'));
+    let options;
+    const fixture = executableFixture('C:/official/codex.exe', undefined, async value =>
+    {
+      options = value;
+      return {
+        result: 'Response',
+        partial: false
+      };
+    });
+    try
+    {
+      await fixture.client.executeWorkspace(
+        {
+          mode: 'generate',
+          model: 'model-first',
+          reasoningEffort: 'high',
+          allowWeb: true,
+          allowImages: true,
+          timeoutSeconds: 130
+        },
+        'Explicit user message', new AbortController().signal, directory);
+      assert.equal(options.args[options.args.indexOf('--model') + 1], 'model-first');
+      assert.ok(options.args.includes('read-only'));
+      assert.ok(options.args.includes('shell_tool'));
+      assert.ok(options.args.includes('--ephemeral'));
+      assert.ok(options.args.includes('model_reasoning_effort="high"'));
+      assert.equal(options.args[0], '--search');
+      assert.equal(options.args[options.args.indexOf('image_generation') - 1], '--enable');
+      assert.equal(options.timeoutSeconds, 130);
+    }
+    finally
+    {
+      fs.rmdirSync(directory);
+    }
   });
-  try
+
+test('quota cancellation after receiving text retains that text during image collection',
+  async () =>
   {
-    await fixture.client.executeWorkspace(
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(),
+      'quota-media-cancel-'));
+    const controller = new AbortController();
+    const fixture = executableFixture('C:/official/codex.exe', undefined, async () =>
+    {
+      controller.abort('quota');
+      return {
+        result: JSON.stringify(
+        {
+          message: 'Received document',
+          files: [],
+          images: []
+        }),
+        partial: false
+      };
+    });
+    try
+    {
+      const result = await fixture.client.executeWorkspace(
       {
-        mode: 'ask',
-        model: 'model-first',
-        timeoutSeconds: 130
-      },
-      'Explicit user message', new AbortController().signal, directory);
-    assert.equal(options.args[options.args.indexOf('--model') + 1], 'model-first');
-    assert.ok(options.args.includes('read-only'));
-    assert.ok(options.args.includes('shell_tool'));
-    assert.ok(options.args.includes('--ephemeral'));
-    assert.equal(options.timeoutSeconds, 130);
-  }
-  finally
-  {
-    fs.rmdirSync(directory);
-  }
-});
+        id: 'cancelled-task',
+        mode: 'generate',
+        allowImages: true,
+        timeoutSeconds: 120
+      }, 'Explicit request', controller.signal, directory);
+      assert.equal(result.partial, true);
+      assert.equal(result.stopReason, 'quota');
+      assert.ok(result.result.includes('Received document'));
+    }
+    finally
+    {
+      fs.rmdirSync(directory);
+    }
+  });
 
 test('Codex runtime is rediscovered after an official package update removes the cached path',
-async () =>
+  async () =>
   {
     const fixture = executableFixture('C:/official/old/codex.exe');
     assert.equal(await fixture.resolve(), 'C:/official/old/codex.exe');

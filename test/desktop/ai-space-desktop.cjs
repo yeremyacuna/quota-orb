@@ -4,7 +4,8 @@ const
 {
   app,
   BrowserWindow,
-  dialog
+  dialog,
+  ipcMain
 } = require('electron');
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -51,6 +52,14 @@ fs.writeFileSync(path.join(app.getPath('userData'), 'jobs.json'), '[]');
 let calls = 0,
   confirmations = 0,
   lastPrompt = '';
+let pdfFilename = 'document.pdf';
+let updateChecks = 0;
+const handleIPC = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, listener) => handleIPC(channel, (event, ...arguments_) =>
+{
+  if (channel === 'updates:action' && arguments_[0] === 'check') updateChecks++;
+  return listener(event, ...arguments_);
+});
 for (const id of ['codex', 'antigravity', 'claude'])
 {
   const client = require("../../src/providers/" + id);
@@ -59,11 +68,68 @@ for (const id of ['codex', 'antigravity', 'claude'])
   if (id === 'antigravity')
     client.workspaceModels = async () => ['gemini-test-low'];
   if (id === 'codex')
+  {
+    client.workspaceTools = async () => (
+    {
+      webSearch: true,
+      imageGeneration: true
+    });
     client.workspaceModels = async () => ['codex-test'];
+    client.workspaceModelCatalog = async () => [
+    {
+      model: 'codex-test',
+      isDefault: true,
+      defaultReasoningEffort: 'medium',
+      reasoningEfforts: [
+      {
+        value: 'low',
+        description: 'Fast'
+      },
+      {
+        value: 'medium',
+        description: 'Balanced'
+      },
+      {
+        value: 'high',
+        description: 'Deep'
+      }]
+    }];
+  }
   client.executeWorkspace = async (job, prompt) =>
   {
     calls++;
     lastPrompt = prompt;
+    if (job.prompt === 'Create illustrated PDF')
+    {
+      const bytes = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+        'base64');
+      const result = JSON.stringify(
+      {
+        message: 'Before image\n[[image:1]]\nAfter image',
+        files: [],
+        images: [
+        {
+          kind: 'web',
+          source: 'https://example.test/synthetic.png',
+          caption: 'Synthetic image fixture'
+        }]
+      });
+      return {
+        result,
+        partial: false,
+        ...await require('../../src/ai-media').collectImages(job, result,
+          app.getPath('userData'),
+          {
+            working: fixture,
+            startedAt: Date.now(),
+            signal: new AbortController().signal
+          },
+          {
+            download: async () => bytes
+          })
+      };
+    }
     if (job.prompt === 'Synthetic timeout') return {
       result: '',
       partial: true,
@@ -97,7 +163,7 @@ dialog.showSaveDialog = async (_window, options) => (
 {
   canceled: false,
   filePath: path.join(output, options.filters?.[0]?.extensions.includes('pdf') ?
-    'document.pdf' : 'report.md'),
+    pdfFilename : 'report.md'),
 });
 dialog.showMessageBox = async () =>
 {
@@ -106,6 +172,7 @@ dialog.showMessageBox = async () =>
     response: 1
   };
 };
+require('../../src/windows/confirmation').showConfirmation = dialog.showMessageBox;
 require("../../src/main");
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 app.whenReady().then(async () =>
@@ -141,6 +208,36 @@ app.whenReady().then(async () =>
       await evaluate("document.querySelector('#page-title').textContent"),
       'Espacio IA',
     );
+    assert.equal(await evaluate(
+      "[...document.querySelectorAll('#ai-effort option')].some(option => option.value === 'high')"
+    ), true);
+    const invalidModel = await evaluate(
+      "quotaOrb.workspaceAction('add',{job:{provider:'codex',mode:'ask',model:'not-in-catalog',prompt:'No files shared'}})"
+    );
+    assert.ok(invalidModel.error);
+    const invalidEffort = await evaluate(
+      "quotaOrb.workspaceAction('add',{job:{provider:'codex',mode:'ask',model:'codex-test',reasoningEffort:'unknown',prompt:'No files shared'}})"
+    );
+    assert.ok(invalidEffort.error);
+    const formPreview = await evaluate(`(() => {
+      document.querySelector('[data-ai-mode="generate"]').click();
+      const model = document.querySelector('#ai-model');
+      model.value = 'codex-test';
+      model.dispatchEvent(new Event('change'));
+      const effort = document.querySelector('#ai-effort');
+      effort.value = 'high';
+      effort.dispatchEvent(new Event('change'));
+      document.querySelector('#ai-web').checked = true;
+      document.querySelector('#ai-images').checked = true;
+      document.querySelector('#ai-format').value = 'pdf';
+      document.querySelector('#ai-format').dispatchEvent(new Event('change'));
+      document.querySelector('#job-preview').click();
+      return JSON.parse(document.querySelector('#ai-preview').textContent);
+    })()`);
+    assert.equal(formPreview.reasoningEffort, 'high');
+    assert.equal(formPreview.allowWeb, true);
+    assert.equal(formPreview.allowImages, true);
+    assert.equal(formPreview.outputFormat, 'pdf');
     assert.equal(
       await evaluate(
         "document.querySelector('#ai-provider option[value=claude]').disabled",
@@ -227,6 +324,13 @@ app.whenReady().then(async () =>
     const limitImage = await dashboard.webContents.capturePage(limitClip);
     fs.writeFileSync(path.join(output, 'time-quota-aligned.png'), limitImage.toPNG());
     dashboard.setSize(1400, 900);
+    await wait(100);
+    await evaluate(
+      "document.querySelector('.ai-layout').scrollIntoView({block:'start',behavior:'instant'})"
+    );
+    await wait(100);
+    fs.writeFileSync(path.join(output, 'ai-space-controls.png'), (await dashboard.webContents
+      .capturePage()).toPNG());
     const folder = await evaluate("quotaOrb.workspaceAction('folder')");
     assert.equal(folder.folder, fixture);
     assert.ok(folder.files.some((file) => file.name === 'example.js'));
@@ -253,6 +357,7 @@ app.whenReady().then(async () =>
       inputFiles: [path.join(fixture, 'example.js')],
       requireQuota: false,
       timeoutSeconds: 120,
+      reasoningEffort: 'high',
     };
     let state = await evaluate(
       'quotaOrb.workspaceAction("add",{job:' + JSON.stringify(input) + '})',
@@ -421,6 +526,58 @@ app.whenReady().then(async () =>
     assert.equal(await evaluate("document.querySelector('#job-prompt').value"),
       'Synthetic timeout');
     assert.equal(calls, 3, 'preparing another attempt never sends it');
+    const illustrated = {
+      ...generation,
+      provider: 'codex',
+      model: 'codex-test',
+      reasoningEffort: 'high',
+      allowWeb: true,
+      allowImages: true,
+      outputFormat: 'pdf',
+      prompt: 'Create illustrated PDF'
+    };
+    state = await evaluate('quotaOrb.workspaceAction("add",{job:' + JSON.stringify(
+      illustrated) + '})');
+    const illustratedId = state.jobs.at(-1).id;
+    await evaluate('quotaOrb.workspaceAction("approve",{id:' + JSON.stringify(illustratedId) +
+      '})');
+    for (let i = 0; i < 60; i++)
+    {
+      state = await evaluate("quotaOrb.jobsAction('state')");
+      if (state.jobs.find(job => job.id === illustratedId).status === 'completed') break;
+      await wait(80);
+    }
+    assert.equal(state.jobs.find(job => job.id === illustratedId).media.length, 1);
+    assert.equal(state.jobs.find(job => job.id === illustratedId).reasoningEffort, 'high');
+    await wait(100);
+    await evaluate('document.querySelector(\'[data-images="' + illustratedId +
+      '"]\').open = true');
+    await wait(150);
+    assert.equal(await evaluate('document.querySelector(\'[data-images="' + illustratedId +
+      '"] img\').naturalWidth > 0'), true);
+    pdfFilename = 'illustrated.pdf';
+    const illustratedPath = path.join(output, pdfFilename);
+    if (fs.existsSync(illustratedPath)) fs.unlinkSync(illustratedPath);
+    assert.equal((await evaluate('quotaOrb.workspaceAction("pdf",{id:' + JSON.stringify(
+      illustratedId) + '})')).exported, true);
+    assert.ok(fs.statSync(illustratedPath).size > 1000);
+    const beforeUpdatePage = updateChecks;
+    await evaluate("location.hash='about'");
+    await wait(150);
+    assert.equal(updateChecks, beforeUpdatePage + 1);
+    await evaluate(
+      "(async()=>{window.dispatchEvent(new CustomEvent('quota:settings',{detail:await quotaOrb.getSettings()}));return true})()"
+    );
+    await wait(100);
+    assert.equal(updateChecks, beforeUpdatePage + 1,
+      'settings repaint must not repeat release checks');
+    await evaluate("location.hash='jobs'");
+    await wait(100);
+    await evaluate("location.hash='about'");
+    await wait(100);
+    assert.equal(updateChecks, beforeUpdatePage + 2);
+    await evaluate("location.hash='jobs'");
+    await wait(100);
     const initial = await evaluate('quotaOrb.getSettings()');
     await evaluate(
       'quotaOrb.saveSettings(' +
@@ -466,6 +623,11 @@ app.whenReady().then(async () =>
       manualRetryOnly: true,
       dynamicTimeExplanation: true,
       keyboardTooltips: true,
+      reasoningLevels: true,
+      invalidModelAndEffortRejected: true,
+      imagePermissions: true,
+      illustratedPdfRendered: true,
+      updatesCheckOnEntry: true,
     };
     fs.writeFileSync(
       path.join(output, 'result.json'),

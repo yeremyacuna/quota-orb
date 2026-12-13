@@ -72,7 +72,7 @@ function fixture(t, change = {})
   };
 }
 test('stable versions compare numerically; wrong release origins and asset shapes are rejected',
-() =>
+  () =>
   {
     assert.equal(compareVersions('v2.10.0', '2.9.0'), 1);
     assert.equal(compareVersions('2.1.0', '2.1.0'), 0);
@@ -154,8 +154,7 @@ test('checksum fallback accepts the release exact filename and refuses missing i
     {
       fetchImpl: async (url) =>
         url === API_URL ?
-        Response.json(payload) :
-        new Response(checksum + '  ' + filename + '\n'),
+        Response.json(payload) : new Response(checksum + '  ' + filename + '\n'),
     });
     assert.equal((await updater.check()).phase, 'available');
     payload.assets.pop();
@@ -244,44 +243,124 @@ test('redirects to another origin and API failures are handled without installin
 });
 test('cancellation stops a download; equal or older releases never trigger a downgrade', async (
   t) =>
+{
+  const
   {
-    const
+    updater,
+    opened
+  } = fixture(t,
+  {
+    fetchImpl: async (url, options) =>
     {
-      updater,
-      opened
-    } = fixture(t,
-    {
-      fetchImpl: async (url, options) =>
-      {
-        if (url === API_URL) return Response.json(release());
-        return new Promise((resolve, reject) =>
-          options.signal.addEventListener(
-            'abort',
-            () => reject(new Error('cancelled')),
-            {
-              once: true
-            },
-          ),
-        );
-      },
-    });
-    await updater.check();
-    const pending = updater.download();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    updater.cancel();
-    assert.equal((await pending).phase, 'available');
-    assert.deepEqual(opened, []);
-    for (const [version, phase] of [
-        ['2.2.0', 'up-to-date'],
-        ['2.3.0', 'local-newer'],
-      ])
-    {
-      const item = fixture(t,
-      {
-        currentVersion: version
-      }).updater;
-      assert.equal((await item.check()).phase, phase);
-      await item.download();
-      assert.equal(item.state().phase, phase);
-    }
+      if (url === API_URL) return Response.json(release());
+      return new Promise((resolve, reject) =>
+        options.signal.addEventListener(
+          'abort',
+          () => reject(new Error('cancelled')),
+          {
+            once: true
+          },
+        ),
+      );
+    },
   });
+  await updater.check();
+  const pending = updater.download();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  updater.cancel();
+  assert.equal((await pending).phase, 'available');
+  assert.deepEqual(opened, []);
+  for (const [version, phase] of [
+      ['2.2.0', 'up-to-date'],
+      ['2.3.0', 'local-newer'],
+    ])
+  {
+    const item = fixture(t,
+    {
+      currentVersion: version
+    }).updater;
+    assert.equal((await item.check()).phase, phase);
+    await item.download();
+    assert.equal(item.state().phase, phase);
+  }
+});
+
+test('a release published before download requires confirmation of the newly displayed version',
+  async t =>
+  {
+    let latest = release();
+    let downloads = 0;
+    const item = fixture(t,
+    {
+      fetchImpl: async url =>
+      {
+        if (url === API_URL) return Response.json(latest);
+        downloads++;
+        return new Response(bytes);
+      }
+    });
+    await item.updater.check();
+    latest = newerRelease('2.3.0');
+    const changed = await item.updater.download();
+    assert.equal(changed.phase, 'available');
+    assert.equal(changed.version, '2.3.0');
+    assert.equal(changed.notice, 'release-changed');
+    assert.equal(downloads, 0, 'no silent substitution of the authorized download');
+    assert.equal((await item.updater.download()).phase, 'downloaded');
+    assert.equal(downloads, 1);
+  });
+
+function newerRelease(version)
+{
+  const value = release();
+  value.tag_name = 'v' + version;
+  value.assets[0].name = 'QuotaOrb-Setup-' + version + '-x64.exe';
+  value.assets[0].browser_download_url =
+    'https://github.com/yeremyacuna/quota-orb/releases/download/v' +
+    version + '/' + value.assets[0].name;
+  return value;
+}
+
+test('install rechecks latest and refuses an older downloaded installer', async t =>
+{
+  let latest = release();
+  const item = fixture(t,
+  {
+    fetchImpl: async url => url === API_URL ? Response.json(latest) : new Response(bytes)
+  });
+  await item.updater.check();
+  await item.updater.download();
+  assert.equal((await item.updater.check()).phase, 'downloaded',
+    'the same verified installer remains ready');
+  latest = newerRelease('3.0.0');
+  const changed = await item.updater.install();
+  assert.equal(changed.phase, 'available');
+  assert.equal(changed.version, '3.0.0');
+  assert.deepEqual(item.opened, []);
+  await item.updater.download();
+  await item.updater.install();
+  assert.equal(path.basename(item.opened[0]), 'QuotaOrb-Setup-3.0.0-x64.exe');
+});
+
+test('offline or removed releases invalidate a previously ready installer', async t =>
+{
+  for (const status of [404, 429, 503])
+  {
+    let online = true;
+    const item = fixture(t,
+    {
+      fetchImpl: async url => url === API_URL ?
+        (online ? Response.json(release()) : new Response('',
+        {
+          status
+        })) : new Response(bytes)
+    });
+    await item.updater.check();
+    await item.updater.download();
+    online = false;
+    const state = await item.updater.install();
+    assert.equal(state.phase, status === 404 ? 'no-release' : 'error');
+    assert.equal(state.version, null);
+    assert.deepEqual(item.opened, []);
+  }
+});

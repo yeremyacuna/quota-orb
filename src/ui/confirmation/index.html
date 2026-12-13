@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>Quota Orb</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header><span>QUOTA ORB</span><button id="close" aria-label="Close">×</button></header>
+    <main aria-labelledby="message">
+      <div class="symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg></div>
+      <p class="eyebrow" id="eyebrow">YOUR CONFIRMATION</p>
+      <h1 id="message"></h1>
+      <div class="detail" tabindex="0" id="detail"></div>
+    </main>
+    <footer><button id="cancel"></button><button id="confirm" class="primary"></button></footer>
+  </body>
+</html>

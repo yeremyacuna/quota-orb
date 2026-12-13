@@ -1357,7 +1357,11 @@
       ),
     };
     document.getElementById('update-status').textContent =
-      messages[phase] || messages.idle;
+      (messages[phase] || messages.idle) + (updateState.notice === 'release-changed' ?
+        words(
+          ' The published release changed. Review the version and confirm its download again.',
+          ' La versión publicada cambió. Revisa la versión y confirma de nuevo su descarga.') : ''
+      );
     document.getElementById('update-check').disabled = busy;
     document.getElementById('update-download').hidden = !(
       ['available', 'error'].includes(phase) && updateState.version

@@ -1,0 +1,19 @@
+:root { color-scheme: dark; --background: #0b1018; --surface: #111c2b; --text: #f8fafc; --accent: #34d399; font-family: 'Segoe UI', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border: 1px solid color-mix(in srgb, var(--text) 24%, transparent); }
+header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; -webkit-app-region: drag; }
+header span { font-size: 11px; letter-spacing: .13em; opacity: .75; }
+button { font: inherit; cursor: pointer; border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); border-radius: 10px; padding: 10px 17px; color: var(--text); background: var(--surface); overflow-wrap: anywhere; -webkit-app-region: no-drag; }
+header button { border: 0; padding: 2px 9px; font-size: 23px; background: transparent; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, .detail:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+main { padding: 10px 25px 15px; min-height: 0; display: flex; flex-direction: column; }
+.symbol { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); width: 43px; height: 43px; border-radius: 13px; padding: 9px; flex-shrink: 0; }
+svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.eyebrow { color: var(--accent); font-size: 10px; letter-spacing: .1em; margin: 15px 0 7px; }
+h1 { font-size: 20px; line-height: 1.35; margin: 0 0 14px; overflow-wrap: anywhere; flex-shrink: 0; }
+.detail { background: var(--surface); border: 1px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 12px; padding: 14px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; min-height: 50px; }
+footer { display: flex; justify-content: flex-end; gap: 10px; padding: 15px 25px 22px; }
+.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+@media (max-width: 390px) { main { padding-inline: 16px; } footer { padding-inline: 16px; display: grid; grid-template-columns: 1fr; } h1 { font-size: 18px; } .symbol { display: none; } }
+@media (max-height: 350px) { .symbol, .eyebrow { display: none; } h1 { font-size: 16px; margin-bottom: 8px; } main { padding-block: 0; } footer { padding-block: 10px; } }

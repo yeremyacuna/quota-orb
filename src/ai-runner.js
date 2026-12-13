@@ -38,6 +38,7 @@ function runTextClient(
     outputFile,
     jsonEvents = false,
     eventFormat = "",
+    maximumOutputBytes = 524288,
   },
   spawnProcess = spawn,
 )
@@ -179,14 +180,14 @@ function runTextClient(
     child.stdout.on("data", (chunk) =>
     {
       received += chunk.length;
-      if (received > 524288) return finish("output-limit");
+      if (received > maximumOutputBytes) return finish("output-limit");
       output += decoder.write(chunk);
     });
     child.stderr.on("data", (chunk) =>
     {
       diagnostic = (diagnostic + chunk.toString("utf8")).slice(-8192);
       received += chunk.length;
-      if (received > 1048576) finish("output-limit");
+      if (received > maximumOutputBytes * 2) finish("output-limit");
     });
     child.on("error", () =>
     {

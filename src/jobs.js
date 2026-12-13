@@ -170,10 +170,15 @@ function createJobQueue(
         mode: ['ask', 'review', 'generate'].includes(input.mode) ?
           input.mode : 'ask',
         model: String(input.model || '').slice(0, 100),
+        reasoningEffort: /^[a-z][a-z0-9_-]{0,31}$/.test(input.reasoningEffort || '') ? input
+          .reasoningEffort : '',
         outputFormat: input.outputFormat === 'pdf' ? 'pdf' : 'text-files',
         language: input.language === 'es' ? 'es' : 'en',
         readFiles: !!input.readFiles,
         allowCreate: !!input.allowCreate,
+        allowWeb: input.provider === 'codex' && input.allowWeb === true,
+        allowImages: input.provider === 'codex' && input.mode === 'generate' && input
+          .allowImages === true,
         requireQuota: input.requireQuota !== false,
         maximumDrop: Math.max(0, Math.min(20, Number(input.maximumDrop) || 0)),
         inputFiles: (input.inputFiles || []).slice(0, 30),
@@ -255,6 +260,12 @@ function createJobQueue(
     try
     {
       const result = await execute(job, controller.signal);
+      if (job.workspace && result && typeof result === 'object')
+      {
+        job.media = Array.isArray(result.media) ? result.media.slice(0, 30) : [];
+        job.mediaWarnings = Array.isArray(result.mediaWarnings) ? result.mediaWarnings.slice(0,
+          30) : [];
+      }
       if (job.status === 'cancelled' && result?.partial)
         job.result = String(result.result || '').slice(0, 65536);
       if (job.status !== 'cancelled')

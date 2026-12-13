@@ -59,6 +59,7 @@
     jobs: '<path d="M9 5h11M9 12h11M9 19h11m-16-1 1 1 2-3M4 5h1M4 12h1"/>',
     about: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>',
   };
+  let previousPage = null;
 
   function route(scroll = true)
   {
@@ -70,6 +71,10 @@
       } [selected] ||
       selected;
     if (!routes[selected]) selected = 'home';
+    if (selected === 'about' && previousPage !== 'about')
+      bridge.updateAction('check').catch(() =>
+      {});
+    previousPage = selected;
     for (const section of document.querySelectorAll('main > section'))
       section.hidden = !routes[selected].includes(section.id);
     for (const link of document.querySelectorAll('nav a'))

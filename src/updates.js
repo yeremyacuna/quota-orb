@@ -124,6 +124,12 @@ function createUpdater(
     ready = null,
     controller = null;
 
+  function sameRelease(left, right)
+  {
+    return !!left && !!right && ['version', 'filename', 'url', 'size', 'sha256']
+      .every(key => left[key] === right[key]);
+  }
+
   function publish(change)
   {
     state = {
@@ -179,7 +185,8 @@ function createUpdater(
     publish(
     {
       phase: 'checking',
-      error: null
+      error: null,
+      notice: null
     });
     controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -187,11 +194,15 @@ function createUpdater(
     {
       const response = await request(API_URL, controller.signal);
       if (response.status === 404)
+      {
+        candidate = null;
+        ready = null;
         return publish(
         {
           phase: 'no-release',
           version: null
         });
+      }
       if (!response.ok) throw new Error('Release request failed');
       const release = JSON.parse(await smallBody(response, 2 * 1024 * 1024));
       if (
@@ -203,13 +214,18 @@ function createUpdater(
       const version = release.tag_name.replace(/^v/, '');
       const comparison = compareVersions(version, currentVersion);
       if (comparison <= 0)
+      {
+        candidate = null;
+        ready = null;
         return publish(
         {
           phase: comparison < 0 ? 'local-newer' : 'up-to-date',
           version,
         });
-      candidate = releaseAsset(release);
-      if (!candidate.sha256)
+      }
+      const previous = candidate;
+      const next = releaseAsset(release);
+      if (!next.sha256)
       {
         const sumUrl =
           'https://github.com/' +
@@ -232,22 +248,26 @@ function createUpdater(
           .map((line) => line.trim().split(/\s+\*?/));
         const matching = lines.filter(
           (parts) =>
-          parts[1] === candidate.filename && /^[a-f0-9]{64}$/i.test(parts[0]),
+          parts[1] === next.filename && /^[a-f0-9]{64}$/i.test(parts[0]),
         );
         if (matching.length !== 1) throw new Error('Invalid checksum file');
-        candidate.sha256 = matching[0][0].toLowerCase();
+        next.sha256 = matching[0][0].toLowerCase();
       }
+      candidate = next;
+      if (!sameRelease(ready, candidate)) ready = null;
       return publish(
       {
-        phase: 'available',
+        phase: ready ? 'downloaded' : 'available',
         version: candidate.version,
         releaseUrl: candidate.releaseUrl,
-        percent: 0,
+        percent: ready ? 100 : 0,
+        notice: previous && !sameRelease(previous, candidate) ? 'release-changed' : null,
       });
     }
     catch
     {
       candidate = null;
+      ready = null;
       return publish(
       {
         phase: 'error',
@@ -271,6 +291,12 @@ function createUpdater(
       return {
         ...state
       };
+    // The user's click authorized the version displayed, not an unknown newer release.
+    const selected = candidate;
+    await check();
+    if (!sameRelease(selected, candidate)) return {
+      ...state
+    };
     const update = {
       ...candidate
     };
@@ -387,6 +413,12 @@ function createUpdater(
     if (!ready || state.phase !== 'downloaded') return {
       ...state
     };
+    const selected = ready;
+    await check();
+    if (!sameRelease(selected, ready) || state.phase !== 'downloaded')
+      return {
+        ...state
+      };
     publish(
     {
       phase: 'verifying'

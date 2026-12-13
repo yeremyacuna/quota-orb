@@ -579,6 +579,13 @@ function registerIpc()
     }
     return false;
   });
+
+  function confirmWorkspace(options)
+  {
+    const settings = settingsStore.get();
+    return require('./windows/confirmation').showConfirmation(dashboard, options,
+      settings.appAppearance, settings.behavior.language);
+  }
   ipcMain.handle('workspace:action', async (event, request) =>
   {
     if (senderRole(event) !== 'dashboard') return null;
@@ -595,6 +602,13 @@ function registerIpc()
             available: !!(await client.workspaceExecutable()),
             models: client.workspaceModels ?
               await client.workspaceModels() : [],
+            modelDetails: client.workspaceModelCatalog ? await client
+              .workspaceModelCatalog() : [],
+            tools: client.workspaceTools ? await client.workspaceTools() :
+            {
+              webSearch: false,
+              imageGeneration: false
+            },
           })),
         );
       }
@@ -648,6 +662,29 @@ function registerIpc()
               'Elige un modelo Gemini disponible.',
             ),
           };
+        if (input.provider === 'codex')
+        {
+          const catalog = await aiClients.codex.workspaceModelCatalog();
+          const model = input.model ? catalog.find(item => item.model === input.model) :
+            catalog.find(item => item.isDefault);
+          if ((input.model && !model) || (input.reasoningEffort &&
+              !model?.reasoningEfforts.some(item => item.value === input.reasoningEffort)))
+            return {
+              error: words('Select an available Codex model and reasoning level.',
+                'Elige un modelo y nivel de razonamiento disponibles de Codex.')
+            };
+        }
+        if (input.allowWeb || input.allowImages)
+        {
+          const tools = await aiClients[input.provider].workspaceTools?.();
+          if ((input.allowWeb && !tools?.webSearch) || (input.allowImages &&
+              (!tools?.imageGeneration || input.mode !== 'generate')))
+            return {
+              error: words('These tools are not available for this official client and task.',
+                'Estas herramientas no están disponibles para este cliente oficial y tarea.'
+              )
+            };
+        }
         let inputFiles = [];
         if (input.readFiles)
         {
@@ -669,12 +706,6 @@ function registerIpc()
                 'Selected files exceed 128 KiB.',
                 'Los archivos seleccionados superan 128 KiB.',
               ),
-            };
-          if (input.provider === 'codex' && input.model &&
-            !(await aiClients.codex.workspaceModels()).includes(input.model))
-            return {
-              error: words('Select an available Codex model or the client default.',
-                'Elige un modelo Codex disponible o el predeterminado del cliente.')
             };
           if (!inputFiles.length)
             return {
@@ -738,7 +769,7 @@ function registerIpc()
           )
         )
           return null;
-        const answer = await dialog.showMessageBox(dashboard,
+        const answer = await confirmWorkspace(
         {
           type: 'question',
           buttons: [
@@ -759,6 +790,7 @@ function registerIpc()
             } [job.mode] || job.mode) +
             ' · ' +
             (job.model || 'default') +
+            (job.reasoningEffort ? ' / ' + job.reasoningEffort : '') +
             '\n' +
             words('Output format: ', 'Formato de salida: ') +
             (job.mode === 'generate' && job.outputFormat === 'pdf' ? 'PDF' :
@@ -773,6 +805,15 @@ function registerIpc()
             '\n' +
             words('Folder: ', 'Carpeta: ') +
             (job.readFiles ? job.folder : '-') +
+            '\n' + words('Web search / public image downloads: ',
+              'Búsqueda web / descarga de imágenes públicas: ') +
+            (job.allowWeb ? words('Allowed', 'Permitidas') : words('Off',
+              'Desactivadas')) +
+            '\n' + words('Official image generation: ',
+              'Generación de imágenes del cliente: ') +
+            (job.allowImages ? words('Allowed; may consume additional quota',
+              'Permitida; puede consumir cuota adicional') : words('Off',
+              'Desactivada')) +
             '\n' +
             words('Quota gate: ', 'Espera de cuota: ') +
             (job.requireQuota ? job.minimum + '%' : words('Off', 'Apagada')) +
@@ -810,6 +851,12 @@ function registerIpc()
         }
         return jobQueue.state();
       }
+      if (request.action === 'media')
+      {
+        const job = jobQueue.state().jobs.find(item => item.id === request.id && item
+          .workspace);
+        return job ? require('./ai-media').loadImages(job, stateDir) : [];
+      }
       if (request.action === 'pdf')
       {
         const job = jobQueue.state().jobs.find(item => item.id === request.id && item
@@ -842,23 +889,29 @@ function registerIpc()
               'Elige un nombre nuevo terminado en .pdf. No se sobrescriben archivos existentes.'
             )
           };
-        const answer = await dialog.showMessageBox(dashboard,
+        const answer = await confirmWorkspace(
         {
           type: 'question',
           defaultId: 0,
           cancelId: 0,
           buttons: [words('Cancel', 'Cancelar'), words('Save PDF', 'Guardar PDF')],
-          message: words('Save the received response as a text PDF?',
-            '¿Guardar la respuesta recibida como PDF de texto?'),
-          detail: words('Review the response before saving. No images are downloaded. ',
-              'Revisa la respuesta antes de guardar. No se descargan imágenes. ') +
+          message: words('Save the received document as PDF?',
+            '¿Guardar el documento recibido como PDF?'),
+          detail: words(
+              'Review the document and its images before saving. Included images: ',
+              'Revisa el documento y sus imágenes antes de guardar. Imágenes incluidas: '
+            ) + (job.media?.length || 0) + '. ' +
             (job.partial ? words('This response is incomplete.\n',
               'Esta respuesta está incompleta.\n') : '\n') + choice.filePath,
         });
         if (answer.response !== 1) return {
           exported: false
         };
-        const bytes = await require('./workspace-pdf').renderJobPdf(job);
+        const bytes = await require('./workspace-pdf').renderJobPdf(
+        {
+          ...job,
+          images: require('./ai-media').loadImages(job, stateDir)
+        });
         fs.writeFileSync(choice.filePath, bytes,
         {
           flag: 'wx',
@@ -895,7 +948,7 @@ function registerIpc()
         });
         if (choice.canceled || !choice.filePaths[0]) return null;
         const destination = fs.realpathSync(choice.filePaths[0]);
-        const answer = await dialog.showMessageBox(dashboard,
+        const answer = await confirmWorkspace(
         {
           type: 'question',
           buttons: [
@@ -1076,7 +1129,14 @@ function registerIpc()
         }
         return jobQueue.state();
       }
-      if (request?.action === 'remove') return jobQueue.remove(request.id);
+      if (request?.action === 'remove')
+      {
+        const job = jobQueue.state().jobs.find(item => item.id === request.id);
+        const state = jobQueue.remove(request.id);
+        if (job && !state.jobs.some(item => item.id === job.id)) require('./ai-media')
+          .removeImages(job, stateDir);
+        return state;
+      }
       if (request?.action === 'pause') return jobQueue.pause();
       if (request?.action === 'cancel') return jobQueue.cancel(request.id);
       return jobQueue.state();
@@ -1134,12 +1194,34 @@ function registerIpc()
   ipcMain.handle('updates:state', (event) =>
     senderRole(event) === 'dashboard' ? updater.state() : null,
   );
-  ipcMain.handle('updates:action', (event, action) =>
+  ipcMain.handle('updates:action', async (event, action) =>
   {
     if (senderRole(event) !== 'dashboard') return null;
     if (action === 'check') return updater.check();
-    if (action === 'download') return updater.download();
-    if (action === 'install') return updater.install();
+    if (['download', 'install'].includes(action))
+    {
+      const state = updater.state();
+      const permitted = action === 'download' ? ['available', 'error'].includes(state
+          .phase) && state.version :
+        state.phase === 'downloaded';
+      if (!permitted) return state;
+      const es = settingsStore.get().behavior.language === 'es';
+      const answer = await confirmWorkspace(
+      {
+        message: (action === 'download' ? (es ? '¿Descargar Quota Orb ' :
+            'Download Quota Orb ') :
+          (es ? '¿Abrir el instalador verificado de Quota Orb ' :
+            'Open the verified Quota Orb installer ')) + state.version + '?',
+        detail: es ?
+          'Se volverá a comprobar la versión publicada en GitHub antes de continuar. Si cambió, tendrás que confirmar la nueva descarga. Windows mantiene sus propias confirmaciones de instalación.' :
+          'The published GitHub release will be checked again before continuing. If it changed, you must confirm the new download. Windows keeps its own installation prompts.',
+        buttons: [es ? 'Cancelar' : 'Cancel', action === 'download' ? (es ? 'Descargar' :
+            'Download') :
+          (es ? 'Abrir instalador' : 'Open installer')
+        ],
+      });
+      return answer.response === 1 ? updater[action]() : updater.state();
+    }
     if (action === 'cancel')
     {
       updater.cancel();
