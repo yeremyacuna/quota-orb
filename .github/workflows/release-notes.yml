@@ -1,0 +1,24 @@
+name: Update release descriptions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/release-notes/v4.0.0.md', '.github/release-notes/v4.0.1.md', '.github/workflows/release-notes.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        tag: [v4.0.0, v4.0.1]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
+        with:
+          tag_name: ${{ matrix.tag }}
+          body_path: .github/release-notes/${{ matrix.tag }}.md
+          generate_release_notes: false
