@@ -4,6 +4,16 @@ $api = "https://api.github.com/repos/$repository"
 $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
 $runs = @{ 'v4.0.0' = 49036709490; 'v4.0.1' = 49052773422 }
 
+# Tag cleanup can restart the Windows publisher. Wait before replacing its manifest.
+for ($attempt = 0; $attempt -lt 20; $attempt++)
+{
+  $publishers = Invoke-RestMethod "$api/actions/workflows/release.yml/runs?per_page=10" -Headers $headers
+  $active = @($publishers.workflow_runs | Where-Object { $_.status -ne 'completed' })
+  if (!$active.Count) { break }
+  if ($attempt -eq 19) { throw 'Windows publisher is still active; retry cleanup later' }
+  Start-Sleep -Seconds 30
+}
+
 foreach ($tag in @('v4.0.0', 'v4.0.1'))
 {
   $release = Invoke-RestMethod "$api/releases/tags/$tag" -Headers $headers
@@ -52,4 +62,16 @@ foreach ($tag in @('v4.0.0', 'v4.0.1'))
   if ($oldManifest) { Invoke-RestMethod "$api/releases/assets/$($oldManifest.id)" -Headers $headers -Method Delete | Out-Null }
   Invoke-RestMethod "$upload`?name=SHA256SUMS.txt" -Headers $headers -Method Post -ContentType 'application/octet-stream' -InFile $manifest | Out-Null
   Write-Host "Cleaned ${tag}: Windows, Linux and SHA256SUMS only."
+}
+
+# Surface the existing macOS test failure without publishing an unverified installer.
+$jobs = Invoke-RestMethod "$api/actions/runs/49052773422/jobs" -Headers $headers
+$mac = $jobs.jobs | Where-Object name -eq 'Package macOS'
+$logFile = Join-Path $env:RUNNER_TEMP 'mac-packaging.txt'
+Invoke-WebRequest "$api/actions/jobs/$($mac.id)/logs" -Headers $headers -OutFile $logFile
+$details = (Select-String -LiteralPath $logFile -Pattern '✖|not ok|AssertionError|error:|expected:|actual:' -Context 2,5 | Select-Object -First 12 | Out-String)
+if ($details)
+{
+  $annotation = $details.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+  Write-Host "::warning title=macOS packaging diagnostic::$annotation"
 }
