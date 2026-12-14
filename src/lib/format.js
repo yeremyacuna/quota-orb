@@ -1,62 +1,102 @@
 'use strict';
 
-/** Clamp any value into the 0–100 range (NaN → null). */
-function clampPct(v)
+/** Normalize a quota percentage to 0-100; return null for unknown values. */
+function clampPct(value)
 {
+  // Reject missing values, booleans and empty text before numeric conversion.
   if (
-    v == null ||
-    typeof v === 'boolean' ||
-    (typeof v === 'string' && !v.trim())
+    value == null ||
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && !value.trim())
   )
+  {
     return null;
-  const n = Number(v);
-  if (!Number.isFinite(n)) return null;
-  return Math.max(0, Math.min(100, n));
+  }
+
+  // Convert numeric text, then reject NaN and positive or negative Infinity.
+  const percentage = Number(value);
+  if (!Number.isFinite(percentage))
+  {
+    return null;
+  }
+
+  // Keep valid numeric values inside the inclusive percentage range.
+  return Math.max(0, Math.min(100, percentage));
 }
 
-/** Colour by REMAINING percentage: green > 40, yellow 15–40, red < 15. */
-function colorFor(remaining)
+/** Select a color from the REMAINING quota, not the consumed percentage. */
+function colorFor(remainingPercentage)
 {
-  if (remaining == null) return '#9ca3af';
-  if (remaining > 40) return '#34d399';
-  if (remaining >= 15) return '#fbbf24';
+  // An unknown percentage has its own neutral color.
+  if (remainingPercentage == null) return '#9ca3af';
+
+  // Green: above 40%; yellow: 15-40% inclusive; red: below 15%.
+  if (remainingPercentage > 40) return '#34d399';
+  if (remainingPercentage >= 15) return '#fbbf24';
   return '#f87171';
 }
 
-/** "5 d 9 h" · "9 h 12 min" · "42 min" · "—" when unknown or already past. */
-function formatReset(resetsAtSec, nowMs = Date.now())
+/** Format time until reset: seconds at the boundary, milliseconds for now. */
+function formatReset(resetAtSeconds, nowMilliseconds = Date.now())
 {
-  if (resetsAtSec == null) return '—';
-  const diff = resetsAtSec * 1000 - nowMs;
-  if (!(diff > 0)) return '—';
-  const totalMin = Math.floor(diff / 60000);
-  const d = Math.floor(totalMin / 1440);
-  const h = Math.floor((totalMin % 1440) / 60);
-  const m = totalMin % 60;
-  if (d >= 1) return `${d} d ${h} h`;
-  if (h >= 1) return `${h} h ${m} min`;
-  return `${Math.max(m, 1)} min`;
+  // Missing or elapsed reset times are displayed as a em dash.
+  if (resetAtSeconds == null)
+  {
+    return '—';
+  }
+
+  // Convert the reset timestamp to milliseconds before subtracting now.
+  const remainingMilliseconds = resetAtSeconds * 1000 - nowMilliseconds;
+  if (!(remainingMilliseconds > 0))
+  {
+    return '—';
+  }
+
+  // Split complete minutes into days, remaining hours and remaining minutes.
+  const totalMinutes = Math.floor(remainingMilliseconds / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+
+  // Use the two largest relevant units; positive times display at least 1 min.
+  if (days >= 1) return `${days} d ${hours} h`;
+  if (hours >= 1) return `${hours} h ${minutes} min`;
+  return `${Math.max(minutes, 1)} min`;
 }
 
-/** Accepts epoch seconds, epoch ms or an ISO string → epoch seconds (or null). */
-function toEpochSeconds(v)
+/** Normalize a timestamp to whole Unix seconds, measured from 1970-01-01 UTC. */
+function toEpochSeconds(value)
 {
-  if (v == null) return null;
-  if (typeof v === 'number')
-    return Number.isFinite(v) && v > 0 ?
-      v > 1e12 ?
-      Math.floor(v / 1000) :
-      Math.floor(v) :
-      null;
-  if (typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v.trim()))
-    return toEpochSeconds(Number(v));
-  const t = Date.parse(v);
-  return Number.isFinite(t) ? Math.floor(t / 1000) : null;
+  // A missing date remains unknown rather than becoming the Unix epoch.
+  if (value == null) return null;
+
+  // Numeric input must be finite and positive. Preserve the existing heuristic:
+  // values above 1e12 are interpreted as milliseconds, otherwise as seconds.
+  if (typeof value === 'number')
+  {
+    if (!Number.isFinite(value) || value <= 0) return null;
+    if (value > 1e12) return Math.floor(value / 1000);
+    return Math.floor(value);
+  }
+
+  // Numeric text follows the same conversion rules as numeric input.
+  if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim()))
+  {
+    return toEpochSeconds(Number(value));
+  }
+
+  // Parse other date input with Date.parse; its numeric result is milliseconds.
+  const parsedMilliseconds = Date.parse(value);
+  return Number.isFinite(parsedMilliseconds)
+    ? Math.floor(parsedMilliseconds / 1000)
+    : null;
 }
 
-module.exports = {
+// Preserve these public names: other application modules already import them.
+module.exports =
+{
   clampPct,
   colorFor,
   formatReset,
-  toEpochSeconds
+  toEpochSeconds,
 };

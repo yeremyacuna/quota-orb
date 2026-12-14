@@ -2,8 +2,12 @@
 
 function launchMode(argv = [])
 {
-  return argv.includes('--hidden') ? 'hidden' : 'dashboard';
+  if (argv.includes('--hidden'))
+    return 'hidden';
+  else
+    return 'dashboard';
 }
+
 module.exports = {
   launchMode
 };
