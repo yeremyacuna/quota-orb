@@ -117,9 +117,10 @@ async function refreshViaCli(options = {})
 
 function parseWeekly(json, now = Date.now())
 {
-  const legacy =
-    Array.isArray(json?.limits) && json.limits.find((x) => x?.kind === 'weekly_all');
+  const legacy = Array.isArray(json?.limits) && json.limits.find((x) => x?.kind === 'weekly_all');
+
   const w = legacy || json?.seven_day;
+
   if (!w) return {
     status: 'noweekly'
   };
@@ -134,6 +135,7 @@ function parseWeekly(json, now = Date.now())
   const remaining =
     legacy && process.env.QUOTA_ORB_CLAUDE_PERCENT === 'remaining' ? pct : 100 - pct;
   const resetsAt = toEpochSeconds(w.resets_at);
+
   return resetsAt && resetsAt * 1000 <= now ?
     {
       status: 'expired',
@@ -147,6 +149,7 @@ function parseWeekly(json, now = Date.now())
       resetsAt
     };
 }
+
 async function query(options = {})
 {
   let oauth = await readOAuth();

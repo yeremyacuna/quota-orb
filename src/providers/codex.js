@@ -201,16 +201,18 @@ function weeklyFrom(rl, nowMs = Date.now())
 
 function windowFrom(rl, minutes, nowMs = Date.now())
 {
-  const w = [rl?.primary, rl?.secondary].find(
-    (x) => x && Number(x.window_minutes) === minutes,
+  const w = [rl?.primary, rl?.secondary].find((x) =>
+     x && Number(x.window_minutes) === minutes,
   );
   if (!w) return {
     status: 'noweekly'
   };
+
   const used = clampPct(w.used_percent);
   if (used == null) return {
     status: 'noweekly'
   };
+
   const resetsAt = toEpochSeconds(w.resets_at);
   if (resetsAt && resetsAt * 1000 <= nowMs)
   {
