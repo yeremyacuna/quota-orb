@@ -9,6 +9,7 @@ const
   launchMode  // start mode
 } = require("../../../src/launch");
 
+// Test 1: verify normal and hidden startup modes.
 // 1. Pass a startup argument array.
 // 2. Select 'hidden' only for the exact flag '--hidden'; otherwise 'dashboard'.
 // 3. Compare the returned mode with the expected value.

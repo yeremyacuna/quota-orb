@@ -8,6 +8,7 @@ const
 
 const LOGO_VARIANTS = require('./logo-variants.json');
 
+// Configuration schema version; this is independent of the application release.
 const SCHEMA_VERSION = 4;
 const DEFAULTS = Object.freeze(
 {
@@ -132,21 +133,18 @@ const color = (v, fallback) =>
   v :
   fallback;
 
+// Start with complete defaults and normalize the supported input fields.
 function validateSettings(input = {})
 {
   const d = clone(DEFAULTS);
-  const appTheme = input.appAppearance ||
-  {};
-  d.appAppearance.theme = ['dark', 'light', 'custom'].includes(appTheme.theme) ?
-    appTheme.theme :
-    'dark';
+  const appTheme = input.appAppearance || {};
+
+  d.appAppearance.theme = ['dark', 'light', 'custom'].includes(appTheme.theme) ? appTheme.theme : 'dark';
+
   for (const key of ['background', 'surface', 'text', 'accent'])
     d.appAppearance[key] = color(appTheme[key], d.appAppearance[key]);
   if (Array.isArray(input.appearanceProfiles))
-    d.appearanceProfiles = input.appearanceProfiles
-    .slice(0, 8)
-    .filter((p) => p && typeof p.name === 'string')
-    .map((p) =>
+    d.appearanceProfiles = input.appearanceProfiles.slice(0, 8).filter((p) => p && typeof p.name === 'string').map((p) =>
     {
       const valid = validateSettings(
       {
@@ -187,10 +185,12 @@ function validateSettings(input = {})
     d.providers;
   for (const base of d.providers)
     if (!providers.some((p) => p.id === base.id)) providers.push(base);
+  
   d.providers = providers;
   for (const id of knownIds)
   {
     const selected = input.providerMetrics?.[id];
+
     if (['fiveHour', 'weekly'].includes(selected))
       d.providerMetrics[id] = selected;
   }
@@ -198,9 +198,11 @@ function validateSettings(input = {})
   {
     d.sources.codex = input.sources.codex;
   }
+  
   d.primaryMetric = ['fiveHour', 'weekly'].includes(input.primaryMetric) ?
     input.primaryMetric :
     d.primaryMetric;
+    
   d.appearance.theme = [
       'glass-dark',
       'light',
@@ -225,7 +227,10 @@ function validateSettings(input = {})
       id === 'codex' ?
       d.appearance.colors.good :
       d.appearance.providerColors[id];
+    
+    // For id = 'codex', providerColors[id] is the same property as providerColors.codex.
     d.appearance.providerColors[id] = color(a.providerColors?.[id], fallback);
+    
     d.appearance.providerLogoColors[id] = color(
       a.providerLogoColors?.[id],
       d.appearance.providerLogoColors[id],
@@ -313,6 +318,7 @@ function validateSettings(input = {})
   return d;
 }
 
+// Adapt legacy configuration and return validated current-schema data; do not write files.
 function migrateSettings(input)
 {
   if (!input || typeof input !== 'object') return clone(DEFAULTS);
@@ -332,6 +338,7 @@ function migrateSettings(input)
   return validateSettings(input);
 }
 
+// Read settings.json or defaults; set/reset persist data and create the folder if needed.
 function createSettingsStore(userData)
 {
   const file = path.join(userData, 'settings.json');

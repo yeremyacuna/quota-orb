@@ -70,7 +70,7 @@ test('reset-time text uses days, hours, minutes or a dash', () =>
     '42 min',
   );
 
-  // A reset in the past and an unknown reset both display a em dash.
+  // A reset in the past and an unknown reset both display an em dash.
   assert.strictEqual(
     formatTimeUntilReset(resetAfterMilliseconds(-1000), nowMilliseconds),
     '—',

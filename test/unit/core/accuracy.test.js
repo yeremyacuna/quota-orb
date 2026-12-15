@@ -1,3 +1,4 @@
+// Goal: preserve quota accuracy across observations, history, caches and window changes.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -5,26 +6,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const
 {
-  createHistoryStore
+  createHistoryStore // Store source observations by provider.
 } = require("../../../src/history");
 const
 {
-  consumedToday,
-  projectExhaustion,
-  selectMetric,
+  consumedToday, // Calculate consumption from compatible observations.
+  projectExhaustion, // Estimate exhaustion only with sufficient valid history.
+  selectMetric, // Select the requested quota metric.
 } = require("../../../src/metrics");
 const
 {
-  windowFrom,
-  getCodexUsage
+  windowFrom, // Read a Codex quota window.
+  getCodexUsage // Read synthetic local Codex events in this test.
 } = require("../../../src/providers/codex");
 const
 {
-  parseWeekly
+  parseWeekly // Parse Claude weekly quota.
 } = require("../../../src/providers/claude");
 const
 {
-  createUsageService
+  createUsageService // Coordinate collection, history and metric selection.
 } = require("../../../src/server");
 const display = require("../../../src/ui/shared/usage-state");
 const now = Date.now();
@@ -36,6 +37,7 @@ const row = (at, remaining, cycle = reset) => (
   weeklyResetsAt: cycle,
 });
 
+// Create an isolated fixture folder and register cleanup after the test.
 function temporaryDirectory(t)
 {
   const base = path.join(__dirname, "../../../.local/tests");
@@ -52,6 +54,7 @@ function temporaryDirectory(t)
   return directory;
 }
 
+// Test 1: Keep expired windows unknown and retain the selected window.
 test('expired windows never manufacture 100 percent or a future reset', () =>
 {
   const result = windowFrom(
@@ -102,6 +105,7 @@ test('expired windows never manufacture 100 percent or a future reset', () =>
   }, 'fiveHour').remaining, null);
 });
 
+// Test 2: Display observed 0% and 100%; show a dash for missing values.
 test('observed zero and 100 remain valid while missing numbers display a dash', () =>
 {
   for (const remaining of [0, 100])
@@ -131,6 +135,7 @@ test('observed zero and 100 remain valid while missing numbers display a dash', 
   assert.equal(display.resetText(now / 1000 - 1), '-');
 });
 
+// Test 3: Record source time once per provider and ignore stale observations.
 test('history records source time once per provider, not poll time', (t) =>
 {
   const store = createHistoryStore(temporaryDirectory(t));
@@ -158,6 +163,7 @@ test('history records source time once per provider, not poll time', (t) =>
   assert.equal(store.list('codex').length, 1);
 });
 
+// Test 4: Reject insufficient daily history and observations from different cycles.
 test('missing, legacy, single-sample, and reset-mixed daily baselines are unavailable', () =>
 {
   const current = {
@@ -197,6 +203,7 @@ test('missing, legacy, single-sample, and reset-mixed daily baselines are unavai
   );
 });
 
+// Test 5: Require fresh, decreasing observations for exhaustion estimates.
 test('projections require fresh, monotonic observations and remain inside the cycle', () =>
 {
   const valid = [row(now - 7200000, 80), row(now - 3600000, 60), row(now, 40)];
@@ -220,6 +227,7 @@ test('projections require fresh, monotonic observations and remain inside the cy
   );
 });
 
+// Test 6: Share concurrent collection and exclude history older than seven days.
 test('concurrent refreshes share an observation and the graph excludes older than seven days',
 async () =>
   {
@@ -287,6 +295,7 @@ async () =>
     assert.equal(first.providers[0].history[0].at, now);
   });
 
+// Test 7: Accept a fresh five-hour observation without weekly data.
 test('a fresh five-hour-only Codex event is not discarded for missing weekly quota', (t) =>
 {
   const directory = temporaryDirectory(t);
@@ -326,6 +335,7 @@ test('a fresh five-hour-only Codex event is not discarded for missing weekly quo
   assert.equal(result.status, 'ok');
   assert.equal(result.stale, false);
 });
+// Test 8: Keep cache timestamps and never renew Claude when renewal is disabled.
 test('Claude cache preserves observation time and opt-out never launches the CLI', async () =>
 {
   const vm = require('node:vm');
@@ -425,6 +435,7 @@ test('Claude cache preserves observation time and opt-out never launches the CLI
   assert.equal(expired.remaining, null);
 });
 
+// Test 9: Deduplicate alerts within each cycle and discard stale baselines.
 test('alerts deduplicate thresholds within a cycle and do not reuse stale baselines', () =>
 {
   const
@@ -455,6 +466,7 @@ test('alerts deduplicate thresholds within a cycle and do not reuse stale baseli
   assert.deepEqual(tracker.update(provider(4, reset + 200), true), []);
 });
 
+// Test 10: Reject older view responses and preserve explicit renewal preferences.
 test('views reject older responses and renewal defaults preserve an explicit preference', () =>
 {
   assert.equal(display.accepts(
@@ -489,6 +501,7 @@ test('views reject older responses and renewal defaults preserve an explicit pre
   );
 });
 
+// Test 11: Apply per-provider window choices independently of the global metric.
 test('a provider can explicitly select weekly quota while Codex retains five hours', async () =>
 {
   const settings = {
@@ -563,6 +576,7 @@ test('a provider can explicitly select weekly quota while Codex retains five hou
   assert.equal(value.providers[1].metric.remaining, 98.25);
 });
 
+// Test 12: Retry collection when settings change during an active query.
 test('a settings change during a query cannot publish the obsolete window selection', async () =>
 {
   const settings = {

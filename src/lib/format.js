@@ -4,11 +4,7 @@
 function clampPct(value)
 {
   // Reject missing values, booleans and empty text before numeric conversion.
-  if (
-    value == null ||
-    typeof value === 'boolean' ||
-    (typeof value === 'string' && !value.trim())
-  )
+  if (value == null || typeof value === 'boolean' || (typeof value === 'string' && !value.trim()))
   {
     return null;
   }

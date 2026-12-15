@@ -1,7 +1,7 @@
 'use strict';
 
-const DAY_MS = 86400000;
-const HOUR_MS = 3600000;
+const DAY_MS = 86400000;  // miliseconds
+const HOUR_MS = 3600000;  // miliseconds
 const clamp = (value) => Math.max(0, Math.min(100, value));
 
 function cycleRows(history, resetsAt, now)
@@ -59,12 +59,7 @@ function dailyBudget(weekly, now = Date.now())
   return clamp(weekly.remaining / daysRemaining);
 }
 
-function selectMetric(
-  usage,
-  mode = 'fiveHour',
-  history = [],
-  now = Date.now(),
-)
+function selectMetric(usage, mode = 'fiveHour', history = [], now = Date.now(),)
 {
   if (mode === 'weekly')
     return {
@@ -72,6 +67,7 @@ function selectMetric(
       label: 'week',
       derived: false
     };
+
   if (mode === 'fiveHour')
   {
     // Preserve the selected window even when it has expired; never silently switch to weekly.
@@ -84,17 +80,21 @@ function selectMetric(
       derived: false,
     };
   }
+
   const spent = usage.stale ? null : consumedToday(history, usage.weekly, now);
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
+
   if (mode === 'today')
   {
+    
     if (spent == null)
       return {
         status: 'nodata',
         label: 'today (estimate)',
         derived: true
       };
+
     return {
       status: 'ok',
       remaining: clamp(100 - spent),
@@ -104,15 +104,18 @@ function selectMetric(
       derived: true,
     };
   }
+
   if (mode === 'dailyBudget')
   {
     const budget = dailyBudget(usage.weekly, now);
+
     if (budget == null || spent == null)
       return {
         status: 'nodata',
         label: 'budget (estimate)',
         derived: true
       };
+      
     return {
       status: 'ok',
       remaining: budget ? clamp(100 * (1 - spent / budget)) : 0,
@@ -122,6 +125,7 @@ function selectMetric(
       budget,
     };
   }
+
   return {
     ...(usage.weekly ||
     {
