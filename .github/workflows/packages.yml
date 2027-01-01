@@ -45,7 +45,7 @@ jobs:
       - run: npm test
       - run: npm run security:check
       - run: ${{ matrix.command }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: QuotaOrb-${{ matrix.platform }}-${{ runner.arch }}-experimental
           if-no-files-found: error
